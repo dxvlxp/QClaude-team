@@ -1,0 +1,690 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<title>QClaude · Ребалансировка самокатов — макет</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/deck.gl@9.1.4/dist.min.js"></script>
+<style>
+  /* ---------- iOS 26 · Liquid Glass ---------- */
+  :root {
+    --blue: #007AFF; --green: #34C759; --orange: #FF9500; --red: #FF3B30;
+    --v0: #5856D6; --v1: #30B0C7; --v2: #FF2D55; --v3: #AF52DE; --v4: #A2845E; --yellow: #FFCC00;
+    --label: #0b0b0f; --label2: rgba(40,40,48,.62); --sep: rgba(60,60,67,.16);
+    --fill: rgba(118,118,128,.14); --fill2: rgba(118,118,128,.22);
+    --g-tint: rgba(255,255,255,.30); --g-tint2: rgba(255,255,255,.10);
+    --g-rim: rgba(255,255,255,.95); --g-rim2: rgba(255,255,255,.35); --g-glow: rgba(255,255,255,.22);
+    --g-shadow: 0 12px 40px rgba(0,0,0,.12), 0 2px 6px rgba(0,0,0,.06);
+    --card: rgba(255,255,255,.34); --card-rim: rgba(255,255,255,.7);
+    --chip: rgba(255,255,255,.45); --thumb: rgba(255,255,255,.85);
+    --surplus: var(--orange); --deficit: var(--blue); --ok: var(--green); --danger: var(--red);
+  }
+  body.dark {
+    --blue: #0A84FF; --green: #30D158; --orange: #FF9F0A; --red: #FF453A;
+    --v0: #5E5CE6; --v1: #40C8E0; --v2: #FF375F; --v3: #BF5AF2; --v4: #AC8E68; --yellow: #FFD60A;
+    --label: #fff; --label2: rgba(235,235,245,.62); --sep: rgba(255,255,255,.12);
+    --fill: rgba(255,255,255,.08); --fill2: rgba(255,255,255,.16);
+    --g-tint: rgba(40,40,46,.42); --g-tint2: rgba(20,20,24,.28);
+    --g-rim: rgba(255,255,255,.38); --g-rim2: rgba(255,255,255,.08); --g-glow: rgba(255,255,255,.05);
+    --g-shadow: 0 12px 40px rgba(0,0,0,.45), 0 2px 6px rgba(0,0,0,.3);
+    --card: rgba(255,255,255,.07); --card-rim: rgba(255,255,255,.16);
+    --chip: rgba(255,255,255,.12); --thumb: rgba(255,255,255,.24);
+  }
+  * { box-sizing: border-box; -webkit-font-smoothing: antialiased; }
+  html, body { margin: 0; height: 100%; background: #F2F2F7; color: var(--label); overflow: hidden;
+    font: 15px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", sans-serif; letter-spacing: -.01em; }
+  body.dark { background: #000; }
+  .num { font-family: ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; font-variant-numeric: tabular-nums; }
+  svg.ic { width: 1em; height: 1em; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  #map { position: absolute; inset: 0; z-index: 0; }
+
+  /* стекло: лёгкий тинт + блик сверху-слева + яркий кант + внутреннее свечение */
+  .glass, .lg {
+    background:
+      radial-gradient(140% 70% at 0% 0%, rgba(255,255,255,.28), transparent 55%),
+      radial-gradient(90% 60% at 100% 100%, rgba(255,255,255,.10), transparent 60%),
+      linear-gradient(160deg, var(--g-tint), var(--g-tint2));
+    -webkit-backdrop-filter: blur(10px) saturate(190%) brightness(1.06);
+    backdrop-filter: blur(10px) saturate(190%) brightness(1.06);
+    box-shadow:
+      inset 1.5px 1.5px 0 -.5px var(--g-rim),
+      inset -1px -1px 0 -.5px var(--g-rim2),
+      inset 0 0 0 .5px var(--g-rim2),
+      inset 0 0 22px var(--g-glow),
+      var(--g-shadow);
+  }
+  body.dark .glass, body.dark .lg { background:
+      radial-gradient(140% 70% at 0% 0%, rgba(255,255,255,.10), transparent 55%),
+      linear-gradient(160deg, var(--g-tint), var(--g-tint2)); }
+  .glass { position: absolute; z-index: 2; border-radius: 30px; }
+  .card { background: var(--card); border-radius: 20px; box-shadow: inset 0 1px 0 var(--card-rim), inset 0 0 0 .5px var(--g-rim2); }
+
+  /* ---------- side panel ---------- */
+  #side { top: 14px; left: 14px; width: 352px; padding: 18px 14px 16px; max-height: calc(100% - 28px); overflow: auto; scrollbar-width: none; }
+  .head { display: flex; gap: 12px; align-items: center; padding: 0 2px; }
+  .appicon { width: 46px; height: 46px; border-radius: 14px; flex: none; display: grid; place-items: center; color: var(--label); font-size: 26px; }
+  h1 { font-size: 20px; font-weight: 700; margin: 0; letter-spacing: -.02em; line-height: 1.15; }
+  .sub { color: var(--label2); font-size: 13px; margin-top: 2px; }
+  .pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--fill); color: var(--label2); vertical-align: 2px; margin-left: 4px; letter-spacing: 0; }
+
+  .clockrow { display: flex; align-items: flex-end; justify-content: space-between; margin: 18px 6px 12px; }
+  .clock { font-size: 46px; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
+  .slot { display: flex; align-items: center; gap: 6px; color: var(--label2); font-size: 13px; font-weight: 500; padding-bottom: 5px; }
+  .slot .ic { font-size: 15px; }
+
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tile { padding: 11px 13px 12px; }
+  .tile .k { display: flex; align-items: center; gap: 6px; color: var(--label2); font-size: 12px; font-weight: 600; }
+  .tile .k .ic { font-size: 15px; color: var(--label); opacity: .8; }
+  .tile .v { font-size: 22px; font-weight: 700; margin-top: 4px; line-height: 1.1; }
+  .tile .v small { font-size: 13px; color: var(--label2); font-weight: 600; }
+
+  .sect { color: var(--label2); font-size: 13px; font-weight: 600; margin: 20px 14px 7px; }
+  .group { overflow: hidden; }
+  .row { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 8px 12px; position: relative; }
+  .row + .row::before { content: ""; position: absolute; top: 0; right: 14px; left: 54px; border-top: .5px solid var(--sep); }
+  .sq { width: 30px; height: 30px; border-radius: 10px; flex: none; display: grid; place-items: center; color: var(--label); font-size: 17px;
+    background: var(--chip); box-shadow: inset 0 1px 0 var(--card-rim), inset 0 0 0 .5px var(--g-rim2); }
+  .grow { flex: 1; min-width: 0; }
+  .row .t1 { font-size: 15px; display: flex; align-items: center; gap: 7px; }
+  .row .t2 { font-size: 13px; color: var(--label2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vdot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+  .load { width: 64px; text-align: right; }
+  .load .lt { font-size: 13px; color: var(--label2); font-weight: 600; }
+  .load .kmv { font-size: 11px; color: var(--label2); margin-top: 3px; }
+  .bar { height: 5px; border-radius: 3px; background: var(--fill2); overflow: hidden; margin-top: 5px; }
+  .bar i { display: block; height: 100%; border-radius: 3px; transition: width .3s cubic-bezier(.2,.8,.2,1); }
+
+  /* segmented control */
+  .seg { display: flex; padding: 3px; border-radius: 99px; background: var(--fill); flex: none; position: relative; box-shadow: inset 0 .5px 1px rgba(0,0,0,.06); }
+  .seg button { border: 0; background: transparent; color: var(--label); font: 500 13px/1 inherit; font-family: inherit; padding: 6px 10px; border-radius: 99px;
+    display: flex; align-items: center; gap: 5px; cursor: pointer; transition: background .25s, box-shadow .25s, transform .2s; white-space: nowrap; }
+  .seg button .ic { font-size: 14px; }
+  .seg button.on { background: var(--thumb); font-weight: 600;
+    box-shadow: inset 1px 1px 0 -.5px rgba(255,255,255,.95), inset 0 0 0 .5px rgba(255,255,255,.4), 0 2px 8px rgba(0,0,0,.12); }
+  .seg button:active { transform: scale(.96); }
+
+  /* switch */
+  .sw { position: relative; width: 56px; height: 30px; flex: none; }
+  .sw input { opacity: 0; width: 100%; height: 100%; margin: 0; position: absolute; cursor: pointer; z-index: 1; }
+  .sw span { position: absolute; inset: 0; border-radius: 99px; background: var(--fill2); transition: background .25s; box-shadow: inset 0 .5px 1px rgba(0,0,0,.08); }
+  .sw span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 36px; height: 26px; border-radius: 99px; background: #fff;
+    box-shadow: 0 2px 6px rgba(0,0,0,.18), inset 0 0 0 .5px rgba(0,0,0,.04); transition: transform .3s cubic-bezier(.3,.7,.3,1.25); }
+  .sw input:checked + span { background: var(--green); }
+  .sw input:checked + span::after { transform: translateX(16px); }
+
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; padding: 13px 14px; font-size: 13px; color: var(--label); }
+  .legend span { display: flex; align-items: center; gap: 7px; }
+  .legend span::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+  .jamleg { gap: 14px; font-size: 12px; color: var(--label2); min-height: 36px; justify-content: center; }
+  .jamleg span { display: flex; align-items: center; gap: 6px; }
+  .jamleg span::before { content: ""; width: 14px; height: 4px; border-radius: 2px; background: var(--c); }
+  #wx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+  #wxNote, #jamNote { white-space: normal; }
+  .foot { color: var(--label2); font-size: 12px; margin: 9px 14px 0; line-height: 1.45; }
+
+  /* ---------- log ---------- */
+  #log { top: 14px; right: 14px; width: 330px; padding: 14px 12px 12px; max-height: 48%; display: flex; flex-direction: column; }
+  #log .lh { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 700; margin: 0 8px 10px; }
+  #log .lh .ic { font-size: 18px; }
+  #log .lh .cnt { margin-left: auto; font-size: 13px; color: var(--label2); font-weight: 500; }
+  #events { overflow: auto; scrollbar-width: none; }
+  #events:empty::after { content: "Событий пока нет"; display: block; padding: 14px; color: var(--label2); font-size: 13px; text-align: center; }
+  .e { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; font-size: 13px; position: relative; animation: slide .35s cubic-bezier(.2,.8,.2,1); }
+  .e + .e::before { content: ""; position: absolute; top: 0; right: 12px; left: 44px; border-top: .5px solid var(--sep); }
+  .e .bi { font-size: 21px; flex: none; color: var(--label); opacity: .85; }
+  .e .tx { flex: 1; line-height: 1.35; }
+  .e .tm { color: var(--label2); font-size: 12px; flex: none; padding-top: 1px; }
+  .e.danger .tx { color: var(--red); }
+  @keyframes slide { from { opacity: 0; transform: translateY(-6px); } }
+
+  /* ---------- toast ---------- */
+  #toast { top: 14px; left: 50%; width: 400px; transform: translate(-50%, -180%); padding: 12px 14px; z-index: 5; display: flex; gap: 12px; align-items: center;
+    transition: transform .55s cubic-bezier(.2,.9,.25,1.15); border-radius: 30px; }
+  #toast.show { transform: translate(-50%, 0); }
+  #toast .sq { width: 40px; height: 40px; border-radius: 13px; font-size: 22px; }
+  #toast .tt { font-weight: 600; font-size: 15px; display: flex; justify-content: space-between; }
+  #toast .tt small { color: var(--label2); font-weight: 400; font-size: 13px; }
+  #toast .tb { font-size: 14px; color: var(--label); }
+
+  /* ---------- player ---------- */
+  #controls { left: 380px; right: 14px; bottom: 16px; max-width: 640px; margin: 0 auto; padding: 7px 8px; display: flex; gap: 12px; align-items: center; border-radius: 99px; }
+  .round { width: 42px; height: 42px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; flex: none; color: var(--label);
+    transition: transform .2s cubic-bezier(.3,.7,.3,1.4); }
+  .round:active { transform: scale(.9); }
+  #play { font-size: 17px; }
+  #play .ic { stroke: none; fill: currentColor; }
+  #reset { font-size: 18px; width: 36px; height: 36px; }
+  input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 30px; background: transparent; margin: 0; cursor: pointer; }
+  input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px;
+    background: linear-gradient(to right, var(--label) var(--p, 0%), var(--fill2) var(--p, 0%)); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 38px; height: 24px; border-radius: 99px; background: #fff; margin-top: -9px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.18), inset 0 0 0 .5px rgba(0,0,0,.05); }
+  input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--fill2); }
+  input[type=range]::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--label); }
+  input[type=range]::-moz-range-thumb { width: 38px; height: 24px; border-radius: 99px; background: #fff; border: 0; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+
+  /* во время анимации размытие выключаем (оно пересчитывается на каждом кадре карты), стекло делаем плотнее */
+  body.playing .glass, body.playing .lg { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  body.playing { --g-tint: rgba(248,248,251,.96); --g-tint2: rgba(242,242,247,.93); }
+  body.dark.playing { --g-tint: rgba(36,36,40,.96); --g-tint2: rgba(24,24,28,.93); }
+  .deck-tooltip { -webkit-backdrop-filter: blur(10px) saturate(190%); backdrop-filter: blur(10px) saturate(190%); }
+  .maplibregl-ctrl-attrib { font-size: 10px; border-radius: 8px 0 0 0; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<canvas id="wx"></canvas>
+
+<div id="side" class="glass">
+  <div class="head">
+    <div class="appicon lg"><i data-i="scooter"></i></div>
+    <div>
+      <h1>Ребалансировка <span class="pill">макет</span></h1>
+      <div class="sub" id="sub">QClaude · вся Казань</div>
+    </div>
+  </div>
+
+  <div class="clockrow">
+    <div class="clock num" id="clock">23:00</div>
+    <div class="slot"><i data-i="moon"></i>Ночь · к 07:00</div>
+  </div>
+
+  <div class="tiles">
+    <div class="tile card"><div class="k"><i data-i="timer"></i>Makespan</div><div class="v num" id="mk">—</div></div>
+    <div class="tile card"><div class="k"><i data-i="route"></i>Пробег</div><div class="v num" id="km">0 <small>км</small></div></div>
+    <div class="tile card"><div class="k"><i data-i="box"></i>Перевезено</div><div class="v num" id="moved">0 <small>/ 30</small></div></div>
+    <div class="tile card"><div class="k"><i data-i="target"></i>Дефицит</div><div class="v num" id="def">—</div></div>
+  </div>
+
+  <div class="sect">Фургоны · вместимость 10</div>
+  <div class="group card" id="vans"></div>
+
+  <div class="sect">Карта</div>
+  <div class="group card">
+    <div class="row"><div class="sq"><i data-i="cube"></i></div><div class="grow t1">Вид</div>
+      <div class="seg" data-k="dim"><button data-v="2d" class="on"><i data-i="square"></i>2D</button><button data-v="3d"><i data-i="cube"></i>3D</button></div></div>
+    <div class="row"><div class="sq"><i data-i="globe"></i></div><div class="grow t1">Подложка</div>
+      <div class="seg" data-k="base"><button data-v="scheme" class="on"><i data-i="map"></i>Схема</button><button data-v="sat"><i data-i="globe"></i>Спутник</button></div></div>
+    <div class="row"><div class="sq"><i data-i="moon"></i></div><div class="grow t1">Тема</div>
+      <div class="seg" data-k="theme"><button data-v="light" class="on"><i data-i="sun"></i>Светлая</button><button data-v="dark"><i data-i="moon"></i>Тёмная</button></div></div>
+    <div class="row"><div class="sq"><i data-i="graph"></i></div><div class="grow"><div class="t1">Граф улиц</div><div class="t2">узлы и рёбра для A*</div></div>
+      <label class="sw"><input type="checkbox" id="graphSw" /><span></span></label></div>
+  </div>
+
+  <div class="sect">Пробки</div>
+  <div class="group card">
+    <div class="row"><div class="sq"><i data-i="traffic"></i></div><div class="grow"><div class="t1">Слой пробок</div><div class="t2" id="jamNote">план считается по ночным</div></div>
+      <label class="sw"><input type="checkbox" id="trafficSw" /><span></span></label></div>
+    <div class="row" style="justify-content:center"><div class="seg" data-k="slot"><button data-v="0">Утро</button><button data-v="1">День</button><button data-v="2">Вечер</button><button data-v="3" class="on">Ночь</button></div></div>
+    <div class="row jamleg"><span style="--c: var(--green)">свободно</span><span style="--c: var(--yellow)">×1.1</span><span style="--c: var(--orange)">×1.35</span><span style="--c: var(--red)">×1.7+</span></div>
+  </div>
+
+  <div class="sect">Погода</div>
+  <div class="group card">
+    <div class="row"><div class="sq" id="wxIcon"><i data-i="cloud"></i></div><div class="grow"><div class="t1" id="wxTitle">Казань · загрузка…</div><div class="t2" id="wxNote">Open-Meteo</div></div></div>
+    <div class="row" style="justify-content:center"><div class="seg" data-k="wx"><button data-v="now" class="on">Сейчас</button><button data-v="clear">Ясно</button><button data-v="rain">Дождь</button><button data-v="snow">Снег</button></div></div>
+  </div>
+
+  <div class="sect">Самокаты</div>
+  <div class="group card">
+    <div class="legend">
+      <span style="--c: var(--surplus)">избыток</span>
+      <span style="--c: var(--deficit)">дефицит</span>
+      <span style="--c: var(--ok)">баланс</span>
+    </div>
+  </div>
+  <div class="foot">Метрики по ТЗ: makespan — когда закончит последний фургон, пробег — сумма расстояний всех фургонов. Фургоны выезжают пустыми. Каждая точка — отдельный самокат на тротуаре. Круг — зона, подпись — сейчас / нужно к утру. Сплошная линия — пройденный путь, пунктир — план. План в макете моковый, в прототипе его строят A* и simulated annealing.</div>
+</div>
+
+<div id="log" class="glass">
+  <div class="lh"><i data-i="list"></i>Журнал<span class="cnt" id="cnt"></span></div>
+  <div id="events" class="card"></div>
+</div>
+
+<div id="toast" class="glass">
+  <div class="sq"><i data-i="nosign"></i></div>
+  <div class="grow"><div class="tt">Перекрытие дороги <small>сейчас</small></div><div class="tb" id="toastBody"></div></div>
+</div>
+
+<div id="controls" class="glass">
+  <button id="play" class="round lg" aria-label="Пауза"><i data-i="pause"></i></button>
+  <input id="scrub" type="range" min="0" max="1000" value="0" step="1" />
+  <div class="seg spd">
+    <button data-s="20">×20</button><button data-s="45" class="on">×45</button><button data-s="90">×90</button>
+  </div>
+  <button id="reset" class="round lg" aria-label="Сначала"><i data-i="restart"></i></button>
+</div>
+
+<script>
+// ---------- иконки в духе SF Symbols (24×24, линия 1.9) ----------
+const ICONS = {
+  scooter: '<circle cx="5.5" cy="18" r="2.5"/><circle cx="18.5" cy="18" r="2.5"/><path d="M8 18h7.5l1.8-12.5"/><path d="M14.5 5.5h4.5"/>',
+  moon: '<path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
+  timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M10 2.5h4M18.5 6.5l1.2-1.2"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/>',
+  traffic: '<rect x="7.5" y="2.5" width="9" height="19" rx="3"/><circle cx="12" cy="7.3" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="16.7" r="1.5"/>',
+  cloud: '<path d="M7 18.5h10.2a4.3 4.3 0 0 0 .6-8.6A6 6 0 0 0 6.3 11a3.8 3.8 0 0 0 .7 7.5z"/>',
+  rain: '<path d="M7 15h10.2a4.3 4.3 0 0 0 .6-8.6A6 6 0 0 0 6.3 7.5 3.8 3.8 0 0 0 7 15z"/><path d="M8.5 18l-1 2.5M12.5 18l-1 2.5M16.5 18l-1 2.5"/>',
+  snow: '<path d="M12 2.5v19M3.8 7.25l16.4 9.5M3.8 16.75l16.4-9.5"/><path d="M9.5 3.8 12 6.2l2.5-2.4M9.5 20.2 12 17.8l2.5 2.4"/>',
+  fog: '<path d="M7 13h10.2a4.3 4.3 0 0 0 .6-8.6A6 6 0 0 0 6.3 5.5 3.8 3.8 0 0 0 7 13z"/><path d="M4 16.5h16M6 20h12"/>',
+  bolt: '<path d="M7 14.5h10.2a4.3 4.3 0 0 0 .6-8.6A6 6 0 0 0 6.3 7 3.8 3.8 0 0 0 7 14.5z"/><path d="m12.5 13.5-2 4h3l-2 4"/>',
+  route: '<circle cx="6" cy="18" r="2.3"/><circle cx="18" cy="6" r="2.3"/><path d="M8.3 18H16a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h7.7"/>',
+  box: '<path d="M3.5 7.5 12 3.5l8.5 4v9L12 20.5l-8.5-4z"/><path d="m3.5 7.5 8.5 4 8.5-4M12 11.5v9M7.8 5.5l8.5 4"/>',
+  target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".6" fill="currentColor"/>',
+  van: '<path d="M2.5 6.5h11v10h-11z"/><path d="M13.5 9.5h4l3 3.5v3.5h-7"/><circle cx="6.5" cy="17" r="2" fill="currentColor" stroke="none"/><circle cx="17" cy="17" r="2" fill="currentColor" stroke="none"/>',
+  cube: '<path d="M12 2.8 20.5 7.5v9L12 21.2 3.5 16.5v-9z"/><path d="m3.5 7.5 8.5 4.8 8.5-4.8M12 12.3v8.9"/>',
+  square: '<rect x="4" y="4" width="16" height="16" rx="3"/>',
+  map: '<path d="M3 6.2 9 3.5l6 2.7 6-2.7v14.3L15 20.5l-6-2.7-6 2.7z"/><path d="M9 3.5v14.3M15 6.2v14.3"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="3.8" ry="9"/><path d="M3 12h18"/>',
+  graph: '<circle cx="5.5" cy="6" r="2.2"/><circle cx="18.5" cy="8" r="2.2"/><circle cx="9" cy="18.5" r="2.2"/><path d="M7.6 6.4l8.7 1.3M17 9.7l-6.4 7.2M6.2 8.1l2.1 8.3"/>',
+  list: '<path d="M9 6h11.5M9 12h11.5M9 18h11.5"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/>',
+  play: '<path d="M8 4.8v14.4c0 .8.9 1.3 1.6.9l11.2-7.2c.6-.4.6-1.4 0-1.8L9.6 3.9C8.9 3.5 8 4 8 4.8z"/>',
+  pause: '<rect x="6" y="4.5" width="4.2" height="15" rx="1.2"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.2"/>',
+  restart: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 3.5v4h4"/>',
+  nosign: '<circle cx="12" cy="12" r="8.5"/><path d="M7.5 12h9" stroke-width="2.6"/>',
+  up: '<circle cx="12" cy="12" r="9.2"/><path d="M12 16.5V7.8M8.2 11.4 12 7.6l3.8 3.8"/>',
+  down: '<circle cx="12" cy="12" r="9.2"/><path d="M12 7.5v8.7M8.2 12.6l3.8 3.8 3.8-3.8"/>',
+  alert: '<path d="M10.3 3.9 2.6 17.3c-.8 1.3.2 2.9 1.7 2.9h15.4c1.5 0 2.5-1.6 1.7-2.9L13.7 3.9c-.8-1.3-2.6-1.3-3.4 0z"/><path d="M12 9.2v4.3"/><circle cx="12" cy="16.6" r=".5" fill="currentColor"/>',
+};
+const ic = n => `<svg class="ic" viewBox="0 0 24 24">${ICONS[n]}</svg>`;
+const hydrate = root => root.querySelectorAll("i[data-i]").forEach(el => el.outerHTML = ic(el.dataset.i));
+hydrate(document);
+
+const fmtClock = s => { const t = (s % 86400 + 86400) % 86400; return String(Math.floor(t / 3600)).padStart(2, "0") + ":" + String(Math.floor(t / 60) % 60).padStart(2, "0"); };
+const fmtDur = s => `${Math.floor(s / 60)}<small> мин </small>${String(Math.round(s % 60)).padStart(2, "0")}<small> с</small>`;
+
+// ---------- состояние вида ----------
+const view = { dim: "2d", base: "scheme", theme: "light", graph: "off", traffic: "off", slot: "3", wx: "now" };
+const IOS = {
+  light: { surplus: [255, 149, 0], deficit: [0, 122, 255], ok: [52, 199, 89], danger: [255, 59, 48], vans: [[88, 86, 214], [48, 176, 199], [255, 45, 85], [175, 82, 222], [162, 132, 94]], jam: [[52, 199, 89], [255, 204, 0], [255, 149, 0], [255, 59, 48]] },
+  dark:  { surplus: [255, 159, 10], deficit: [10, 132, 255], ok: [48, 209, 88], danger: [255, 69, 58], vans: [[94, 92, 230], [64, 200, 224], [255, 55, 95], [191, 90, 242], [172, 142, 104]], jam: [[48, 209, 88], [255, 214, 10], [255, 159, 10], [255, 69, 58]] },
+};
+const onDarkMap = () => view.base === "sat" || view.theme === "dark";
+const pal = () => IOS[onDarkMap() ? "dark" : "light"];
+const ink = () => onDarkMap()
+  ? { text: [255, 255, 255, 255], pill: [44, 44, 46, 235], graph: [235, 235, 245, 170], node: [235, 235, 245, 210], ghost: [235, 235, 245, 140], halo: [28, 28, 30] }
+  : { text: [0, 0, 0, 230], pill: [255, 255, 255, 240], graph: [60, 60, 67, 120], node: [60, 60, 67, 190], ghost: [60, 60, 67, 120], halo: [255, 255, 255] };
+const vanColor = v => pal().vans[v.ci % 5];
+
+// иконки-маркеры для карты (SVG → data URL)
+const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+const IMG_OPTS = { image: { type: "image" }, imagebitmap: {} };
+const svgUrl = s => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(s);
+// ---------- значки на карте: свои, в духе навигационных карт — цветной бейдж-пин, белая пиктограмма ----------
+const GLYPH = {
+  van: c => `<path d="M2.5 7.6c0-.9.7-1.6 1.6-1.6h9.6v10.4H2.5z" fill="#fff"/>
+    <path d="M14.6 8.8h3.7l3.2 3.7v3.9h-6.9z" fill="#fff"/><path d="M16 10.2h2l1.8 2.1H16z" fill="${c}"/>
+    <circle cx="6.6" cy="17" r="2.3" fill="#fff" stroke="${c}" stroke-width="1.4"/><circle cx="17.6" cy="17" r="2.3" fill="#fff" stroke="${c}" stroke-width="1.4"/>`,
+  scooter: () => `<g fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M14.2 4.2h3.6M16 4.2l2.6 12.6M5.6 17.2h11.4"/></g>
+    <circle cx="5.4" cy="17.4" r="2.5" fill="#fff"/><circle cx="18.6" cy="17.4" r="2.5" fill="#fff"/>`,
+  crash: c => `<path d="M12 3.2 22 20H2z" fill="#fff" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M12 9v5.2" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17.1" r="1.4" fill="${c}"/>`,
+};
+const SHADOW = `<filter id="s" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="2.2" flood-color="#000" flood-opacity=".28"/></filter>`;
+// пин: скруглённый квадрат с хвостиком, точка привязки — кончик хвостика
+const pinIcon = (key, c, glyph, round) => ({ id: `pin-${key}-${c.join()}`, width: 72, height: 84, anchorY: 80,
+  url: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="72" height="84" viewBox="0 0 72 84"><defs>${SHADOW}</defs>
+    <g filter="url(#s)"><path d="M28 62 36 79 44 62z" fill="${rgb(c)}"/>
+    <rect x="6" y="5" width="60" height="60" rx="${round ? 30 : 19}" fill="${rgb(c)}" stroke="#fff" stroke-width="3.5"/></g>
+    <g transform="translate(16 15) scale(1.667)">${glyph(rgb(c))}</g></svg>`) });
+const vanIcon = c => pinIcon("van", c, GLYPH.van);
+const zoneIcon = c => pinIcon("zone", c, GLYPH.scooter, true);
+const blockIcon = c => pinIcon("crash", c, GLYPH.crash);
+// отдельный самокат: маленький круглый значок
+const scooterIcon = c => ({ id: "sc-" + c.join(), width: 40, height: 40,
+  url: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
+    <circle cx="20" cy="20" r="17.5" fill="${rgb(c)}" stroke="#fff" stroke-width="3"/>
+    <g transform="translate(8.5 8.2) scale(.96)">${GLYPH.scooter()}</g></svg>`) });
+
+const STYLES = {
+  light: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+  dark: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
+  sat: {
+    version: 8,
+    glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+    sources: { esri: { type: "raster", tileSize: 256, maxzoom: 19,
+      tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+      attribution: "Imagery © Esri, Maxar, Earthstar Geographics" } },
+    layers: [{ id: "esri", type: "raster", source: "esri", paint: { "raster-saturation": -0.2, "raster-brightness-max": 0.85 } }],
+  },
+};
+const styleFor = () => view.base === "sat" ? STYLES.sat : STYLES[view.theme];
+
+let D, map, overlay, t = 0, speed = 45, playing = true, endT = 0, lastFrame = performance.now(), logged = new Set(), toastShown = false, lastKey = "";
+
+fetch("data.json").then(r => r.json()).then(init);
+
+function init(data) {
+  D = data;
+  D.vans.forEach((v, i) => v.ci = i);
+  endT = Math.max(...D.vans.map(v => v.end)) + 20;
+  document.getElementById("mk").innerHTML = fmtDur(D.metrics.makespan);
+  applyWeather();
+  document.getElementById("sub").textContent = `QClaude · вся Казань · ${D.metrics.scooters} самокатов · ${D.vans.length} фургонов`;
+  D.events = [];
+  D.vans.forEach(v => v.legs.forEach(l => D.events.push({ ...l, van: v.id })));
+  D.events.sort((a, b) => a.t_arr - b.t_arr);
+  renderVanCards();
+
+  map = new maplibregl.Map({
+    container: "map", style: styleFor(), center: [D.center[0] - 0.02, D.center[1] - 0.004], zoom: 11.7,
+    pitch: 0, bearing: 0, maxPitch: 70, attributionControl: { compact: true },
+  });
+  map.on("style.load", addBuildings);
+  overlay = new deck.MapboxOverlay({ interleaved: false, layers: [], getTooltip });
+  map.addControl(overlay);
+  requestAnimationFrame(loop);
+}
+
+function renderVanCards() {
+  document.getElementById("vans").innerHTML = D.vans.map(v => `
+    <div class="row"><div class="sq">${ic("van")}</div>
+      <div class="grow"><div class="t1"><span class="vdot" style="--c: var(--v${v.ci})"></span>Фургон ${v.id}</div><div class="t2" id="st-${v.id}">—</div></div>
+      <div class="load"><div class="lt num" id="lt-${v.id}">0/10</div><div class="bar"><i id="lb-${v.id}" style="width:0;background:var(--v${v.ci})"></i></div><div class="kmv num" id="km-${v.id}">0 км</div></div>
+    </div>`).join("");
+}
+
+// ---------- 3D-здания (OpenFreeMap, схема OpenMapTiles) ----------
+function addBuildings() {
+  if (!map.getSource("ofm")) map.addSource("ofm", { type: "vector", url: "https://tiles.openfreemap.org/planet" });
+  if (map.getLayer("bld3d")) map.removeLayer("bld3d");
+  const color = view.base === "sat" ? "#d8d8dc" : view.theme === "dark" ? "#2c2c2e" : "#e5e5ea";
+  map.addLayer({
+    id: "bld3d", type: "fill-extrusion", source: "ofm", "source-layer": "building", minzoom: 13,
+    layout: { visibility: view.dim === "3d" ? "visible" : "none" },
+    paint: {
+      "fill-extrusion-color": color,
+      "fill-extrusion-height": ["coalesce", ["get", "render_height"], 12],
+      "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+      "fill-extrusion-opacity": view.base === "sat" ? 0.75 : 0.92,
+    },
+  });
+}
+
+function setView(k, v) {
+  if (view[k] === v) return;
+  view[k] = v;
+  document.querySelectorAll(`.seg[data-k="${k}"] button`).forEach(b => b.classList.toggle("on", b.dataset.v === v));
+  if (k === "graph") document.getElementById("graphSw").checked = v === "on";
+  if (k === "traffic") document.getElementById("trafficSw").checked = v === "on";
+  if (k === "slot" && view.traffic === "off") setView("traffic", "on");
+  if (k === "wx") applyWeather();
+  document.body.classList.toggle("dark", onDarkMap());
+  if (k === "theme" || k === "base") map.setStyle(styleFor(), { diff: false });
+  if (k === "dim") {
+    map.easeTo(v === "3d" ? { pitch: 58, bearing: -22, duration: 900 } : { pitch: 0, bearing: 0, duration: 700 });
+    if (map.getLayer("bld3d")) map.setLayoutProperty("bld3d", "visibility", v === "3d" ? "visible" : "none");
+  }
+}
+document.querySelectorAll(".seg[data-k]").forEach(seg => seg.querySelectorAll("button").forEach(b =>
+  b.onclick = () => setView(seg.dataset.k, b.dataset.v)));
+document.getElementById("graphSw").onchange = e => setView("graph", e.target.checked ? "on" : "off");
+document.getElementById("trafficSw").onchange = e => setView("traffic", e.target.checked ? "on" : "off");
+
+// ---------- погода: Open-Meteo (бесплатно, без ключа; уходят только координаты города) ----------
+const WX = {
+  clear: { icon: "sun",   name: "ясно",        k: 1.00, fx: null },
+  cloud: { icon: "cloud", name: "облачно",     k: 1.00, fx: null },
+  fog:   { icon: "fog",   name: "туман",       k: 0.85, fx: null },
+  rain:  { icon: "rain",  name: "дождь",       k: 0.85, fx: "rain" },
+  snow:  { icon: "snow",  name: "снег",        k: 0.70, fx: "snow" },
+  storm: { icon: "bolt",  name: "гроза",       k: 0.80, fx: "rain" },
+};
+const wmo = c => c === 0 ? "clear" : c <= 3 ? "cloud" : c <= 48 ? "fog" : c <= 67 ? "rain" : c <= 77 ? "snow" : c <= 82 ? "rain" : c <= 86 ? "snow" : "storm";
+let wxNow = null;
+fetch("https://api.open-meteo.com/v1/forecast?latitude=55.79&longitude=49.12&current=temperature_2m,weather_code,wind_speed_10m,precipitation&wind_speed_unit=ms&timezone=Europe%2FMoscow")
+  .then(r => r.json()).then(j => { wxNow = { kind: wmo(j.current.weather_code), temp: j.current.temperature_2m, wind: j.current.wind_speed_10m }; applyWeather(); })
+  .catch(() => { wxNow = { kind: "cloud", temp: null, wind: null, offline: true }; applyWeather(); });
+function applyWeather() {
+  if (!wxNow && view.wx === "now") return;
+  const kind = view.wx === "now" ? wxNow.kind : view.wx, w = WX[kind];
+  document.getElementById("wxIcon").innerHTML = ic(w.icon);
+  const live = view.wx === "now" && wxNow.temp != null;
+  document.getElementById("wxTitle").textContent = live
+    ? `Казань · ${Math.round(wxNow.temp)}° · ${w.name}` : `Сценарий · ${w.name}`;
+  const pct = Math.round((1 - w.k) * 100);
+  const est = D ? ` · makespan ≈ ${Math.round(D.metrics.makespan / w.k / 60)} мин` : "";
+  document.getElementById("wxNote").textContent = (pct ? `скорость фургонов −${pct}%` : "на скорость не влияет") + est
+    + (live ? ` · ветер ${Math.round(wxNow.wind)} м/с` : wxNow?.offline && view.wx === "now" ? " · нет сети" : "");
+  wxFx = w.fx;
+}
+
+// частицы дождя и снега поверх карты
+const cv = document.getElementById("wx"), cx2 = cv.getContext("2d");
+let wxFx = null, parts = [];
+function wxSize() { cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio; }
+addEventListener("resize", wxSize); wxSize();
+let wxDrawn = false;
+let wxLast = 0;
+function wxFrame(now) {
+  requestAnimationFrame(wxFrame);
+  if (now - wxLast < 32) return;  // 30 к/с, как и карта
+  wxLast = now;
+  const W = cv.width, H = cv.height;
+  if (wxFx || wxDrawn) cx2.clearRect(0, 0, W, H);
+  wxDrawn = !!wxFx;
+  if (wxFx) {
+    const snow = wxFx === "snow", n = snow ? 260 : 420;
+    while (parts.length < n) parts.push({ x: Math.random() * W, y: Math.random() * H, s: Math.random() });
+    parts.length = n;
+    cx2.strokeStyle = cx2.fillStyle = onDarkMap() ? "rgba(255,255,255,.55)" : "rgba(60,70,90,.35)";
+    cx2.lineWidth = devicePixelRatio;
+    for (const p of parts) {
+      if (snow) { p.y += (1.2 + 2 * p.s) * devicePixelRatio; p.x += Math.sin((p.y + p.s * 400) / 60);
+        cx2.beginPath(); cx2.arc(p.x, p.y, (1 + p.s * 1.8) * devicePixelRatio, 0, 7); cx2.fill(); }
+      else { p.y += (18 + p.s * 12) * devicePixelRatio; p.x -= 3 * devicePixelRatio;
+        cx2.beginPath(); cx2.moveTo(p.x, p.y); cx2.lineTo(p.x + 2 * devicePixelRatio, p.y - (10 + p.s * 8) * devicePixelRatio); cx2.stroke(); }
+      if (p.y > H + 20) { p.y = -20; p.x = Math.random() * W * 1.1; }
+    }
+  } else parts = [];
+}
+requestAnimationFrame(wxFrame);
+
+// ---------- модель времени ----------
+function zoneCount(i) {
+  let c = D.zones[i].current;
+  for (const e of D.events) if (e.zone === i && e.t_arr <= t) c += e.action === "pickup" ? -e.qty : e.qty;
+  return c;
+}
+function posAt(trip, time) {
+  if (time <= trip[0][2]) return trip[0];
+  for (let i = 1; i < trip.length; i++) {
+    if (trip[i][2] >= time) {
+      const a = trip[i - 1], b = trip[i], k = b[2] === a[2] ? 1 : (time - a[2]) / (b[2] - a[2]);
+      return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+    }
+  }
+  return trip[trip.length - 1];
+}
+function kmAt(trip, time) {
+  if (time <= trip[0][2]) return 0;
+  for (let i = 1; i < trip.length; i++) {
+    if (trip[i][2] >= time) {
+      const a = trip[i - 1], b = trip[i], k = b[2] === a[2] ? 1 : (time - a[2]) / (b[2] - a[2]);
+      return (a[3] + (b[3] - a[3]) * k) / 1000;
+    }
+  }
+  return trip[trip.length - 1][3] / 1000;
+}
+const fmtKm = x => x.toFixed(1).replace(".", ",");
+function vanState(v) {
+  let load = 0, status = "на базе";
+  for (const l of v.legs) {
+    if (t >= l.t_arr) load = l.load_after;
+    if (t < l.t_arr && t >= l.t0) { status = `едет → ${D.zones[l.zone].name}`; break; }
+    if (t >= l.t_arr && t < l.t_dep) { status = `${l.action === "pickup" ? "забирает" : "выгружает"} ${l.qty} · ${D.zones[l.zone].name}`; break; }
+  }
+  if (t >= v.end) status = "задачи выполнены";
+  return { load, status };
+}
+
+function getTooltip({ object, layer }) {
+  if (!object || !layer) return null;
+  const cs = getComputedStyle(document.body);
+  const style = { background: cs.getPropertyValue("--glass"), color: cs.getPropertyValue("--label"), borderRadius: "12px", fontSize: "13px",
+    padding: "8px 11px", boxShadow: cs.getPropertyValue("--shadow"), fontFamily: "-apple-system, BlinkMacSystemFont, sans-serif", lineHeight: "1.35" };
+  const sub = s => `<span style="color:${cs.getPropertyValue("--label2")}">${s}</span>`;
+  if (layer.id === "zones" || layer.id === "zone-pin") return { html: `<b>${object.name}</b><br>${sub(`${object.count} сейчас · нужно ${object.target}`)}`, style };
+  if (layer.id === "scooters" || layer.id === "scooter-icons") return { html: `<b>Самокат #${object.id}</b><br>${sub(object.zone)}`, style };
+  if (layer.id === "streets") {
+    const names = ["утром", "днём", "вечером", "ночью"];
+    return { html: `<b>${object.name}</b><br>${sub(object.jam.map((j, i) => `×${j.toFixed(2)} ${names[i]}`).join(" · "))}`, style };
+  }
+  return null;
+}
+
+// ---------- слои ----------
+function layers() {
+  const P = pal(), I = ink(), dk = onDarkMap(), zoom = map.getZoom();
+  const zones = D.zones.map((z, i) => ({ ...z, count: zoneCount(i) }));
+  const zc = d => d.count > d.target ? P.surplus : d.count < d.target ? P.deficit : P.ok;
+  const scooters = [];
+  zones.forEach((z, zi) => z.slots.slice(0, z.count).forEach((p, k) =>
+    scooters.push({ id: zi * 100 + k + 1, pos: p, zone: z.name, color: zc(z) })));
+  const blocked = D.block && t >= D.block.t;
+  const vans = D.vans.map(v => ({ ...v, c: vanColor(v), pos: posAt(v.trip, t), load: vanState(v).load }));
+  const graphOn = view.graph === "on";
+
+  const L = [
+    new deck.PathLayer({ id: "streets", data: D.streets, getPath: d => d.path,
+      getColor: graphOn ? I.graph : [0, 0, 0, 0], getWidth: 6, widthMinPixels: graphOn ? 1.5 : 6,
+      pickable: true, autoHighlight: true, highlightColor: [...P.deficit, 110],
+      updateTriggers: { getColor: [graphOn, dk] } }),
+  ];
+  if (view.traffic === "on") {
+    const si = +view.slot, jc = j => j < 1.1 ? P.jam[0] : j < 1.35 ? P.jam[1] : j < 1.7 ? P.jam[2] : P.jam[3];
+    L.push(new deck.PathLayer({ id: "traffic", data: D.streets, getPath: d => d.path, getColor: d => [...jc(d.jam[si]), 230],
+      getWidth: d => d.cls === "major" ? 3.2 : d.cls === "medium" ? 2.4 : 1.6, widthUnits: "pixels", capRounded: true,
+      updateTriggers: { getColor: [si, dk] } }));
+  }
+  if (graphOn) L.push(new deck.ScatterplotLayer({ id: "nodes", data: D.nodes, getPosition: d => d, getRadius: 2.3,
+    radiusUnits: "pixels", getFillColor: I.node, updateTriggers: { getFillColor: dk } }));
+  L.push(
+    new deck.PathLayer({ id: "plan", data: vans, getPath: d => d.trip.map(p => [p[0], p[1]]),
+      getColor: d => [...d.c, 110], widthMinPixels: 2, getDashArray: [2, 2.5], dashJustified: true, capRounded: true,
+      extensions: [new deck.PathStyleExtension({ dash: true })], updateTriggers: { getColor: dk } }),
+    new deck.ScatterplotLayer({ id: "zones", data: zones, getPosition: d => d.pos, getRadius: 160, pickable: true,
+      getFillColor: d => [...zc(d), 26], getLineColor: d => [...zc(d), 210], stroked: true, lineWidthMinPixels: 1.5,
+      updateTriggers: { getFillColor: [t, dk], getLineColor: [t, dk] } }),
+    zoom < 14.5
+      ? new deck.ScatterplotLayer({ id: "scooters", data: scooters, getPosition: d => d.pos, getRadius: 3.6, radiusUnits: "pixels",
+          getFillColor: d => d.color, getLineColor: I.halo, stroked: true, lineWidthMinPixels: 1.3, pickable: true,
+          updateTriggers: { getFillColor: [t, dk], getLineColor: dk } })
+      : new deck.IconLayer({ id: "scooter-icons", data: scooters, getPosition: d => d.pos, getIcon: d => scooterIcon(d.color),
+          getSize: zoom < 16 ? 17 : 24, sizeUnits: "pixels", loadOptions: IMG_OPTS, pickable: true,
+          updateTriggers: { getIcon: [t, dk] } }),
+    new deck.IconLayer({ id: "zone-pin", data: zones, getPosition: d => d.pos, getIcon: d => zoneIcon(zc(d)), getSize: 34,
+      sizeUnits: "pixels", loadOptions: IMG_OPTS, pickable: true, updateTriggers: { getIcon: [t, dk] } }),
+    new deck.TextLayer({ id: "labels", data: zones, getPosition: d => d.pos, getText: d => `${d.name}  ${d.count}/${d.target}`,
+      getSize: 12, getColor: I.text, getPixelOffset: [0, -48], characterSet: "auto",
+      fontFamily: "-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif", fontWeight: 600,
+      background: true, getBackgroundColor: I.pill, backgroundPadding: [8, 4, 8, 4], backgroundBorderRadius: 10,
+      updateTriggers: { getText: t, getColor: dk, getBackgroundColor: dk } }),
+    new deck.TripsLayer({ id: "trips", data: vans, getPath: d => d.trip.map(p => [p[0], p[1]]), getTimestamps: d => d.trip.map(p => p[2]),
+      getColor: d => d.c, widthMinPixels: 4, trailLength: 100000, currentTime: t, fadeTrail: false, capRounded: true, jointRounded: true,
+      updateTriggers: { getColor: dk } }),
+  );
+  if (blocked) L.push(
+    new deck.PathLayer({ id: "ghost", data: [D.block], getPath: d => d.ghost, getColor: I.ghost,
+      widthMinPixels: 2, getDashArray: [2, 3], dashJustified: true, extensions: [new deck.PathStyleExtension({ dash: true })] }),
+    new deck.PathLayer({ id: "block", data: [D.block], getPath: d => d.coords, getColor: [...P.danger, 255], widthMinPixels: 6, capRounded: true }),
+    new deck.IconLayer({ id: "block-mark", data: [D.block], getPosition: d => d.coords[Math.floor(d.coords.length / 2)],
+      getIcon: () => blockIcon(P.danger), getSize: 36, loadOptions: IMG_OPTS, sizeUnits: "pixels", updateTriggers: { getIcon: dk } }),
+  );
+  L.push(
+    new deck.IconLayer({ id: "van", data: vans, getPosition: d => d.pos, getIcon: d => vanIcon(d.c), getSize: 44, loadOptions: IMG_OPTS, sizeUnits: "pixels",
+      updateTriggers: { getPosition: t, getIcon: dk } }),
+    new deck.TextLayer({ id: "van-label", data: vans, getPosition: d => d.pos, getText: d => `${d.id} · ${d.load}/${d.cap}`,
+      getSize: 11, getColor: [255, 255, 255, 255], getPixelOffset: [0, 12], fontWeight: 700, characterSet: "auto",
+      fontFamily: "-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif",
+      background: true, getBackgroundColor: d => [...d.c, 245], backgroundPadding: [7, 3, 7, 3], backgroundBorderRadius: 9,
+      updateTriggers: { getPosition: t, getText: t, getBackgroundColor: dk } }),
+  );
+  return L;
+}
+
+// ---------- UI ----------
+let nLog = 0;
+function addLog(time, kind, html, color) {
+  const el = document.createElement("div");
+  el.className = "e" + (kind === "alert" ? " danger" : "");
+  el.innerHTML = `<div class="bi">${ic(kind)}</div><div class="tx">${html}</div><div class="tm num">${fmtClock(D.start_clock + time)}</div>`;
+  document.getElementById("events").prepend(el);
+  document.getElementById("cnt").textContent = ++nLog;
+}
+function updateUI() {
+  document.getElementById("clock").textContent = fmtClock(D.start_clock + t);
+  const sc = document.getElementById("scrub");
+  sc.value = Math.round((t / endT) * 1000);
+  sc.style.setProperty("--p", (t / endT) * 100 + "%");
+  let moved = 0;
+  D.events.forEach((e, i) => {
+    if (e.t_arr > t) return;
+    if (e.action === "drop") moved += e.qty;
+    if (!logged.has(i)) {
+      logged.add(i);
+      const v = D.vans.find(x => x.id === e.van), up = e.action === "pickup";
+      addLog(e.t_arr, up ? "up" : "down",
+        `<b style="color:var(--v${v.ci})">${e.van}</b> ${up ? "забрал" : "выгрузил"} ${e.qty} · ${D.zones[e.zone].name}`,
+        up ? "var(--orange)" : "var(--green)");
+    }
+  });
+  document.getElementById("moved").innerHTML = `${moved} <small>/ ${D.metrics.moved}</small>`;
+  const def = D.zones.reduce((s, z, i) => s + Math.max(0, z.target - zoneCount(i)), 0);
+  document.getElementById("def").innerHTML = def === 0 ? `<span style="color:var(--green)">0</span>` : def;
+  let kmAll = 0;
+  D.vans.forEach(v => {
+    const s = vanState(v), km = kmAt(v.trip, t);
+    kmAll += km;
+    document.getElementById("km-" + v.id).textContent = `${fmtKm(km)} км`;
+    document.getElementById("st-" + v.id).textContent = s.status;
+    document.getElementById("lt-" + v.id).textContent = `${s.load}/${v.cap}`;
+    document.getElementById("lb-" + v.id).style.width = `${(s.load / v.cap) * 100}%`;
+  });
+  document.getElementById("km").innerHTML = `${fmtKm(kmAll)} <small>/ ${fmtKm(D.metrics.distance_km)} км</small>`;
+  if (D.block && t >= D.block.t && !logged.has("block")) {
+    logged.add("block");
+    const msg = `<b>${D.block.street}</b> перекрыта. ${D.block.van} перестроил маршрут, объезд +${Math.round(D.block.delay)} с, +${fmtKm(D.block.extra_m / 1000)} км`;
+    addLog(D.block.t, "alert", msg, "var(--red)");
+    if (!toastShown) {
+      toastShown = true;
+      const toast = document.getElementById("toast");
+      document.getElementById("toastBody").innerHTML = msg; toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 5000);
+    }
+  }
+}
+let lastDraw = 0;
+function loop(now) {
+  // 30 кадров/с: стеклянные панели пересчитывают размытие на каждый кадр карты, 60 к/с — вдвое дороже
+  if (now - lastDraw < 32) { requestAnimationFrame(loop); return; }
+  lastDraw = now;
+  const dt = Math.min(0.1, (now - lastFrame) / 1000);
+  lastFrame = now;
+  if (playing) t = Math.min(endT, t + dt * speed);
+  document.body.classList.toggle("playing", playing && t < endT);
+  // перерисовываем только если что-то поменялось: время, вид или тема
+  const z = map.getZoom(), key = t + "|" + JSON.stringify(view) + document.body.className + (z < 14.5 ? 0 : z < 16 ? 1 : 2);
+  if (key !== lastKey) { lastKey = key; overlay.setProps({ layers: layers() }); updateUI(); }
+  requestAnimationFrame(loop);
+}
+function resetTo(time) {
+  t = time; logged = new Set(); nLog = 0; toastShown = time >= (D.block?.t ?? Infinity);
+  document.getElementById("events").innerHTML = "";
+  document.getElementById("cnt").textContent = "";
+}
+const playBtn = document.getElementById("play");
+playBtn.onclick = () => { playing = !playing; playBtn.innerHTML = ic(playing ? "pause" : "play"); playBtn.setAttribute("aria-label", playing ? "Пауза" : "Играть"); };
+document.getElementById("reset").onclick = () => resetTo(0);
+document.getElementById("scrub").oninput = e => resetTo((e.target.value / 1000) * endT);
+document.querySelectorAll(".spd button").forEach(b => b.onclick = () => {
+  speed = +b.dataset.s; document.querySelectorAll(".spd button").forEach(x => x.classList.toggle("on", x === b));
+});
+</script>
+</body>
+</html>
