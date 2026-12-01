@@ -1,0 +1,354 @@
+"""Local server: serves mockup/ and solves benchmarks_v2 cases for the page.
+
+    python3 server.py            # http://localhost:8765
+    python3 server.py --port 9000
+
+API
+  GET  /api/cases               list of cases in benchmarks_v2/cases
+  GET  /api/solve?case=<id>     solve a case from the set
+  POST /api/solve               body = Case JSON (benchmarks_v2 format)
+Both solve calls return a data.json-like view for mockup/index.html with an
+extra "bench" block: our metrics, greedy metrics and the Solution JSON.
+  GET  /api/bench?case=<id>     raw result for bench.html: case, node x/y,
+  POST /api/bench               evaluator replay of ours, greedy metrics, Solution JSON
+  GET  /api/summary             set-wide tables from results/ours.csv
+"""
+
+import argparse
+from functools import lru_cache
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import json
+import math
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+from planner import bench
+
+ROOT = Path(__file__).resolve().parent
+WEB = ROOT / "mockup"
+CASES = ROOT / "benchmarks_v2" / "cases"
+MAX_BODY = 8 * 1024 * 1024
+KAZAN = (49.1221, 55.7887)               # lon, lat of the projection origin
+PERIODS = ("morning", "daytime", "evening", "night")
+START_CLOCK = {"morning": 7, "daytime": 11, "evening": 17, "night": 23}
+KIND_RU = {"residential": "Жилые", "business": "Деловые", "transit": "Транспорт",
+           "leisure": "Отдых", None: "Станции"}
+SLOTS = ["morning", "day", "evening", "night"]
+
+
+def _base():
+    try:
+        return json.loads((WEB / "data.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+BASE = _base()
+
+
+def metrics(res):
+    return {k: res[k] for k in ("complete", "unmet_target", "distance_km", "makespan_minutes",
+                                "reroute_count")}
+
+
+def sunflower(pos, n, step=7.0):
+    """n scooter spots around pos, about `step` metres apart."""
+    lon, lat = pos
+    k_lon = 111_320.0 * math.cos(math.radians(lat))
+    out = []
+    for k in range(n):
+        r = step * math.sqrt(k + 1.5)
+        a = k * 2.399963
+        out.append([round(lon + r * math.cos(a) / k_lon, 7), round(lat + r * math.sin(a) / 110_540.0, 7)])
+    return out
+
+
+def coords(case):
+    """Node x/y in km; control cases have none, so lay them out by road length (stress layout)."""
+    if all("x_km" in n and "y_km" in n for n in case["nodes"]):
+        return {n["id"]: (n["x_km"], n["y_km"]) for n in case["nodes"]}
+    ids = [n["id"] for n in case["nodes"]]
+    ix = {k: i for i, k in enumerate(ids)}
+    n = len(ids)
+    d = [[math.inf] * n for _ in range(n)]
+    for i in range(n):
+        d[i][i] = 0.0
+    for e in case["edges"]:
+        a, b = ix[e["from"]], ix[e["to"]]
+        d[a][b] = d[b][a] = min(d[a][b], e["distance_km"])
+    for k in range(n):
+        for i in range(n):
+            for j in range(n):
+                if d[i][k] + d[k][j] < d[i][j]:
+                    d[i][j] = d[i][k] + d[k][j]
+    far = max((x for row in d for x in row if x < math.inf), default=1.0) or 1.0
+    p = [[math.cos(2 * math.pi * i / n) * far / 2, math.sin(2 * math.pi * i / n) * far / 2] for i in range(n)]
+    for _ in range(400):
+        for i in range(n):
+            nx = ny = w = 0.0
+            for j in range(n):
+                if i == j:
+                    continue
+                dij = d[i][j] if d[i][j] < math.inf else far * 1.5
+                dx, dy = p[i][0] - p[j][0], p[i][1] - p[j][1]
+                cur = math.hypot(dx, dy) or 1e-6
+                wij = 1.0 / (dij * dij)
+                nx += wij * (p[j][0] + dij * dx / cur)
+                ny += wij * (p[j][1] + dij * dy / cur)
+                w += wij
+            if w:
+                p[i] = [nx / w, ny / w]
+    return {k: tuple(p[ix[k]]) for k in ids}
+
+
+def view(case, out):
+    """Turn a case and its evaluated solution into the mockup data.json shape."""
+    xy = coords(case)
+    xs = [p[0] for p in xy.values()]
+    ys = [p[1] for p in xy.values()]
+    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    k_lon = 111.32 * math.cos(math.radians(KAZAN[1]))
+    pos = {k: [round(KAZAN[0] + (x - cx) / k_lon, 7), round(KAZAN[1] + (y - cy) / 110.54, 7)]
+           for k, (x, y) in xy.items()}
+
+    # streets: one line per road pair, jam = slowdown vs the fastest road minute/km in the case
+    pace = min(e["travel_minutes"][p] / e["distance_km"] for e in case["edges"] for p in PERIODS)
+    streets, seen = [], set()
+    for e in case["edges"]:
+        key = tuple(sorted((e["from"], e["to"])))
+        if key in seen:
+            continue
+        seen.add(key)
+        streets.append({"path": [pos[e["from"]], pos[e["to"]]],
+                        "name": f"{key[0]}–{key[1]} · {e['distance_km']:.2f} км",
+                        "cls": "medium",
+                        "jam": [round(e["travel_minutes"][p] / e["distance_km"] / pace, 2) for p in PERIODS]})
+
+    res = out["result"]
+    sidx = {s["id"]: i for i, s in enumerate(case["stations"])}
+    drops = {s["id"]: 0 for s in case["stations"]}
+    for r in res["routes"]:
+        for v in r["visits"]:
+            drops[v["station_id"]] += v["drop"]
+    zones = [{"name": f"{s['id']} · {s['node_id']}", "type": s.get("kind") or "station",
+              "district": KIND_RU.get(s.get("kind"), s.get("kind")),
+              "pos": pos[s["node_id"]], "current": s["available"], "target": s["target"],
+              "slots": sunflower(pos[s["node_id"]], s["available"] + drops[s["id"]] + 2)}
+             for s in case["stations"]]
+
+    edges = {e["id"]: e for e in case["edges"]}
+    starts = {t["id"]: t["start_node_id"] for t in case["trucks"]}
+    vans = []
+    for i, r in enumerate(sorted(res["routes"], key=lambda r: r["truck_id"])):
+        tid = r["truck_id"]
+        p0 = pos[starts[tid]]
+        trip, m = [[p0[0], p0[1], 0.0, 0.0]], 0.0
+        for tr in r["traversals"]:
+            e = edges[tr["edge_id"]]
+            a, b = pos[e["from"]], pos[e["to"]]
+            t0, t1 = tr["depart_minute"] * 60, tr["arrive_minute"] * 60
+            if trip[-1][2] < t0 - 1e-6:
+                trip.append([a[0], a[1], round(t0, 2), round(m, 1)])
+            m += e["distance_km"] * 1000
+            trip.append([b[0], b[1], round(t1, 2), round(m, 1)])
+        legs, prev = [], 0.0
+        for v in r["visits"]:
+            ta = v["at_minute"] * 60
+            for action, qty in (("drop", v["drop"]), ("pickup", v["pickup"])):
+                if qty:
+                    legs.append({"zone": sidx[v["station_id"]], "action": action, "qty": qty,
+                                 "t0": round(prev, 2), "t_arr": round(ta, 2), "t_dep": round(ta, 2),
+                                 "load_after": v["load_after"]})
+            prev = ta
+        vans.append({"id": tid, "color": [0, 0, 0], "cap": 10, "trip": trip, "legs": legs,
+                     "end": round(r["minutes"] * 60, 2), "km": round(r["distance_km"], 2)})
+
+    closures = []
+    for ev in sorted(case["events"], key=lambda ev: ev["at_minute"]):
+        done = set()
+        for eid in ev["edge_ids"]:
+            e = edges[eid]
+            key = tuple(sorted((e["from"], e["to"])))
+            if key in done:
+                continue
+            done.add(key)
+            closures.append({"t": ev["at_minute"] * 60, "street": f"{key[0]}–{key[1]}",
+                             "coords": [pos[e["from"]], pos[e["to"]]]})
+
+    period = case["period"]
+    g = out["greedy_result"]
+    return {
+        "center": list(KAZAN),
+        "start_clock": START_CLOCK.get(period, 23) * 3600,
+        "slots": SLOTS, "plan_slot": SLOTS[PERIODS.index(period)],
+        "traffic": BASE.get("traffic", {}),
+        "streets": streets,
+        "zones": zones,
+        "nodes": [pos[n["id"]] for n in case["nodes"]],
+        "vans": vans,
+        "block": None,
+        "closures": closures,
+        "metrics": {
+            "makespan": res["makespan_minutes"] * 60,
+            "distance_km": round(res["distance_km"], 2),
+            "scooters": sum(s["available"] for s in case["stations"]),
+            "makespan_no_block": res["makespan_minutes"] * 60,
+            "moved": sum(l["qty"] for v in vans for l in v["legs"] if l["action"] == "pickup"),
+        },
+        "bench": {
+            "id": case.get("id", "upload"), "difficulty": case.get("difficulty", ""),
+            "period": period, "deadline_minutes": case["deadline_minutes"],
+            "method": out["method"], "runtime_ms": round(out["runtime_ms"]),
+            "ours": metrics(res), "greedy": metrics(g),
+            "nodes": len(case["nodes"]), "edges": len(case["edges"]),
+            "stations": len(case["stations"]), "trucks": len(case["trucks"]),
+            "events": len(case["events"]),
+            "solution": out["solution"],
+        },
+    }
+
+
+def solve_view(case):
+    bench.B.validate_case(case)
+    return view(case, bench.solve(case))
+
+
+@lru_cache(maxsize=64)
+def solved(case_id):
+    """Solve a case from the set once; both pages reuse the result."""
+    path = CASES / f"{case_id}.json"
+    if path.parent != CASES or not path.is_file():
+        raise FileNotFoundError(case_id)
+    case = bench.B.read_json(path)
+    return case, bench.solve(case)
+
+
+def solve_known(case_id):
+    return json.dumps(view(*solved(case_id)), ensure_ascii=False)
+
+
+def bench_payload(case, out):
+    """Everything bench.html shows, nothing else."""
+    res = dict(out["result"])
+    res.pop("final_stock", None)
+    g = out["greedy_result"]
+    return {
+        "case": case,
+        "xy": {k: list(v) for k, v in coords(case).items()},
+        "method": out["method"], "runtime_ms": round(out["runtime_ms"]),
+        "ours": res,
+        "greedy": {**metrics(g), "vehicle_minutes": g["vehicle_minutes"]},
+        "solution": out["solution"],
+    }
+
+
+def bench_known(case_id):
+    return json.dumps(bench_payload(*solved(case_id)), ensure_ascii=False)
+
+
+def bench_upload(case):
+    bench.B.validate_case(case)
+    return bench_payload(case, bench.solve(case))
+
+
+def set_summary():
+    """Averages over complete solutions per table, difficulty and method from results/ours.csv."""
+    path = ROOT / "results" / "ours.csv"
+    if not path.is_file():
+        return {"error": "нет results/ours.csv — запустите python3 -m planner.bench run"}
+    import csv
+    import os
+    import time as _t
+    rows = list(csv.DictReader(path.open(encoding="utf-8")))
+    groups = {}
+    for r in rows:
+        g = groups.setdefault((r["table"], r["difficulty"], r["method"]), [0, 0, 0.0, 0.0, 0])
+        g[0] += 1
+        if r["error"]:
+            g[4] += 1
+        elif r["complete"] == "True":
+            g[1] += 1
+            g[2] += float(r["distance_km"])
+            g[3] += float(r["makespan_minutes"])
+    table = [{"table": t, "difficulty": d, "method": m, "cases": g[0], "complete": g[1],
+              "km": round(g[2] / max(1, g[1]), 2), "makespan": round(g[3] / max(1, g[1]), 1), "errors": g[4]}
+             for (t, d, m), g in groups.items()]
+    ours = {r["case_id"]: float(r["distance_km"]) for r in rows
+            if r["table"] == "edge_ids" and r["method"] == "ours" and r["complete"] == "True"}
+    base = {r["case_id"]: float(r["distance_km"]) for r in rows
+            if r["table"] == "edge_ids" and r["method"] == "greedy" and r["complete"] == "True"}
+    common = [c for c in ours if c in base]
+    better = sum(ours[c] < base[c] - 1e-9 for c in common)
+    worse = sum(ours[c] > base[c] + 1e-9 for c in common)
+    return {"rows": table, "better": better, "equal": len(common) - better - worse, "worse": worse,
+            "total": len(common), "updated": _t.strftime("%d.%m.%Y %H:%M", _t.localtime(os.path.getmtime(path)))}
+
+
+def list_cases():
+    out = []
+    for p in sorted(CASES.glob("*.json")):
+        name = p.stem
+        diff = name.split("_")[0] if name.split("_")[0] in ("easy", "medium", "hard") else "edge"
+        out.append({"id": name, "difficulty": diff})
+    return out
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self, *a, **kw):
+        super().__init__(*a, directory=str(WEB), **kw)
+
+    def _json(self, code, body):
+        data = body.encode("utf-8") if isinstance(body, str) else json.dumps(body, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        url = urlparse(self.path)
+        if url.path == "/api/cases":
+            return self._json(200, list_cases())
+        if url.path == "/api/summary":
+            return self._json(200, set_summary())
+        if url.path in ("/api/solve", "/api/bench"):
+            cid = parse_qs(url.query).get("case", [""])[0]
+            try:
+                return self._json(200, solve_known(cid) if url.path == "/api/solve" else bench_known(cid))
+            except FileNotFoundError:
+                return self._json(404, {"error": f"нет сценария {cid}"})
+            except (ValueError, KeyError, TypeError) as e:
+                return self._json(400, {"error": str(e)})
+        return super().do_GET()
+
+    def do_POST(self):
+        route = urlparse(self.path).path
+        if route not in ("/api/solve", "/api/bench"):
+            return self._json(404, {"error": "not found"})
+        n = int(self.headers.get("Content-Length") or 0)
+        if n <= 0 or n > MAX_BODY:
+            return self._json(413, {"error": "пустой или слишком большой файл"})
+        try:
+            case = json.loads(self.rfile.read(n).decode("utf-8-sig"))
+            return self._json(200, solve_view(case) if route == "/api/solve" else bench_upload(case))
+        except (ValueError, KeyError, TypeError) as e:
+            return self._json(400, {"error": f"сценарий не подходит: {e}"})
+
+    def log_message(self, fmt, *args):
+        if "/api/" in (args[0] if args else ""):
+            super().log_message(fmt, *args)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--host", default="127.0.0.1")
+    a = ap.parse_args()
+    srv = ThreadingHTTPServer((a.host, a.port), Handler)
+    print(f"http://localhost:{a.port}  (Ctrl+C — стоп)")
+    srv.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

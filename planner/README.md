@@ -33,6 +33,24 @@ The example uses 160 scooters, two vans, 90 seconds of service per stop, a one-h
 
 Both plans reach every zone target. Annealing saves 2.52 km and increases makespan while staying within the deadline. These results describe a single offline example. The shared course benchmark is a separate evaluation.
 
+## Benchmark solver (`bench.py`, benchmarks_v2)
+
+`planner/bench.py` solves `benchmarks_v2` cases directly in their own units (km, minutes) and outputs the strict Solution JSON.
+
+1. Start from the official greedy plan.
+2. Anneal per-van stop sequences with signed quantities (+pickup / −drop). Moves: relocate, swap and reverse inside a route; move or exchange zero-net segments between vans; shift units between visits of one station; split a visit; move part of a pickup→drop pair to another van. This re-pairs sources and sinks freely. Cost: km on the final graph (all closures applied, an upper bound on real km), a 1e-4 tie-break on makespan, and a penalty past the deadline. Four restarts are run.
+3. Every leg gets explicit `edge_ids`: the shortest-km path that enters each road strictly before its closure minute (label-setting on km and arrival time).
+4. Each restart is replayed by the official evaluator. The best complete result is kept, and greedy (with its own edges attached) is the floor, so the output is never worse than greedy.
+
+```bash
+python3 -m planner.bench solve benchmarks_v2/cases/hard_daytime_s100.json -o sol.json
+python3 -m planner.bench run --out results/ours.csv --solutions results/solutions_ours   # all cases, 8 processes
+python3 -m planner.bench summary results/ours.csv                                       # both tables
+python3 -m unittest planner.test_bench
+```
+
+The run writes two tables, per the shared rules: `edge_ids` (full solutions) and `evaluator_router` (the same stop plans without `edge_ids`). They must not be mixed.
+
 ## Kazan map integration
 
 Install the map dependencies and run `python -m planner.demo --kazan --seed 42`. The first run needs access to OpenStreetMap. The adapter in `demo.py` uses the graph and nighttime weights from `build_data.py`. [Map setup](../mockup/README.md)

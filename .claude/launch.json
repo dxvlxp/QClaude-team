@@ -4,7 +4,7 @@
     {
       "name": "mockup",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["-m", "http.server", "8765", "--directory", "mockup"],
+      "runtimeArgs": ["server.py", "--port", "8765"],
       "port": 8765
     }
   ]

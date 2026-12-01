@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>QClaude · Бенчмарк</title>
+<style>
+  :root {
+    --bg: #F2F2F7; --card: #fff; --label: #1C1C1E; --label2: #6E6E73; --line: #E5E5EA; --fill: #EFEFF4;
+    --blue: #0A84FF; --green: #30A46C; --orange: #E8890C; --red: #E5484D; --deficit: #3E7BFA; --surplus: #E8890C;
+    --v0: #5856D6; --v1: #AF52DE; --v2: #12A4A4; --v3: #D6409F; --v4: #8E6A3A;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--label); background: var(--bg); }
+  header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 17px; margin: 0; } header .sub { color: var(--label2); font-size: 13px; }
+  header nav { margin-left: auto; display: flex; gap: 8px; }
+  a.btn, button, label.btn { border: 0; font: 600 13px/1 inherit; font-family: inherit; padding: 9px 14px; border-radius: 99px; cursor: pointer; text-decoration: none;
+    background: var(--fill); color: var(--label); display: inline-flex; align-items: center; gap: 6px; }
+  .primary { background: var(--blue) !important; color: #fff !important; }
+  button:disabled { opacity: .5; cursor: progress; }
+  main { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 16px; padding: 16px 20px 40px; align-items: start; }
+  .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .card { background: var(--card); border-radius: 16px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .card h2 { font-size: 13px; color: var(--label2); font-weight: 600; margin: 0 0 10px; text-transform: none; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  select { flex: 1; min-width: 0; font: 500 14px/1.2 inherit; font-family: inherit; color: var(--label); background: var(--fill); border: 0; border-radius: 10px; padding: 9px 10px; }
+  .note { color: var(--label2); font-size: 12px; margin-top: 8px; }
+  .err { color: var(--red); }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 6px 6px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  th { color: var(--label2); font-weight: 500; font-size: 12px; }
+  td.n, th.n { text-align: right; }
+  tr:last-child td { border-bottom: 0; }
+  .good { color: var(--green); font-weight: 600; } .bad { color: var(--red); font-weight: 600; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 13px; }
+  .kv span:nth-child(odd) { color: var(--label2); }
+  .big { display: flex; gap: 10px; margin-bottom: 10px; }
+  .big div { flex: 1; background: var(--fill); border-radius: 12px; padding: 8px 10px; }
+  .big b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .big small { color: var(--label2); font-size: 12px; }
+  #mapCard { padding: 10px; }
+  svg { width: 100%; height: 560px; display: block; background: #FAFAFC; border-radius: 12px; }
+  .ctl { display: flex; align-items: center; gap: 10px; padding: 10px 4px 2px; }
+  .ctl input[type=range] { flex: 1; }
+  .ctl .num { font-variant-numeric: tabular-nums; min-width: 92px; text-align: right; font-weight: 600; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--label2); padding: 6px 4px 0; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+  .sheets { display: grid; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: 16px; }
+  .sheet h3 { margin: 0 0 4px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .sheet h3 .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .sheet .meta { color: var(--label2); font-size: 12px; margin-bottom: 8px; }
+  .sheet tr { cursor: default; } .sheet tbody tr:hover { background: var(--fill); }
+  .path { color: var(--label2); font-size: 11px; max-width: 170px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pick { color: var(--orange); } .drop { color: var(--deficit); }
+  #loading { position: fixed; inset: 0; background: rgba(242,242,247,.7); display: none; place-items: center; z-index: 10; font-size: 15px; font-weight: 600; }
+  #loading.on { display: grid; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Бенчмарк · benchmarks_v2</h1><div class="sub" id="hsub">наш решатель против greedy, проверка официальным оценщиком</div></div>
+  <nav><a class="btn" id="toMap" href="index.html">Карта Казани →</a></nav>
+</header>
+
+<main>
+  <div class="col">
+    <div class="card">
+      <h2>Сценарий</h2>
+      <div class="row"><select id="pick" aria-label="Сценарий из набора"><option value="">— выберите сценарий —</option></select>
+        <button class="primary" id="go">Решить</button></div>
+      <div class="row" style="margin-top:8px"><label class="btn" style="flex:1;justify-content:center">Загрузить Case JSON<input type="file" id="file" accept=".json,application/json" hidden /></label></div>
+      <div class="note" id="pickNote">Сценарии из benchmarks_v2/cases или свой файл в том же формате.</div>
+    </div>
+    <div class="card" id="infoCard" hidden><h2>Входные данные</h2><div class="kv" id="info"></div></div>
+    <div class="card" id="resCard" hidden>
+      <h2>Результат на этом сценарии</h2>
+      <div class="big" id="big"></div>
+      <table id="res"></table>
+      <div class="note" id="resNote"></div>
+      <div class="row" style="margin-top:10px"><button id="dl">Solution JSON ↓</button></div>
+    </div>
+    <div class="card">
+      <h2>Весь набор · <span id="sumUpd">—</span></h2>
+      <div id="sum">загрузка…</div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="card" id="mapCard">
+      <svg id="svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="ctl"><button id="play">▶</button><input type="range" id="time" min="0" max="1000" value="1000" aria-label="Время" /><span class="num" id="tlabel">—</span></div>
+      <div class="legend"><span><i style="background:var(--surplus)"></i>избыток</span><span><i style="background:var(--deficit)"></i>дефицит</span><span><i style="background:var(--green)"></i>норма</span>
+        <span><i style="background:var(--red);border-radius:2px"></i>перекрытие</span><span>■ старт фургона</span><span>подпись станции: сейчас/цель</span></div>
+    </div>
+    <div class="sheets" id="sheets"></div>
+  </div>
+</main>
+<div id="loading"><div id="loadTxt">Решаем…</div></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const VC = ["--v0", "--v1", "--v2", "--v3", "--v4"].map(v => getComputedStyle(document.documentElement).getPropertyValue(v).trim());
+const fmt = (x, d = 2) => (+x).toFixed(d).replace(".", ",");
+const PER = { morning: "утро", daytime: "день", evening: "вечер", night: "ночь" };
+const QS = new URLSearchParams(location.search);
+let R = null, T = 0, playing = false, hlLeg = null;
+
+// ---------- загрузка ----------
+function busy(on, txt) { $("loading").classList.toggle("on", on); if (txt) $("loadTxt").textContent = txt; $("go").disabled = on; }
+async function load(url, opts) {
+  const id = opts ? "файл" : new URL(url, location.href).searchParams.get("case");
+  busy(true, `Решаем ${id}… (hard — до 10 с)`);
+  try {
+    const r = await fetch(url, opts), d = await r.json();
+    if (!r.ok || d.error) throw new Error(d.error || r.statusText);
+    R = d; T = d.ours.makespan_minutes; render();
+  } catch (e) { $("pickNote").innerHTML = `<span class="err">Не получилось: ${e.message}</span>`; }
+  busy(false);
+}
+fetch("/api/cases").then(r => r.json()).then(list => {
+  const groups = { easy: "Easy · 8 узлов", medium: "Medium · 24 узла", hard: "Hard · 64 узла", edge: "Контрольные" };
+  for (const g in groups) {
+    const og = document.createElement("optgroup"); og.label = groups[g];
+    list.filter(c => c.difficulty === g).forEach(c => og.append(new Option(c.id, c.id)));
+    $("pick").append(og);
+  }
+  if (QS.get("case")) { $("pick").value = QS.get("case"); load(`/api/bench?case=${encodeURIComponent(QS.get("case"))}`); }
+}).catch(() => { $("pickNote").innerHTML = `<span class="err">Сервер не отвечает. Запустите <b>python3 server.py</b> и откройте localhost:8765/bench.html</span>`; });
+$("go").onclick = () => { const id = $("pick").value; if (!id) return;
+  history.replaceState(null, "", "?case=" + encodeURIComponent(id)); load(`/api/bench?case=${encodeURIComponent(id)}`); };
+$("pick").onchange = () => $("go").click();
+$("file").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  history.replaceState(null, "", location.pathname); $("pick").value = "";
+  await load("/api/bench", { method: "POST", headers: { "Content-Type": "application/json" }, body: await f.text() });
+  e.target.value = "";
+};
+fetch("/api/summary").then(r => r.json()).then(renderSummary).catch(() => { $("sum").textContent = "нет данных"; });
+
+// ---------- сводка по набору ----------
+function renderSummary(s) {
+  if (s.error) { $("sum").innerHTML = `<div class="note">${s.error}</div>`; return; }
+  $("sumUpd").textContent = `прогон ${s.updated}`;
+  const by = (t, d, m) => s.rows.find(r => r.table === t && r.difficulty === d && r.method === m);
+  const block = (t, title) => {
+    let h = `<div class="note" style="margin:4px 0 6px;color:var(--label)"><b>${title}</b></div><table><tr><th></th><th class="n">complete</th><th class="n">greedy, км</th><th class="n">наш, км</th><th class="n">Δ</th><th class="n">мин (наш)</th></tr>`;
+    for (const d of ["easy", "medium", "hard", "edge"]) {
+      const g = by(t, d, "greedy"), o = by(t, d, "ours"); if (!g || !o) continue;
+      const dl = g.km ? Math.round((o.km / g.km - 1) * 100) : 0;
+      h += `<tr><td>${d}</td><td class="n">${o.complete}/${o.cases}</td><td class="n">${fmt(g.km)}</td><td class="n"><b>${fmt(o.km)}</b></td><td class="n ${dl < 0 ? "good" : dl > 0 ? "bad" : ""}">${dl > 0 ? "+" : ""}${dl}%</td><td class="n">${fmt(o.makespan, 1)}</td></tr>`;
+    }
+    return h + "</table>";
+  };
+  $("sum").innerHTML = block("edge_ids", "Таблица 1 · полные решения (явные edge_ids)")
+    + `<div style="height:10px"></div>` + block("evaluator_router", "Таблица 2 · только планы остановок (маршрутизатор оценщика)")
+    + `<div class="note">По сценариям: короче greedy <b>${s.better}</b>, равно ${s.equal}, длиннее <b>${s.worse}</b> из ${s.total}. Средние — по полным решениям. Таблицы не смешиваются.</div>`;
+}
+
+// ---------- сценарий ----------
+function render() {
+  const C = R.case, o = R.ours, g = R.greedy;
+  $("hsub").textContent = `${C.id || "загруженный файл"} · ${C.difficulty || ""} · ${PER[C.period] || C.period}`;
+  $("toMap").href = C.id && QS.get("case") === C.id ? `index.html?case=${encodeURIComponent(C.id)}` : "index.html";
+  $("toMap").textContent = $("toMap").href.includes("case=") ? "Этот сценарий на карте Казани →" : "Карта Казани →";
+  const stock = C.stations.reduce((s, x) => s + x.available, 0);
+  const deficit = C.stations.reduce((s, x) => s + Math.max(0, x.target - x.available), 0);
+  $("infoCard").hidden = false;
+  $("info").innerHTML = [["Сценарий", C.id || "—"], ["Период · срок", `${PER[C.period] || C.period} · ${C.deadline_minutes} мин`],
+    ["Граф", `${C.nodes.length} узлов · ${C.edges.length} дорог`], ["Станции", `${C.stations.length} · самокатов ${stock}`],
+    ["Нужно перевезти", `${deficit} (суммарный дефицит)`], ["Фургоны", `${C.trucks.length} × ${C.trucks[0]?.capacity ?? 10}`],
+    ["Перекрытия", C.events.length ? C.events.map(e => `${e.edge_ids.length / 2 | 0 || 1} дор. с ${e.at_minute} мин`).join(", ") : "нет"]]
+    .map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join("");
+  $("resCard").hidden = false;
+  const gain = g.distance_km ? Math.round((1 - o.distance_km / g.distance_km) * 100) : 0;
+  $("big").innerHTML = `<div><small>Пробег</small><b>${fmt(o.distance_km)} км</b><small>${gain > 0 ? `−${gain}% к greedy` : gain < 0 ? `+${-gain}% к greedy` : "как greedy"}</small></div>
+    <div><small>Makespan</small><b>${fmt(o.makespan_minutes, 1)} мин</b><small>greedy ${fmt(g.makespan_minutes, 1)}</small></div>`;
+  const row = (k, a, b, better) => `<tr><td>${k}</td><td class="n ${better === true ? "good" : better === false ? "bad" : ""}">${a}</td><td class="n">${b}</td></tr>`;
+  $("res").innerHTML = `<tr><th></th><th class="n">наш (${R.method === "anneal" ? "отжиг" : "= greedy"})</th><th class="n">greedy</th></tr>`
+    + row("complete", o.complete ? "да" : "нет", g.complete ? "да" : "нет", o.complete ? true : false)
+    + row("Пробег, км", fmt(o.distance_km), fmt(g.distance_km), o.distance_km < g.distance_km - 1e-9 ? true : o.distance_km > g.distance_km + 1e-9 ? false : null)
+    + row("Makespan, мин", fmt(o.makespan_minutes, 1), fmt(g.makespan_minutes, 1), o.makespan_minutes < g.makespan_minutes ? true : null)
+    + row("Время всех фургонов, мин", fmt(o.vehicle_minutes, 1), fmt(g.vehicle_minutes, 1), null)
+    + row("Не закрыто дефицита", o.unmet_target, g.unmet_target, null)
+    + row("Перестроений у оценщика", o.reroute_count, g.reroute_count, null);
+  $("resNote").textContent = `Пути заданы явно (edge_ids) и проверены оценщиком benchmarks_v2: связность, время, въезд только на открытые дороги. Решено за ${R.runtime_ms} мс.`;
+  $("dl").onclick = () => { const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(R.solution, null, 2)], { type: "application/json" }));
+    a.download = `${C.id || "case"}.solution.json`; a.click(); URL.revokeObjectURL(a.href); };
+  prepare(); renderSheets(); draw();
+}
+
+// ---------- геометрия схемы ----------
+let G = null;
+function prepare() {
+  const C = R.case, xy = R.xy;
+  const xs = Object.values(xy).map(p => p[0]), ys = Object.values(xy).map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const span = Math.max(x1 - x0, y1 - y0) || 1, pad = span * 0.08;
+  const P = id => [xy[id][0] - x0 + pad, y1 - xy[id][1] + pad];           // y вверх
+  const E = Object.fromEntries(C.edges.map(e => [e.id, e]));
+  const closeAt = {}; C.events.forEach(ev => ev.edge_ids.forEach(id => closeAt[id] = Math.min(closeAt[id] ?? Infinity, ev.at_minute)));
+  const pairs = {}; C.edges.forEach(e => { const k = [e.from, e.to].sort().join("|"); (pairs[k] ??= []).push(e); });
+  const routes = R.ours.routes.slice().sort((a, b) => a.truck_id.localeCompare(b.truck_id));
+  G = { P, E, closeAt, pairs, routes, span, w: x1 - x0 + 2 * pad, h: y1 - y0 + 2 * pad, unit: span / 100 };
+  $("svg").setAttribute("viewBox", `0 0 ${G.w} ${G.h}`);
+  $("time").max = 1000; T = R.ours.makespan_minutes; syncSlider();
+}
+function posAt(rt, t) {
+  const tr = rt.traversals;
+  for (const x of tr) {
+    if (t < x.depart_minute) break;
+    if (t <= x.arrive_minute) { const e = G.E[x.edge_id], a = G.P(e.from), b = G.P(e.to), k = (t - x.depart_minute) / ((x.arrive_minute - x.depart_minute) || 1);
+      return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; }
+  }
+  const last = tr.filter(x => x.arrive_minute <= t).pop();
+  if (last) return G.P(G.E[last.edge_id].to);
+  const tk = R.case.trucks.find(x => x.id === rt.truck_id); return G.P(tk.start_node_id);
+}
+function stockAt(t) {
+  const s = Object.fromEntries(R.case.stations.map(x => [x.id, x.available]));
+  G.routes.forEach(rt => rt.visits.forEach(v => { if (v.at_minute <= t) s[v.station_id] += v.drop - v.pickup; }));
+  return s;
+}
+function draw() {
+  if (!G) return;
+  const u = G.unit, C = R.case, t = T, out = [];
+  const line = (a, b, st) => `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" ${st}/>`;
+  // дороги
+  for (const k in G.pairs) { const e = G.pairs[k][0];
+    out.push(line(G.P(e.from), G.P(e.to), `stroke="#D1D1D6" stroke-width="${u * 0.45}" stroke-linecap="round"`)); }
+  // перекрытия: пунктир до момента, сплошная после
+  const seen = new Set();
+  C.events.forEach(ev => ev.edge_ids.forEach(id => { const e = G.E[id], k = [e.from, e.to].sort().join("|"); if (seen.has(k)) return; seen.add(k);
+    const a = G.P(e.from), b = G.P(e.to), shut = t >= ev.at_minute;
+    out.push(line(a, b, `stroke="var(--red)" stroke-width="${u * (shut ? 1.1 : 0.7)}" ${shut ? "" : `stroke-dasharray="${u * 1.2} ${u}"`} stroke-linecap="round" opacity="${shut ? 1 : .6}"`));
+    out.push(`<text x="${(a[0] + b[0]) / 2}" y="${(a[1] + b[1]) / 2 - u * 1.3}" font-size="${u * 2.1}" text-anchor="middle" fill="var(--red)" font-weight="600">${shut ? "закрыта" : "закроется"} с ${ev.at_minute} мин</text>`);
+  }));
+  // маршруты фургонов: весь план тонко, пройденное — толсто; со смещением, чтобы не сливались
+  const n = G.routes.length;
+  G.routes.forEach((rt, i) => {
+    const off = (i - (n - 1) / 2) * u * 0.7, col = VC[i % VC.length];
+    rt.traversals.forEach((x, j) => {
+      const e = G.E[x.edge_id], a = G.P(e.from), b = G.P(e.to), dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
+      const ox = -dy / L * off, oy = dx / L * off, A = [a[0] + ox, a[1] + oy], B = [b[0] + ox, b[1] + oy];
+      const inHl = hlLeg && hlLeg.truck === rt.truck_id && j >= hlLeg.from && j < hlLeg.to;
+      const done = x.arrive_minute <= t;
+      out.push(line(A, B, `stroke="${col}" stroke-width="${u * (inHl ? 1.6 : done ? 0.9 : 0.45)}" opacity="${inHl ? 1 : done ? .85 : .35}" stroke-linecap="round"`));
+    });
+  });
+  // станции
+  const st = stockAt(t);
+  C.stations.forEach(s => { const p = G.P(s.node_id), d = st[s.id] - s.target;
+    const col = d > 0 ? "var(--surplus)" : d < 0 ? "var(--deficit)" : "var(--green)";
+    out.push(`<circle cx="${p[0]}" cy="${p[1]}" r="${u * 1.5}" fill="${col}" stroke="#fff" stroke-width="${u * 0.35}"><title>${s.id} (${s.node_id}) · сейчас ${st[s.id]}, цель ${s.target}</title></circle>`);
+    out.push(`<text x="${p[0]}" y="${p[1] + u * 3.6}" font-size="${u * 1.9}" text-anchor="middle" fill="#3A3A3C">${st[s.id]}/${s.target}</text>`);
+  });
+  // старты и фургоны
+  G.routes.forEach((rt, i) => { const col = VC[i % VC.length], tk = C.trucks.find(x => x.id === rt.truck_id), s0 = G.P(tk.start_node_id);
+    out.push(`<rect x="${s0[0] - u * 1.3}" y="${s0[1] - u * 1.3}" width="${u * 2.6}" height="${u * 2.6}" fill="none" stroke="${col}" stroke-width="${u * 0.45}"/>`);
+    const p = posAt(rt, t), load = rt.visits.filter(v => v.at_minute <= t).pop()?.load_after ?? 0;
+    out.push(`<g><circle cx="${p[0]}" cy="${p[1]}" r="${u * 2.3}" fill="${col}" stroke="#fff" stroke-width="${u * 0.4}"/>
+      <text x="${p[0]}" y="${p[1] + u * 0.75}" font-size="${u * 2}" text-anchor="middle" fill="#fff" font-weight="700">${rt.truck_id.replace(/^v/, "")}</text>
+      <text x="${p[0] + u * 2.8}" y="${p[1] - u * 2}" font-size="${u * 1.9}" fill="${col}" font-weight="700">${rt.truck_id} · ${load}/10</text></g>`);
+  });
+  $("svg").innerHTML = out.join("");
+  $("tlabel").textContent = `${fmt(t, 1)} / ${fmt(R.ours.makespan_minutes, 1)} мин`;
+}
+
+// ---------- маршрутные листы ----------
+function renderSheets() {
+  const C = R.case;
+  $("sheets").innerHTML = G.routes.map((rt, i) => {
+    const col = VC[i % VC.length];
+    if (!rt.visits.length) return `<div class="card sheet"><h3><span class="dot" style="background:${col}"></span>${rt.truck_id}</h3><div class="meta">не используется — так короче по суммарному пробегу</div></div>`;
+    const up = rt.visits.reduce((s, v) => s + v.pickup, 0), sts = new Set(rt.visits.map(v => v.station_id));
+    let prevE = 0, prevT = 0, rows = "";
+    rt.visits.forEach((v, j) => {
+      const eids = rt.edge_ids.slice(prevE, v.edges_traversed);
+      const km = eids.reduce((s, id) => s + G.E[id].distance_km, 0);
+      const node = C.stations.find(s => s.id === v.station_id).node_id;
+      const act = [v.drop ? `<span class="drop">выгрузить ${v.drop}</span>` : "", v.pickup ? `<span class="pick">забрать ${v.pickup}</span>` : ""].filter(Boolean).join(", ");
+      rows += `<tr data-t="${rt.truck_id}" data-a="${prevE}" data-b="${v.edges_traversed}" data-m="${v.at_minute}"><td>${j + 1}</td><td>${v.station_id} <span style="color:var(--label2)">${node}</span></td><td>${act}</td>
+        <td class="n">${fmt(v.at_minute, 1)}</td><td class="n">${fmt(v.at_minute - prevT, 1)}</td><td class="n">${fmt(km)}</td><td class="n">${v.load_after}</td>
+        <td class="path" title="${eids.join(" → ") || "на месте"}">${eids.length ? eids.join(" → ") : "на месте"}</td></tr>`;
+      prevE = v.edges_traversed; prevT = v.at_minute;
+    });
+    return `<div class="card sheet"><h3><span class="dot" style="background:${col}"></span>${rt.truck_id}</h3>
+      <div class="meta">${rt.visits.length} остановок · ${sts.size} станций · перевёз ${up} · ${fmt(rt.distance_km)} км · закончил на ${fmt(rt.minutes, 1)} мин</div>
+      <table><tr><th>№</th><th>станция</th><th>действие</th><th class="n">прибытие</th><th class="n">в пути</th><th class="n">км</th><th class="n">в кузове</th><th>путь (edge_ids)</th></tr>${rows}</table></div>`;
+  }).join("");
+  document.querySelectorAll(".sheet tbody tr[data-t], .sheet tr[data-t]").forEach(tr => {
+    tr.onmouseenter = () => { hlLeg = { truck: tr.dataset.t, from: +tr.dataset.a, to: +tr.dataset.b }; draw(); };
+    tr.onmouseleave = () => { hlLeg = null; draw(); };
+    tr.onclick = () => { playing = false; $("play").textContent = "▶"; T = +tr.dataset.m; syncSlider(); draw(); };
+  });
+}
+
+// ---------- проигрывание ----------
+function syncSlider() { if (R) $("time").value = Math.round(T / (R.ours.makespan_minutes || 1) * 1000); }
+$("time").oninput = e => { if (!R) return; T = e.target.value / 1000 * R.ours.makespan_minutes; draw(); };
+$("play").onclick = () => { if (!R) return; playing = !playing; $("play").textContent = playing ? "❚❚" : "▶";
+  if (playing && T >= R.ours.makespan_minutes - 1e-6) T = 0; };
+let last = performance.now();
+(function tick(now) {
+  const dt = (now - last) / 1000; last = now;
+  if (playing && R) { T = Math.min(R.ours.makespan_minutes, T + dt * R.ours.makespan_minutes / 20);   // весь план за ~20 с
+    if (T >= R.ours.makespan_minutes) { playing = false; $("play").textContent = "▶"; }
+    syncSlider(); draw(); }
+  requestAnimationFrame(tick);
+})(last);
+</script>
+</body>
+</html>
