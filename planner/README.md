@@ -1,8 +1,10 @@
-# Планировщик перераспределения самокатов
+# Scooter rebalancing planner
 
-Первая рабочая версия для ветки `feature/rebalancing-planner`, основана на `claude-plan`. Команды выполняйте из корня репозитория. Для автономного примера достаточно Python 3.10+.
+The planner assigns pickup and delivery jobs to vans, routes them through a directed street graph, and recalculates journeys after a road closure. Development branch: `feature/rebalancing-planner`, based on `claude-plan`.
 
-## Как забрать и проверить
+## Run the offline demo
+
+Use Python 3.10 or later. Run these commands from the repository root. The offline example uses only the standard library.
 
 ```sh
 git fetch origin
@@ -11,32 +13,34 @@ python -B -m unittest -v planner.test_planner
 python -B -m planner.demo --seed 42
 ```
 
-Последняя команда печатает JSON с жадным и улучшенным планами. Для сохранения добавьте `> plan.json`. Каждый элемент `vans` соответствует фургону по порядку стартов. Поля остановки: узел зоны, действие pickup/drop, количество, путь по узлам, время прибытия и окончания обслуживания (секунды с начала смены), загрузка после операции, метры пути. Общие показатели — километры и секунды до окончания последней операции.
+The demo prints both plans as JSON. Append `> plan.json` to save the output. The order of entries in `vans` matches the order of the starting positions. Each stop records its zone node, action (`pickup` or `drop`), quantity, path, arrival and departure times in seconds from shift start, load after service, and distance in metres. Fleet metrics are total distance in kilometres and makespan in seconds. Makespan includes service at the final stop.
 
-## Что реализовано
+## Algorithms
 
-1. `routing.py`: A* на ориентированном графе. Вес — секунды с учётом пробок текущего слота. Длину суммируем по реально выбранным рёбрам. Эвристика — расстояние между координатами × минимальное по рёбрам отношение секунд к расстоянию между их концами. Это нижняя оценка даже для координат в градусах при использовании одной системы координат во всём графе. Режим Дейкстры использует нулевую эвристику. Кэш учитывает набор закрытых направлений. Для нового слота создайте новый Router.
-2. `optimizer.py`: балансировка проверяет равенство сумм current и target. Свободный раньше всех фургон получает пару «забрать → доставить» с наименьшим пробегом на перевезённую единицу. Объём ограничен избытком, дефицитом и вместимостью. Отжиг переносит целые пары между фургонами или меняет порядок внутри одного рейса. Он сохраняет лучший допустимый план по километрам, при равенстве — по времени. Исходный граф предполагается связным по направлениям между рабочими узлами.
-3. `replan.py`: вызов `replan_remaining(router, baseline, event_time, {(u,v),(v,u)})` принимает отчёт `report(...)` и одно событие в секундах от начала смены. Для одностороннего перекрытия передайте только одно направление. Сохраняются уже выполненные операции и груз. Фургон может закончить въезд на занятое до события ребро; объезд начинается на следующем узле. Если пути нет, вызывающая сторона получит ValueError. После объезда проверьте новый makespan относительно исходного deadline_seconds.
-4. `demo.py`: автономный сценарий и адаптер казанской карты. `test_planner.py`: сравнение A* с Дейкстрой, сохранение баланса и вместимости, дедлайн, ошибочный вход и ДТП сразу после погрузки, пока фургон едет к следующему перекрёстку.
+- **Street routing** (`routing.py`). A* minimizes travel time using traffic weights for the selected period. Distance is measured along the chosen path. The heuristic multiplies straight-line distance in graph coordinates by the smallest ratio of travel time to endpoint distance across edges with distinct endpoint coordinates. The triangle inequality makes this a lower bound when all coordinates use the same system. Dijkstra mode uses a zero heuristic. The path cache includes the set of closed directions. Create a new router when traffic weights change.
+- **Fleet planning** (`optimizer.py`). Total stock must equal total target stock. The earliest available van takes the pickup–delivery pair with the lowest distance per scooter. The pickup quantity is limited by surplus, demand and van capacity. Simulated annealing moves complete jobs between vans or reorders them within a route. It retains the feasible plan with the shortest total distance, breaking ties by makespan. The initial graph must provide directed paths between the working nodes.
+- **Road closures** (`replan.py`). Call `replan_remaining(router, baseline, event_time, {(u, v), (v, u)})` with the output of `report(...)` and the closure time in seconds from shift start. For a one-way closure, pass only the affected direction. A van already on a road finishes that segment and can take a detour from the next junction. Completed stops and onboard cargo carry over. An unreachable stop raises `ValueError`. Compare the updated makespan with the original deadline.
+- **Verification** (`test_planner.py`). Tests compare A* travel times with Dijkstra, check stock, capacity and deadline constraints, reject mismatched stock totals, and simulate a closure after pickup while a van is approaching its next junction.
 
-## Результат автономного прогона
+## Offline result
 
-160 самокатов, 2 фургона, 90 секунд на остановку, срок 3600 секунд, seed 42.
+The example uses 160 scooters, two vans, 90 seconds of service per stop, a one-hour deadline and seed 42.
 
-| План | Пробег | Время последнего фургона |
+| Plan | Fleet distance | Makespan |
 |---|---:|---:|
-| Жадный | 19,25 км | 1587,22 с |
-| После отжига | 16,73 км | 2758,33 с |
+| Greedy | 19.25 km | 1,587.22 s |
+| After annealing | 16.73 km | 2,758.33 s |
 
-Оба плана довозят зоны точно до целей. Отжиг сократил пробег, но увеличил время в рамках дедлайна. Это результат одного автономного примера, а не официальный бенчмарк.
+Both plans reach every zone target. Annealing saves 2.52 km and increases makespan while staying within the deadline. These results describe a single offline example. The shared course benchmark is a separate evaluation.
 
-## Казань и подключение карты
+## Kazan map integration
 
-В окружении с зависимостями макета выполните `python -m planner.demo --kazan --seed 42`. Для подготовки окружения см. [README макета](../mockup/README.md). Первый запуск требует доступа к OSM. Адаптер использует граф и ночные веса из build_data.py. Для устранения несоответствия 155 текущих самокатов и 142 целевых мест он добавляет 13 к целям: Ж/д вокзал +4, КФУ +3, Козья слобода +3, Северный вокзал +3. Это допущение тестового сценария. Исходный набор макета остаётся доступен для сравнения.
+Install the map dependencies and run `python -m planner.demo --kazan --seed 42`. The first run needs access to OpenStreetMap. The adapter in `demo.py` uses the graph and nighttime weights from `build_data.py`. [Map setup](../mockup/README.md)
 
-Для интеграции взять optimized.vans, сопоставить zone_node индексу зоны макета, восстановить геометрию каждого сегмента из coords графа и передать в существующий формат trip/legs. При ДТП вызвать replan_remaining и пересчитать оставшиеся метрики из нового ответа. Существующий HTML пока воспроизводит свой data.json. Адаптер Казани требует отдельного прогона на полном графе. Автономный пример и четыре теста проверены.
+The mock scenario has 155 scooters and 142 target spaces. The adapter allocates the remaining 13 target spaces to the railway station (+4), Kazan Federal University (+3), Kozya Sloboda metro station (+3), and Severny Vokzal metro station (+3). This is a scenario assumption.
 
-## Дальнейшие шаги
+To connect the UI, map each `zone_node` in `optimized.vans` to its mockup zone index, recover street geometry from each graph edge's `coords`, and emit the existing `trip` and `legs` structures. On a closure, call `replan_remaining` and display the metrics from its result. The current HTML plays the prepared `data.json`. The full Kazan graph still needs an integration run.
 
-Подключить генерацию trip/legs и событие перекрытия из интерфейса; прогнать общий командный бенчмарк и несколько seed. Текущая версия требует допустимый жадный старт. Если он опоздал, это ошибка стартового решения, а не доказательство невозможности задачи. Отжиг пока сохраняет выбранные пары и объёмы; возможное улучшение — менять соответствие источников и получателей. После ДТП автоматическое перераспределение между фургонами при нарушении срока пока не реализовано.
+## Remaining work
+
+Connect the UI closure event and route export, then run the shared benchmark with several seeds. Annealing requires a feasible greedy starting plan. A greedy deadline miss therefore leaves feasibility unresolved. The current neighbourhood preserves pickup–delivery pairs and quantities. Future improvements include changing those pairings and reassigning unfinished jobs if a detour causes a deadline miss.
