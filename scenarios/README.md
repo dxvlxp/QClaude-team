@@ -24,7 +24,7 @@ The generator validates each case and requires a complete result before saving i
 ## Settings and dependencies
 
 - Use `city: null` for a seeded grid. A city slug uses the optional OSMnx stack already documented in [Setup](../docs/SETUP.md). It builds from the OSM road cache and uses cached city parking data when present. A fresh upstream OSM snapshot can change city results even with the same seed.
-- Choose `zones.source` from `grid`, `osm`, `manual`, or `mixed`. In the JSON editor, enter manual points as `node_id`, `x_km/y_km` or, for a city, `lat/lon`. Map-click placement is a follow-up.
+- Choose `zones.source` from `grid`, `osm`, `manual`, or `mixed`. In the JSON editor, enter manual points as `node_id`, `x_km/y_km` or, for a city, `lat/lon`. For a real city, click the editor map to add a point. The JSON field also supports coordinates without opening the map.
 - Traffic is `off`, `model` or `custom`. Custom multipliers are keyed by road class and period. A rain or snow preset can be restricted to an x-coordinate band with `front_x_km`. For a cached forecast, set `weather.mode` to `forecast` and `weather.hour` to one timestamp from the cached city file. Road weights use the weather snapshot at departure.
 - Closures may list directed `edge_ids`, an OSM street name, or `random: true`. Seeded closures sample roads that preserve reachability.
 - Editor-created map cases are saved locally in `scenarios/saved`. Custom cases and their source specs are kept in `scenarios/benchmarks`. The benchmark report lists presentation options that scoring ignores.

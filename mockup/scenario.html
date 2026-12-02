@@ -4,6 +4,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>QClaude Scenario Editor</title>
 <link rel="stylesheet" href="scenario-tokens.css">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <style>
 *{box-sizing:border-box}body{margin:0;background:var(--scenario-bg);color:var(--scenario-ink);font:14px/1.45 var(--scenario-font)}
 header,.card{background:var(--scenario-card);box-shadow:var(--scenario-shadow);padding:16px}
@@ -12,7 +14,7 @@ nav{display:flex;gap:16px}a{color:var(--scenario-accent)}
 main{max-width:1040px;margin:auto;padding:16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
 .card{border-radius:var(--scenario-card-radius)}label{display:grid;gap:4px;margin-bottom:12px}
 input,select,textarea,button{font:inherit;color:inherit;border:1px solid var(--scenario-line);background:var(--scenario-fill);border-radius:var(--scenario-input);padding:9px;min-width:0}
-textarea{width:100%;min-height:480px;font-family:monospace;resize:vertical}button{cursor:pointer;border-radius:var(--scenario-pill)}
+#point-map{height:230px;border-radius:var(--scenario-input);margin:8px 0 16px}textarea{width:100%;min-height:340px;font-family:monospace;resize:vertical}button{cursor:pointer;border-radius:var(--scenario-pill)}
 button[type=submit]{background:var(--scenario-accent);color:var(--scenario-card)}button:disabled{opacity:.5}
 :focus-visible{outline:2px solid var(--scenario-accent);outline-offset:2px}
 [hidden]{display:none!important}.row{display:flex;flex-wrap:wrap;gap:8px}#status{overflow-wrap:anywhere;color:var(--scenario-muted)}#status.error{color:var(--scenario-error)}
@@ -32,7 +34,7 @@ button[type=submit]{background:var(--scenario-accent);color:var(--scenario-card)
 <p id="status" role="status"></p>
 <div class="row" id="links" hidden><a id="map">Open map</a><a id="bench">Open benchmark</a></div>
 </form>
-<section class="card"><label>Scenario settings (JSON)<textarea id="settings" spellcheck="false"></textarea></label></section>
+<section class="card"><div id="point-panel" hidden><strong>Add parking on the map</strong><p>Click a location to add a manual parking point.</p><div id="point-map" aria-label="Parking point map"></div></div><label>Scenario settings (JSON)<textarea id="settings" spellcheck="false"></textarea></label></section>
 </main>
 <script>
 const field = id => document.getElementById(id);
@@ -41,11 +43,42 @@ const fields = {sid:"id", mode:"mode", city:"city", period:"period"};
 const example = {version:1,id:"grid_demo",mode:"map",city:null,period:"morning",seed:42,
   grid:{width:4,height:3,step_km:.65},zones:{count:8},scooters:{total:180,imbalance:.25},
   vans:{count:3,capacity:10,starts:"spread"},traffic:{mode:"model"},weather:{mode:"clear"},closures:[]};
+const centers = {kazan:[49.12,55.79],baltasi:[50.16,56.34],"yoshkar-ola":[47.89,56.63],
+  nizhnekamsk:[51.81,55.64],almetyevsk:[52.30,54.90],elabuga:[52.06,55.76]};
+let pointMap;
+let markers = [];
+function showPoints(spec) {
+  const panel = field("point-panel");
+  panel.hidden = !centers[spec.city] || !window.maplibregl;
+  if (panel.hidden) return;
+  if (!pointMap) {
+    pointMap = new maplibregl.Map({container:"point-map",center:centers[spec.city],zoom:12,
+      style:"https://basemaps.cartocdn.com/gl/positron-gl-style/style.json"});
+    pointMap.on("click", ({lngLat}) => {
+      try {
+        const edited = JSON.parse(settings.value);
+        const points = [...(edited.zones?.points ?? [])];
+        points.push({name:"Zone "+(points.length+1),lon:lngLat.lng,lat:lngLat.lat,type:"residential"});
+        const source = edited.zones?.source === "manual" ? "manual" : "mixed";
+        const count = source === "manual" ? points.length : Math.max(edited.zones?.count ?? 8,points.length);
+        edited.zones = {...edited.zones,source,count,points};
+        show(edited);
+      } catch(e) { status(e.message,true); }
+    });
+  }
+  pointMap.resize();
+  if (pointMap.city !== spec.city) pointMap.jumpTo({center:centers[spec.city],zoom:12});
+  pointMap.city = spec.city;
+  markers.forEach(marker => marker.remove());
+  markers = (spec.zones?.points ?? []).filter(p => Number.isFinite(p.lon) && Number.isFinite(p.lat))
+    .map(p => new maplibregl.Marker().setLngLat([p.lon,p.lat]).addTo(pointMap));
+}
 function show(spec) {
   settings.value = JSON.stringify(spec,null,2);
   for (const [id,key] of Object.entries(fields)) field(id).value = spec[key] ?? example[key] ?? "";
   field("vans").value = spec.vans?.count ?? 3;
   field("total").value = spec.scooters?.total ?? 180;
+  showPoints(spec);
 }
 function status(text, error=false) {
   field("status").textContent = text;

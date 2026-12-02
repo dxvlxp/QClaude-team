@@ -16,6 +16,7 @@ extra "bench" block: our metrics, greedy metrics and the Solution JSON.
 
 import argparse
 from functools import lru_cache
+from html import escape
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import math
@@ -153,8 +154,8 @@ def view(case, out):
     for r in res["routes"]:
         for v in r["visits"]:
             drops[v["station_id"]] += v["drop"]
-    zones = [{"name": s.get("name") or f"{s['id']} · {s['node_id']}", "type": s.get("kind") or "station",
-              "district": KIND_RU.get(s.get("kind"), s.get("kind")),
+    zones = [{"name": escape(s["name"]) if s.get("name") else f"{s['id']} · {s['node_id']}", "type": s.get("kind") or "station",
+              "district": escape(KIND_RU.get(s.get("kind"), s.get("kind")) or ""),
               "pos": pos[s["node_id"]], "current": s["available"], "target": s["target"],
               "slots": sunflower(pos[s["node_id"]], s["available"] + drops[s["id"]] + 2)}
              for s in case["stations"]]
