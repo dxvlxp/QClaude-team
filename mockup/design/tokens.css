@@ -1,0 +1,192 @@
+/* QClaude Liquid Glass — токены и компоненты.
+   Источник правды: mockup/index.html (стили :root / body.dark). Значения совпадают 1:1.
+   Подключение: <link rel="stylesheet" href="tokens.css">; тёмная тема — data-theme="dark" на <html>
+   или класс .dark на любом контейнере (как body.dark в приложении). Без атрибута тема берётся из системы. */
+
+:root {
+  /* семантика iOS */
+  --blue: #007AFF; --green: #34C759; --orange: #FF9500; --red: #FF3B30; --yellow: #FFCC00;
+  --surplus: var(--orange); --deficit: var(--blue); --ok: var(--green); --danger: var(--red);
+  /* фургоны: цвет по индексу i % 8 */
+  --v0: #5856D6; --v1: #30B0C7; --v2: #FF2D55; --v3: #AF52DE; --v4: #A2845E; --v5: #008080; --v6: #C75A96; --v7: #646E82;
+  /* погода */
+  --rain: #0A84FF; --snow: #5AC8FA; --sleet: #9678FF;
+  /* текст, линии, заливки */
+  --label: #0b0b0f; --label2: rgba(40,40,48,.62); --sep: rgba(60,60,67,.16);
+  --fill: rgba(118,118,128,.14); --fill2: rgba(118,118,128,.22);
+  --bg: #F2F2F7;
+  /* стекло */
+  --g-tint: rgba(255,255,255,.30); --g-tint2: rgba(255,255,255,.10);
+  --g-rim: rgba(255,255,255,.95); --g-rim2: rgba(255,255,255,.35); --g-glow: rgba(255,255,255,.22);
+  --g-hi: rgba(255,255,255,.28);
+  --g-shadow: 0 12px 40px rgba(0,0,0,.12), 0 2px 6px rgba(0,0,0,.06);
+  --card: rgba(255,255,255,.34); --card-rim: rgba(255,255,255,.7);
+  --chip: rgba(255,255,255,.45); --thumb: rgba(255,255,255,.85);
+  /* шрифты */
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-num: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  /* радиусы */
+  --r-panel: 30px; --r-card: 20px; --r-icon: 14px; --r-sq: 10px; --r-pill: 99px;
+  /* движение */
+  --spring: cubic-bezier(.3,.7,.3,1.25); --ease-out: cubic-bezier(.2,.8,.2,1);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --blue: #0A84FF; --green: #30D158; --orange: #FF9F0A; --red: #FF453A; --yellow: #FFD60A;
+    --v0: #5E5CE6; --v1: #40C8E0; --v2: #FF375F; --v3: #BF5AF2; --v4: #AC8E68; --v5: #20A0A0; --v6: #DC6EAF; --v7: #828CA0;
+    --label: #fff; --label2: rgba(235,235,245,.62); --sep: rgba(255,255,255,.12);
+    --fill: rgba(255,255,255,.08); --fill2: rgba(255,255,255,.16); --bg: #000;
+    --g-tint: rgba(40,40,46,.42); --g-tint2: rgba(20,20,24,.28);
+    --g-rim: rgba(255,255,255,.38); --g-rim2: rgba(255,255,255,.08); --g-glow: rgba(255,255,255,.05); --g-hi: rgba(255,255,255,.10);
+    --g-shadow: 0 12px 40px rgba(0,0,0,.45), 0 2px 6px rgba(0,0,0,.3);
+    --card: rgba(255,255,255,.07); --card-rim: rgba(255,255,255,.16);
+    --chip: rgba(255,255,255,.12); --thumb: rgba(255,255,255,.24);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"], .dark {
+  --blue: #0A84FF; --green: #30D158; --orange: #FF9F0A; --red: #FF453A; --yellow: #FFD60A;
+  --v0: #5E5CE6; --v1: #40C8E0; --v2: #FF375F; --v3: #BF5AF2; --v4: #AC8E68; --v5: #20A0A0; --v6: #DC6EAF; --v7: #828CA0;
+  --label: #fff; --label2: rgba(235,235,245,.62); --sep: rgba(255,255,255,.12);
+  --fill: rgba(255,255,255,.08); --fill2: rgba(255,255,255,.16); --bg: #000;
+  --g-tint: rgba(40,40,46,.42); --g-tint2: rgba(20,20,24,.28);
+  --g-rim: rgba(255,255,255,.38); --g-rim2: rgba(255,255,255,.08); --g-glow: rgba(255,255,255,.05); --g-hi: rgba(255,255,255,.10);
+  --g-shadow: 0 12px 40px rgba(0,0,0,.45), 0 2px 6px rgba(0,0,0,.3);
+  --card: rgba(255,255,255,.07); --card-rim: rgba(255,255,255,.16);
+  --chip: rgba(255,255,255,.12); --thumb: rgba(255,255,255,.24);
+  color-scheme: dark;
+}
+.light {
+  --blue: #007AFF; --green: #34C759; --orange: #FF9500; --red: #FF3B30; --yellow: #FFCC00;
+  --v0: #5856D6; --v1: #30B0C7; --v2: #FF2D55; --v3: #AF52DE; --v4: #A2845E; --v5: #008080; --v6: #C75A96; --v7: #646E82;
+  --label: #0b0b0f; --label2: rgba(40,40,48,.62); --sep: rgba(60,60,67,.16);
+  --fill: rgba(118,118,128,.14); --fill2: rgba(118,118,128,.22); --bg: #F2F2F7;
+  --g-tint: rgba(255,255,255,.30); --g-tint2: rgba(255,255,255,.10);
+  --g-rim: rgba(255,255,255,.95); --g-rim2: rgba(255,255,255,.35); --g-glow: rgba(255,255,255,.22); --g-hi: rgba(255,255,255,.28);
+  --g-shadow: 0 12px 40px rgba(0,0,0,.12), 0 2px 6px rgba(0,0,0,.06);
+  --card: rgba(255,255,255,.34); --card-rim: rgba(255,255,255,.7);
+  --chip: rgba(255,255,255,.45); --thumb: rgba(255,255,255,.85);
+  color-scheme: light;
+}
+
+/* ---------- основа ---------- */
+.qc { font: 15px/1.35 var(--font); letter-spacing: -.01em; color: var(--label); -webkit-font-smoothing: antialiased; }
+.qc-num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.qc-ic { width: 1em; height: 1em; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* ---------- стекло: лёгкий тинт + блик сверху-слева + яркий кант + внутреннее свечение ---------- */
+.qc-glass {
+  border-radius: var(--r-panel); color: var(--label);
+  background:
+    radial-gradient(140% 70% at 0% 0%, var(--g-hi), transparent 55%),
+    linear-gradient(160deg, var(--g-tint), var(--g-tint2));
+  -webkit-backdrop-filter: blur(10px) saturate(190%) brightness(1.06);
+  backdrop-filter: blur(10px) saturate(190%) brightness(1.06);
+  box-shadow:
+    inset 1.5px 1.5px 0 -.5px var(--g-rim),
+    inset -1px -1px 0 -.5px var(--g-rim2),
+    inset 0 0 0 .5px var(--g-rim2),
+    inset 0 0 22px var(--g-glow),
+    var(--g-shadow);
+}
+.qc-card { background: var(--card); border-radius: var(--r-card); box-shadow: inset 0 1px 0 var(--card-rim), inset 0 0 0 .5px var(--g-rim2); }
+.qc-sq { width: 30px; height: 30px; border-radius: var(--r-sq); display: grid; place-items: center; font-size: 17px; flex: none; color: var(--label);
+  background: var(--chip); box-shadow: inset 0 1px 0 var(--card-rim), inset 0 0 0 .5px var(--g-rim2); }
+.qc-appicon { width: 46px; height: 46px; border-radius: var(--r-icon); display: grid; place-items: center; font-size: 26px; flex: none; }
+
+/* ---------- текст ---------- */
+.qc-h1 { font-size: 20px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; margin: 0; }
+.qc-sub { font-size: 13px; color: var(--label2); }
+.qc-sect { font-size: 13px; font-weight: 600; color: var(--label2); }
+.qc-clock { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 46px; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
+.qc-pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: var(--r-pill); background: var(--fill); color: var(--label2); letter-spacing: 0; }
+.qc-pill.is-ok { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+.qc-pill.is-danger { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
+.qc-pill.is-deficit { background: color-mix(in srgb, var(--deficit) 16%, transparent); color: var(--deficit); }
+.qc-pill.is-surplus { background: color-mix(in srgb, var(--surplus) 18%, transparent); color: var(--surplus); }
+
+/* ---------- плитки метрик ---------- */
+.qc-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.qc-tile { padding: 11px 13px 12px; }
+.qc-tile .k { display: flex; align-items: center; gap: 6px; color: var(--label2); font-size: 12px; font-weight: 600; }
+.qc-tile .k .qc-ic { font-size: 15px; color: var(--label); opacity: .8; }
+.qc-tile .v { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 22px; font-weight: 700; margin-top: 4px; line-height: 1.1; }
+.qc-tile .v small { font-size: 13px; color: var(--label2); font-weight: 600; }
+
+/* ---------- строки списка (группа в карточке) ---------- */
+.qc-row { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 8px 12px; position: relative; }
+.qc-row + .qc-row::before { content: ""; position: absolute; top: 0; right: 14px; left: 54px; border-top: .5px solid var(--sep); }
+.qc-row .grow { flex: 1; min-width: 0; }
+.qc-row .t1 { font-size: 15px; display: flex; align-items: center; gap: 7px; }
+.qc-row .t2 { font-size: 13px; color: var(--label2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--label2)); flex: none; display: inline-block; }
+.qc-bar { height: 5px; border-radius: 3px; background: var(--fill2); overflow: hidden; }
+.qc-bar i { display: block; height: 100%; border-radius: 3px; background: var(--c, var(--blue)); transition: width .3s var(--ease-out); }
+
+/* ---------- кнопки и переключатели ---------- */
+.qc-round { width: 42px; height: 42px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; flex: none;
+  color: var(--label); background: transparent; font-size: 18px; transition: transform .2s cubic-bezier(.3,.7,.3,1.4), background .2s; }
+.qc-round:hover { background: var(--fill); }
+.qc-round.is-on { background: var(--fill2); box-shadow: inset 0 0 0 1px var(--sep); }
+.qc-round:active { transform: scale(.9); }
+.qc-round:focus-visible, .qc-seg button:focus-visible, .qc-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.qc-btn { border: 0; border-radius: var(--r-pill); padding: 7px 14px; font: 600 13px/1 var(--font); background: var(--thumb); color: var(--label); cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+.qc-bar-pill { display: flex; gap: 6px; align-items: center; padding: 6px 8px; border-radius: var(--r-pill); width: max-content; }
+.qc-bar-pill .qc-round { width: 36px; height: 36px; }
+.qc-vsep { width: 1px; height: 22px; background: var(--sep); margin: 0 2px; }
+.qc-seg { display: inline-flex; padding: 3px; border-radius: var(--r-pill); background: var(--fill); box-shadow: inset 0 .5px 1px rgba(0,0,0,.06); }
+.qc-seg button { border: 0; background: transparent; color: var(--label); font: 500 13px/1 var(--font); padding: 6px 10px; border-radius: var(--r-pill);
+  display: flex; align-items: center; gap: 5px; cursor: pointer; white-space: nowrap; transition: background .25s, box-shadow .25s, transform .2s; }
+.qc-seg button.on { background: var(--thumb); font-weight: 600;
+  box-shadow: inset 1px 1px 0 -.5px rgba(255,255,255,.95), inset 0 0 0 .5px rgba(255,255,255,.4), 0 2px 8px rgba(0,0,0,.12); }
+.qc-seg button:active { transform: scale(.96); }
+.qc-switch { position: relative; width: 56px; height: 30px; flex: none; display: inline-block; }
+.qc-switch input { opacity: 0; width: 100%; height: 100%; margin: 0; position: absolute; cursor: pointer; z-index: 1; }
+.qc-switch span { position: absolute; inset: 0; border-radius: 99px; background: var(--fill2); transition: background .25s; }
+.qc-switch span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 36px; height: 26px; border-radius: 99px; background: #fff;
+  box-shadow: 0 2px 6px rgba(0,0,0,.18); transition: transform .3s var(--spring); }
+.qc-switch input:checked + span { background: var(--green); }
+.qc-switch input:checked + span::after { transform: translateX(16px); }
+.qc-switch input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* ---------- легенда ---------- */
+.qc-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; }
+.qc-legend span { display: flex; align-items: center; gap: 7px; }
+.qc-legend span::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.qc-legend.is-lines span::before { width: 14px; height: 4px; border-radius: 2px; }
+
+/* ---------- тост ---------- */
+.qc-toast { display: flex; gap: 12px; align-items: center; padding: 12px 14px; }
+.qc-toast .qc-sq { width: 40px; height: 40px; border-radius: 13px; font-size: 22px; }
+.qc-toast .tt { font-weight: 600; font-size: 15px; display: flex; justify-content: space-between; gap: 12px; }
+.qc-toast .tt small { color: var(--label2); font-weight: 400; font-size: 13px; }
+.qc-toast .tb { font-size: 14px; }
+
+/* ---------- слайды 16:9: все размеры в cqw, слайд масштабируется по ширине ---------- */
+.qc-slide { position: relative; aspect-ratio: 16 / 9; width: 100%; max-width: 100%; container-type: inline-size; overflow: hidden;
+  border-radius: 14px; background: var(--bg); color: var(--label); font-family: var(--font); letter-spacing: -.01em; isolation: isolate; }
+.qc-slide-in { position: absolute; inset: 0; padding: 5cqw; display: flex; flex-direction: column; gap: 2cqw; }
+/* фон «карта»: мягкие пятна + сетка улиц (работает в обеих темах) */
+.qc-mapbg { position: absolute; inset: 0; z-index: -1;
+  background:
+    radial-gradient(40% 55% at 82% 28%, color-mix(in srgb, var(--blue) 22%, transparent), transparent 70%),
+    radial-gradient(35% 45% at 12% 85%, color-mix(in srgb, var(--green) 16%, transparent), transparent 70%),
+    radial-gradient(30% 40% at 60% 95%, color-mix(in srgb, var(--orange) 14%, transparent), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='360' viewBox='0 0 640 360'%3E%3Cg fill='none' stroke='%23808090' stroke-opacity='.28' stroke-linecap='round'%3E%3Cpath stroke-width='5' d='M-10 250C90 230 160 170 260 160s210 40 300-10 110-70 100-80'/%3E%3Cpath stroke-width='3.5' d='M120 -10c20 90 0 160 40 230s120 100 130 150M420 -10c-30 80-20 150 20 210s30 110 10 160'/%3E%3Cpath stroke-width='2' d='M-10 90h170l60 40h150l80-50h200M40 360l80-120 140-30 120 60 120-20 140 60M300 -10l-30 120 50 90-20 160'/%3E%3Cpath stroke-width='1.2' d='M0 40h640M0 140h640M0 300h640M80 0v360M200 0v360M360 0v360M520 0v360'/%3E%3C/g%3E%3C/svg%3E") center / cover,
+    var(--bg); }
+.qc-kicker { font-size: 1.25cqw; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--label2); }
+.qc-title { font-size: 4.4cqw; font-weight: 700; letter-spacing: -.02em; line-height: 1.05; margin: 0; text-wrap: balance; }
+.qc-subtitle { font-size: 1.9cqw; font-weight: 500; color: var(--label2); line-height: 1.3; margin: 0; max-width: 60cqw; text-wrap: balance; }
+.qc-hero { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 9cqw; font-weight: 700; line-height: .95; letter-spacing: -.03em; }
+.qc-body { font-size: 1.7cqw; line-height: 1.4; }
+.qc-caption { font-size: 1.15cqw; font-weight: 600; color: var(--label2); }
+.qc-slide .qc-glass { border-radius: 2.4cqw; }
+.qc-slide .qc-card { border-radius: 1.6cqw; }
+.qc-cols { display: grid; gap: 1.6cqw; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); }
+.qc-foot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; font-size: 1.1cqw; color: var(--label2); font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  .qc-round, .qc-seg button, .qc-switch span::after, .qc-bar i { transition: none; }
+}

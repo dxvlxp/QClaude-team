@@ -1,0 +1,50 @@
+{
+  "kazan": [
+    {
+      "id": "kazan-night",
+      "name": "Night rebalancing · 180 scooters, 4 vans",
+      "file": "cities/scenarios/kazan-night.json",
+      "default": true
+    },
+    {
+      "id": "munir-concert",
+      "name": "Munir Concert",
+      "file": "cities/scenarios/munir-concert.json"
+    }
+  ],
+  "yoshkar-ola": [
+    {
+      "id": "rainy-morning",
+      "name": "Rainy Morning",
+      "file": "cities/scenarios/rainy-morning.json"
+    }
+  ],
+  "nizhnekamsk": [
+    {
+      "id": "commuter-rush",
+      "name": "Morning Commute",
+      "file": "cities/scenarios/commuter-rush.json"
+    }
+  ],
+  "almetyevsk": [
+    {
+      "id": "park-afternoon",
+      "name": "Afternoon at the Park",
+      "file": "cities/scenarios/park-afternoon.json"
+    }
+  ],
+  "elabuga": [
+    {
+      "id": "campus-morning",
+      "name": "Campus Morning",
+      "file": "cities/scenarios/campus-morning.json"
+    }
+  ],
+  "baltasi": [
+    {
+      "id": "snowy-school-morning",
+      "name": "Snowy School Morning",
+      "file": "cities/scenarios/snowy-school-morning.json"
+    }
+  ]
+}

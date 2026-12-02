@@ -1,0 +1,6 @@
+.venv/
+mockup/.cache/
+__pycache__/
+.DS_Store
+results/solutions_ours/
+results/run.log

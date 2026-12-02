@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QClaude · Eight vans across Kazan</title>
+<link rel="stylesheet" href="../design/tokens.css">
+<style>
+  /* ---------- deck: one slide on screen, scaled to fit 16:9 ---------- */
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  .deck { position: fixed; inset: 0; display: grid; place-items: center; }
+  .deck > .qc-slide { position: absolute; width: min(100vw, calc(100vh * 16 / 9)); border-radius: 0;
+    opacity: 0; pointer-events: none; transition: opacity .35s var(--ease-out); }
+  .deck > .qc-slide.on { opacity: 1; pointer-events: auto; }
+  .hud { position: fixed; right: 14px; bottom: 12px; display: flex; gap: 6px; align-items: center; z-index: 9;
+    padding: 5px 6px; border-radius: 99px; opacity: 0; transition: opacity .25s; }
+  body:hover .hud { opacity: 1; }
+  .hud button { width: 30px; height: 30px; border-radius: 50%; border: 0; background: var(--fill); color: var(--label); cursor: pointer;
+    display: grid; place-items: center; font-size: 15px; }
+  .hud span { font: 600 12px/1 var(--font-num); color: var(--label2); min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
+
+  /* ---------- shared slide parts (all sizes in cqw: 1cqw = 1% of slide width) ---------- */
+  .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
+  .bg.soft { filter: blur(1.4cqw) brightness(.42) saturate(1.2); transform: scale(1.08); }
+  .shade { position: absolute; inset: 0; z-index: -1; }
+  .qc-slide:not(.s-title) .qc-slide-in { padding: 4cqw 5cqw 3.4cqw; gap: 1.6cqw; }
+  .qc-slide:not(.s-title) .qc-title { font-size: 3.6cqw; }
+  .qc-slide .qc-glass { padding: 2cqw 2.2cqw; }
+  .qc-slide .qc-card { padding: 1.5cqw 1.7cqw; }
+  .row { display: flex; gap: 1.6cqw; align-items: stretch; }
+  .grow { flex: 1; min-width: 0; }
+  .ic { font-size: 1.9cqw; display: grid; place-items: center; width: 3.6cqw; height: 3.6cqw; border-radius: 1cqw; flex: none;
+    background: color-mix(in srgb, var(--c, var(--label2)) 22%, transparent); color: var(--c, var(--label)); }
+  .h { font-size: 1.85cqw; font-weight: 700; letter-spacing: -.015em; margin: 0; }
+  .t { font-size: 1.45cqw; line-height: 1.4; color: var(--label2); margin: .4cqw 0 0; }
+  .t b { color: var(--label); font-weight: 600; }
+  .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-weight: 700; letter-spacing: -.02em; }
+  .num small { font-size: .5em; font-weight: 600; color: var(--label2); margin-left: .15em; }
+  .k { font-size: 1.1cqw; font-weight: 600; color: var(--label2); letter-spacing: .02em; text-transform: uppercase; }
+  .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.05cqw; }
+  .list li { display: flex; gap: 1cqw; align-items: flex-start; font-size: 1.5cqw; line-height: 1.35; }
+  .list li .qc-ic { font-size: 1.6cqw; margin-top: .15cqw; color: var(--c, var(--label2)); }
+  .tag { display: inline-flex; align-items: center; gap: .5cqw; font-size: 1.05cqw; font-weight: 600; padding: .35cqw .9cqw;
+    border-radius: 99px; background: var(--fill); color: var(--label2); }
+  .tag i, .tag .qc-ic { font-size: 1.1cqw; }
+  .dot { width: .8cqw; height: .8cqw; border-radius: 50%; background: var(--c); display: inline-block; flex: none; }
+  .accent { color: var(--c); }
+  a { color: inherit; }
+
+  /* ---------- 1 · title ---------- */
+  .s-title .shade { background: linear-gradient(90deg, rgba(0,0,0,.78) 0%, rgba(0,0,0,.42) 42%, rgba(0,0,0,0) 70%); }
+  .s-title .hero-card { width: 27cqw; display: grid; gap: 1.2cqw; }
+  .s-title .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: .8cqw; }
+  .s-title .tiles .qc-card { padding: 1cqw 1.2cqw; }
+  .s-title .tiles .num { font-size: 2.6cqw; line-height: 1.1; }
+
+  /* ---------- 2 · task ---------- */
+  .zone { display: grid; gap: .6cqw; align-content: start; }
+  .zone .num { font-size: 2.7cqw; line-height: 1; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2cqw; }
+  .steps .qc-card { display: grid; gap: .5cqw; align-content: start; }
+  .steps .n { font: 700 1.2cqw/1 var(--font-num); color: var(--label2); }
+
+  /* ---------- 4 · benchmark ---------- */
+  .lvl { display: grid; gap: .5cqw; }
+  .lvl .num { font-size: 4.2cqw; line-height: 1; }
+  .lvl .facts { display: flex; flex-wrap: wrap; gap: .5cqw; margin-top: .4cqw; }
+
+  /* ---------- print / PDF: one slide per 16:9 page ---------- */
+  @page { size: 1280px 720px; margin: 0; }
+  @media print {
+    html, body { height: auto; overflow: visible; background: #000; }
+    .deck { position: static; display: block; }
+    .deck > .qc-slide { position: relative; width: 1280px; opacity: 1; break-after: page; transition: none; }
+    .hud { display: none; }
+    /* PDF drops backdrop-filter: give glass a solid tint so text stays readable over the map */
+    .qc-slide .qc-glass { background: radial-gradient(140% 70% at 0% 0%, rgba(255,255,255,.10), transparent 55%),
+      linear-gradient(160deg, rgba(46,46,54,.88), rgba(22,22,26,.84)); }
+  }
+</style>
+</head>
+<body>
+<main class="deck" id="deck">
+
+<!-- 1 · Title -->
+<section class="qc-slide dark s-title">
+  <img class="bg" src="img/map-clean-3d.jpg" alt="">
+  <div class="shade"></div>
+  <div class="qc-slide-in" style="justify-content:center">
+    <div class="row" style="align-items:center;gap:5cqw">
+      <div class="grow" style="display:grid;gap:1.6cqw">
+        <div class="qc-kicker">Innopolis University · Introduction to AI · Hackathon 2026</div>
+        <h1 class="qc-title" style="font-size:6.2cqw">Eight vans<br>across Kazan</h1>
+        <p class="qc-subtitle" style="max-width:44cqw">Rebalancing shared scooters before the next demand period: who goes where, by which roads, and what to do when a road closes</p>
+        <div class="row" style="gap:.8cqw;margin-top:1.2cqw;flex-wrap:wrap">
+          <span class="tag"><i data-i="scooter"></i>Team QClaude</span>
+          <span class="tag"><i data-i="globe"></i><span data-ph>gitlab.com/…/QClaude-team</span></span>
+        </div>
+      </div>
+      <div class="qc-glass hero-card">
+        <div class="k">Shared benchmark · 330 hard cases</div>
+        <div class="num" style="font-size:7cqw;line-height:.95">−78%</div>
+        <div class="t" style="margin:0">mean fleet distance against the course greedy baseline: <b>216.5 → 48.6 km</b></div>
+        <div class="tiles">
+          <div class="qc-card"><div class="k">Cases solved</div><div class="num">1000<small>/1000</small></div></div>
+          <div class="qc-card"><div class="k">Shorter than greedy</div><div class="num">991<small>/991</small></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2 · The task -->
+<section class="qc-slide dark">
+  <img class="bg soft" src="img/map-clean.jpg" alt="">
+  <div class="qc-slide-in">
+    <div class="qc-kicker">The task</div>
+    <h2 class="qc-title">Move scooters to where the next period's demand will be</h2>
+    <div class="row">
+      <div class="qc-glass grow zone">
+        <div class="row" style="align-items:center;gap:1cqw"><div class="ic" style="--c:var(--orange)"><i data-i="up"></i></div><div class="h">Surplus zone</div></div>
+        <div class="num accent" style="--c:var(--orange)">current &gt; target</div>
+        <p class="t">Extra scooters: a van <b>picks them up</b>.</p>
+      </div>
+      <div class="qc-glass grow zone">
+        <div class="row" style="align-items:center;gap:1cqw"><div class="ic" style="--c:var(--blue)"><i data-i="down"></i></div><div class="h">Deficit zone</div></div>
+        <div class="num accent" style="--c:var(--blue)">current &lt; target</div>
+        <p class="t">Not enough scooters: a van <b>drops them off</b>.</p>
+      </div>
+      <div class="qc-glass grow" style="display:grid;gap:.9cqw;align-content:start">
+        <div class="h">Constraints</div>
+        <ul class="list">
+          <li><i data-i="van"></i><span>Vans hold <b>10</b> scooters and start empty</span></li>
+          <li><i data-i="timer"></i><span>Done before the next period starts</span></li>
+          <li style="--c:var(--red)"><i data-i="nosign"></i><span>Roads can close while vans drive</span></li>
+        </ul>
+      </div>
+    </div>
+    <div class="steps">
+      <div class="qc-card"><span class="n">01 · ALLOCATION</span><div class="h">Which zones each van visits</div><p class="t" style="margin:0">and how many scooters to pick up or drop off, so <b>every imbalance is resolved</b> and capacity is never exceeded.</p></div>
+      <div class="qc-card"><span class="n">02 · ROUTES</span><div class="h">Order of zones and road paths</div><p class="t" style="margin:0">along the city graph, with <b>travel times per time of day</b> (traffic).</p></div>
+      <div class="qc-card"><span class="n">03 · RE-PLANNING</span><div class="h">A road closes mid-route</div><p class="t" style="margin:0">the van gets a <b>new path</b> from where it is, keeping its load.</p></div>
+    </div>
+    <div class="qc-foot"><span>Metric 1 · <b style="color:var(--label)">makespan</b> — when the last van finishes &nbsp;·&nbsp; Metric 2 · <b style="color:var(--label)">total distance</b> of all vans (we minimise it)</span><span class="pn"></span></div>
+  </div>
+</section>
+
+<!-- 3 · Simplifications -->
+<section class="qc-slide dark">
+  <img class="bg soft" src="img/map-clean.jpg" alt="">
+  <div class="qc-slide-in">
+    <div class="qc-kicker">Scope</div>
+    <h2 class="qc-title">We kept the course simplifications — and lifted three for the demo</h2>
+    <div class="row" style="flex:1">
+      <div class="qc-glass grow" style="display:grid;gap:1.2cqw;align-content:start">
+        <div class="row" style="align-items:center;gap:1cqw"><div class="ic" style="--c:var(--green)"><i data-i="target"></i></div><div class="h">Kept, as in the brief</div></div>
+        <ul class="list" style="--c:var(--green)">
+          <li><i data-i="clock"></i><span>Working days only</span></li>
+          <li><i data-i="bolt"></i><span>Recharging is automatic</span></li>
+          <li><i data-i="traffic"></i><span>Other vehicles and people are not simulated</span></li>
+          <li><i data-i="box"></i><span>No competitors, damage, battery wear, van refuelling or theft</span></li>
+          <li><i data-i="graph"></i><span><b>Benchmark</b> runs on the course's simplified graphs, so our numbers compare with other teams</span></li>
+        </ul>
+      </div>
+      <div class="qc-glass grow" style="display:grid;gap:1.2cqw;align-content:start">
+        <div class="row" style="align-items:center;gap:1cqw"><div class="ic" style="--c:var(--orange)"><i data-i="map"></i></div><div class="h">Lifted, as extra functionality</div></div>
+        <ul class="list" style="--c:var(--orange)">
+          <li><i data-i="map"></i><span><b>Real Kazan streets</b> from OpenStreetMap instead of a simplified map: 59 parking zones, 500 scooters, 8 vans</span></li>
+          <li><i data-i="traffic"></i><span><b>Traffic by time of day</b> on every street: morning, day, evening, night</span></li>
+          <li><i data-i="rain"></i><span><b>Weather by district</b>, hourly forecast on the map. Shown only: it does not change the plan yet</span></li>
+        </ul>
+      </div>
+    </div>
+    <div class="qc-foot"><span>QClaude · Eight vans across Kazan</span><span class="pn"></span></div>
+  </div>
+</section>
+
+<!-- 4 · Benchmark -->
+<section class="qc-slide dark">
+  <img class="bg soft" src="img/map-clean.jpg" alt="">
+  <div class="qc-slide-in">
+    <div class="qc-kicker">Benchmark</div>
+    <h2 class="qc-title">One shared benchmark: 1,000 cases and one official evaluator</h2>
+    <div class="qc-cols" style="--n:4">
+      <div class="qc-glass lvl"><div class="k">Easy</div><div class="num">331</div><div class="facts"><span class="tag">8 nodes</span><span class="tag">2 vans</span><span class="tag">1 closure</span></div></div>
+      <div class="qc-glass lvl"><div class="k">Medium</div><div class="num">330</div><div class="facts"><span class="tag">24 nodes</span><span class="tag">3 vans</span><span class="tag">1 closure</span></div></div>
+      <div class="qc-glass lvl"><div class="k">Hard</div><div class="num">330</div><div class="facts"><span class="tag">64 nodes</span><span class="tag">5 vans</span><span class="tag">2 closures</span></div></div>
+      <div class="qc-glass lvl"><div class="k">Control</div><div class="num">9</div><div class="facts"><span class="tag">rule checks</span><span class="tag">reference answers</span></div></div>
+    </div>
+    <div class="row">
+      <div class="qc-card grow"><div class="h">Every plan is replayed</div><p class="t">by the course evaluator <b>benchmarks_v2</b>: capacity, stock, deadline, closed roads. One error and the plan is rejected.</p></div>
+      <div class="qc-card grow"><div class="h">Two tables, never mixed</div><p class="t"><b>Full solutions</b> with our own road paths (<code>edge_ids</code>), and <b>stop plans</b> routed by the evaluator.</p></div>
+      <div class="qc-card grow"><div class="h">Ranking</div><p class="t">First <b>complete</b>, then <b>distance</b>, then <b>makespan</b>. Closures happen at minutes 1–7 and are known in advance.</p></div>
+    </div>
+    <div class="qc-foot"><span>Shared benchmark and evaluator: benchmarks_v2 (another team)</span><span class="pn"></span></div>
+  </div>
+</section>
+
+</main>
+
+<nav class="hud qc-glass"><button id="prev" aria-label="Previous slide">‹</button><span id="pos"></span><button id="next" aria-label="Next slide">›</button></nav>
+
+<script src="../design/icons.js"></script>
+<script>
+  QCIcons.hydrate();
+  const slides = [...document.querySelectorAll("#deck > .qc-slide")];
+  slides.forEach((s, i) => s.querySelectorAll(".pn").forEach(el => el.textContent = `${i + 1} / ${slides.length}`));
+  let cur = 0;
+  const show = (n) => {
+    cur = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, i) => s.classList.toggle("on", i === cur));
+    document.getElementById("pos").textContent = `${cur + 1} / ${slides.length}`;
+    history.replaceState(null, "", "#" + (cur + 1));
+  };
+  document.addEventListener("keydown", (e) => {
+    if (["ArrowRight", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); show(cur + 1); }
+    if (["ArrowLeft", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); show(cur - 1); }
+    if (e.key === "Home") show(0);
+    if (e.key === "End") show(slides.length - 1);
+    if (e.key === "f") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  });
+  document.getElementById("prev").onclick = () => show(cur - 1);
+  document.getElementById("next").onclick = () => show(cur + 1);
+  show((parseInt(location.hash.slice(1)) || 1) - 1);
+</script>
+</body>
+</html>

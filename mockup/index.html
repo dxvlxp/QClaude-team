@@ -1,0 +1,1745 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>QClaude · Scooter rebalancing — mockup</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/deck.gl@9.1.4/dist.min.js"></script>
+<style>
+  /* ---------- iOS 26 · Liquid Glass ---------- */
+  :root {
+    --blue: #007AFF; --green: #34C759; --orange: #FF9500; --red: #FF3B30;
+    --v0: #5856D6; --v1: #30B0C7; --v2: #FF2D55; --v3: #AF52DE; --v4: #A2845E; --v5: #008080; --v6: #C75A96; --v7: #646E82; --yellow: #FFCC00;
+    --label: #0b0b0f; --label2: rgba(40,40,48,.62); --sep: rgba(60,60,67,.16);
+    --fill: rgba(118,118,128,.14); --fill2: rgba(118,118,128,.22);
+    --g-tint: rgba(255,255,255,.30); --g-tint2: rgba(255,255,255,.10);
+    --g-rim: rgba(255,255,255,.95); --g-rim2: rgba(255,255,255,.35); --g-glow: rgba(255,255,255,.22);
+    --g-shadow: 0 12px 40px rgba(0,0,0,.12), 0 2px 6px rgba(0,0,0,.06);
+    --card: rgba(255,255,255,.34); --card-rim: rgba(255,255,255,.7);
+    --chip: rgba(255,255,255,.45); --thumb: rgba(255,255,255,.85);
+    --surplus: var(--orange); --deficit: var(--blue); --ok: var(--green); --danger: var(--red);
+  }
+  body.dark {
+    --blue: #0A84FF; --green: #30D158; --orange: #FF9F0A; --red: #FF453A;
+    --v0: #5E5CE6; --v1: #40C8E0; --v2: #FF375F; --v3: #BF5AF2; --v4: #AC8E68; --v5: #20A0A0; --v6: #DC6EAF; --v7: #828CA0; --yellow: #FFD60A;
+    --label: #fff; --label2: rgba(235,235,245,.62); --sep: rgba(255,255,255,.12);
+    --fill: rgba(255,255,255,.08); --fill2: rgba(255,255,255,.16);
+    --g-tint: rgba(40,40,46,.42); --g-tint2: rgba(20,20,24,.28);
+    --g-rim: rgba(255,255,255,.38); --g-rim2: rgba(255,255,255,.08); --g-glow: rgba(255,255,255,.05);
+    --g-shadow: 0 12px 40px rgba(0,0,0,.45), 0 2px 6px rgba(0,0,0,.3);
+    --card: rgba(255,255,255,.07); --card-rim: rgba(255,255,255,.16);
+    --chip: rgba(255,255,255,.12); --thumb: rgba(255,255,255,.24);
+  }
+  * { box-sizing: border-box; -webkit-font-smoothing: antialiased; }
+  html, body { margin: 0; height: 100%; background: #F2F2F7; color: var(--label); overflow: hidden;
+    font: 15px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", sans-serif; letter-spacing: -.01em; }
+  body.dark { background: #000; }
+  .num { font-family: ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; font-variant-numeric: tabular-nums; }
+  svg.ic { width: 1em; height: 1em; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  #map { position: absolute; inset: 0; z-index: 0; }
+
+  /* glass: light tint + top-left highlight + bright rim + inner glow */
+  .glass, .lg {
+    background:
+      radial-gradient(140% 70% at 0% 0%, rgba(255,255,255,.28), transparent 55%),
+      radial-gradient(90% 60% at 100% 100%, rgba(255,255,255,.10), transparent 60%),
+      linear-gradient(160deg, var(--g-tint), var(--g-tint2));
+    -webkit-backdrop-filter: blur(10px) saturate(190%) brightness(1.06);
+    backdrop-filter: blur(10px) saturate(190%) brightness(1.06);
+    box-shadow:
+      inset 1.5px 1.5px 0 -.5px var(--g-rim),
+      inset -1px -1px 0 -.5px var(--g-rim2),
+      inset 0 0 0 .5px var(--g-rim2),
+      inset 0 0 22px var(--g-glow),
+      var(--g-shadow);
+  }
+  body.dark .glass, body.dark .lg { background:
+      radial-gradient(140% 70% at 0% 0%, rgba(255,255,255,.10), transparent 55%),
+      linear-gradient(160deg, var(--g-tint), var(--g-tint2)); }
+  .glass { position: absolute; z-index: 2; border-radius: 30px; }
+  .card { background: var(--card); border-radius: 20px; box-shadow: inset 0 1px 0 var(--card-rim), inset 0 0 0 .5px var(--g-rim2); }
+
+  /* ---------- side panel ---------- */
+  #side { top: 14px; left: 14px; width: 352px; padding: 0; max-height: calc(100% - 28px); display: flex; flex-direction: column; }
+  .side-scroll { padding: 18px 14px 16px; overflow: auto; min-height: 0; scrollbar-width: none; }
+  .scenario-footer { padding: 9px 14px 14px; border-top: 1px solid var(--fill); }
+  .scenario-footer .citysel { width: 100%; max-width: none; }
+  .scenario-footer .scrow { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .scenario-footer .scrow { align-items: center; margin-bottom: 2px; }
+  /* Editor: a small liquid-glass pill (same glass as the panels and map buttons) */
+  .edbtn { position: relative; display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 13px; border-radius: 99px;
+    color: var(--label); font-size: 13px; font-weight: 600; text-decoration: none; transition: transform .2s cubic-bezier(.3,.7,.3,1.25); }
+  .edbtn:hover { filter: brightness(1.04); }
+  .edbtn:active { transform: scale(.95); }
+  /* switching cities: map layers and data lists fade out while the data is swapped, then fade back in */
+  #map canvas:not(.maplibregl-canvas), .tiles, #vans, #districts, #rVans, #rInc, #events { transition: opacity .25s ease; }
+  body.switching :is(#map canvas:not(.maplibregl-canvas)) { opacity: 0; }
+  body.switching :is(.tiles, #vans, #districts, #rVans, #rInc, #events) { opacity: .35; }
+  /* city select: custom chevron inset from the right, even padding on both sides */
+  .citysel { margin-top: 6px; font: 600 13px/1.2 inherit; font-family: inherit; color: var(--label); border: 0; border-radius: 9px;
+    padding: 6px 30px 6px 11px; max-width: 230px; cursor: pointer; -webkit-appearance: none; appearance: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%233C3C43' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 11px center / 10px 6px, var(--fill); }
+  body.dark .citysel { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23EBEBF5' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 11px center / 10px 6px, var(--fill); }
+  .citysel:hover { background-color: var(--fill2); }
+  .head { display: flex; gap: 12px; align-items: center; padding: 0 2px; }
+  .appicon { width: 46px; height: 46px; border-radius: 14px; flex: none; display: grid; place-items: center; color: var(--label); font-size: 26px; }
+  h1 { font-size: 20px; font-weight: 700; margin: 0; letter-spacing: -.02em; line-height: 1.15; }
+  .sub { color: var(--label2); font-size: 13px; margin-top: 2px; }
+  .pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--fill); color: var(--label2); vertical-align: 2px; margin-left: 4px; letter-spacing: 0; }
+
+  .clockrow { display: flex; align-items: flex-end; justify-content: space-between; margin: 18px 6px 12px; }
+  .clock { font-size: 46px; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
+  .slot { display: flex; align-items: center; gap: 6px; color: var(--label2); font-size: 13px; font-weight: 500; padding-bottom: 5px; }
+  .slot .ic { font-size: 15px; }
+
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tile { padding: 11px 13px 12px; }
+  .tile .k { display: flex; align-items: center; gap: 6px; color: var(--label2); font-size: 12px; font-weight: 600; }
+  .tile .k .ic { font-size: 15px; color: var(--label); opacity: .8; }
+  .tile .v { font-size: 22px; font-weight: 700; margin-top: 4px; line-height: 1.1; }
+  .tile .v small { font-size: 13px; color: var(--label2); font-weight: 600; }
+
+  .sect { color: var(--label2); font-size: 13px; font-weight: 600; margin: 20px 14px 7px; }
+  .group { overflow: hidden; }
+  .row { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 8px 12px; position: relative; }
+  .row + .row::before { content: ""; position: absolute; top: 0; right: 14px; left: 54px; border-top: .5px solid var(--sep); }
+  .sq { width: 30px; height: 30px; border-radius: 10px; flex: none; display: grid; place-items: center; color: var(--label); font-size: 17px;
+    background: var(--chip); box-shadow: inset 0 1px 0 var(--card-rim), inset 0 0 0 .5px var(--g-rim2); }
+  .grow { flex: 1; min-width: 0; }
+  .row .t1 { font-size: 15px; display: flex; align-items: center; gap: 7px; }
+  .row .t2 { font-size: 13px; color: var(--label2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vdot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+  .load { width: 64px; text-align: right; }
+  .load .lt { font-size: 13px; color: var(--label2); font-weight: 600; }
+  .load .kmv { font-size: 11px; color: var(--label2); margin-top: 3px; }
+  .bar { height: 5px; border-radius: 3px; background: var(--fill2); overflow: hidden; margin-top: 5px; }
+  .bar i { display: block; height: 100%; border-radius: 3px; transition: width .3s cubic-bezier(.2,.8,.2,1); }
+
+  /* segmented control */
+  .seg { display: flex; padding: 3px; border-radius: 99px; background: var(--fill); flex: none; position: relative; box-shadow: inset 0 .5px 1px rgba(0,0,0,.06); }
+  .seg button { border: 0; background: transparent; color: var(--label); font: 500 13px/1 inherit; font-family: inherit; padding: 6px 10px; border-radius: 99px;
+    display: flex; align-items: center; gap: 5px; cursor: pointer; transition: background .25s, box-shadow .25s, transform .2s; white-space: nowrap; }
+  .seg button .ic { font-size: 14px; }
+  .seg button.on { background: var(--thumb); font-weight: 600;
+    box-shadow: inset 1px 1px 0 -.5px rgba(255,255,255,.95), inset 0 0 0 .5px rgba(255,255,255,.4), 0 2px 8px rgba(0,0,0,.12); }
+  .seg button:active { transform: scale(.96); }
+
+  /* switch */
+  .sw { position: relative; width: 56px; height: 30px; flex: none; }
+  .sw input { opacity: 0; width: 100%; height: 100%; margin: 0; position: absolute; cursor: pointer; z-index: 1; }
+  .sw span { position: absolute; inset: 0; border-radius: 99px; background: var(--fill2); transition: background .25s; box-shadow: inset 0 .5px 1px rgba(0,0,0,.08); }
+  .sw span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 36px; height: 26px; border-radius: 99px; background: #fff;
+    box-shadow: 0 2px 6px rgba(0,0,0,.18), inset 0 0 0 .5px rgba(0,0,0,.04); transition: transform .3s cubic-bezier(.3,.7,.3,1.25); }
+  .sw input:checked + span { background: var(--green); }
+  .sw input:checked + span::after { transform: translateX(16px); }
+
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; padding: 13px 14px; font-size: 13px; color: var(--label); }
+  .legend span { display: flex; align-items: center; gap: 7px; }
+  .legend span::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+  .jamleg { gap: 14px; font-size: 12px; color: var(--label2); min-height: 36px; justify-content: center; }
+  .wxrange { width: 100%; }
+  .jamleg span { display: flex; align-items: center; gap: 6px; }
+  .jamleg span::before { content: ""; width: 14px; height: 4px; border-radius: 2px; background: var(--c); }
+  #wx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+  #wxNote, #jamNote { white-space: normal; }
+  .benchlink { display: block; margin-top: 16px; color: inherit; text-decoration: none; cursor: pointer; }
+  .benchlink:hover { filter: brightness(.97); }
+  .benchlink .chev2 { color: var(--label2); font-size: 22px; line-height: 1; }
+  .foot { color: var(--label2); font-size: 12px; margin: 9px 14px 0; line-height: 1.45; }
+
+  /* ---------- right panel: sections ---------- */
+  #right { top: 14px; right: 14px; width: 370px; padding: 8px 12px 10px; max-height: calc(100% - 104px); overflow: auto; scrollbar-width: none; }
+  .acc > summary { list-style: none; display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 700; padding: 8px; cursor: pointer; user-select: none; }
+  .acc > summary::-webkit-details-marker, .dist > summary::-webkit-details-marker { display: none; }
+  .acc > summary .ic { font-size: 18px; }
+  .cnt { margin-left: auto; font-size: 13px; color: var(--label2); font-weight: 500; }
+  .chev { width: 8px; height: 8px; border: solid var(--label2); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .2s; flex: none; margin: 0 4px 2px 2px; }
+  details[open] > summary .chev { transform: rotate(45deg); }
+  .acc + .acc { border-top: .5px solid var(--sep); }
+  .acc > .card, .acc > .dists { margin-bottom: 8px; }
+  .dists { display: flex; flex-direction: column; gap: 6px; }
+  /* invisible table: every row of the panel shares the same columns
+     [chevron + level indent][dot][name][column A][column B][number] */
+  .gr { display: grid; grid-template-columns: calc(12px + var(--ind, 0px)) 8px minmax(0, 1fr) 58px 64px 42px; column-gap: 6px; align-items: center;
+    padding: 8px 10px; position: relative; cursor: pointer; user-select: none; transition: background .2s; }
+  .gr > .chev { justify-self: end; margin: 0 3px 2px 0; }
+  .gr > .c3 { grid-column: 3; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gr > .c35 { grid-column: 3 / 6; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gr > .c45 { grid-column: 4 / 6; justify-self: end; color: var(--label2); font-size: 12px; white-space: nowrap; }
+  .gr > .c4, .gr > .c5 { display: inline-flex; align-items: center; gap: 4px; color: var(--label2); white-space: nowrap; }
+  .gr > .c5 { justify-content: flex-start; }
+  .gr > .c6 { grid-column: 6; justify-self: end; font-weight: 600; white-space: nowrap; }
+  .gr:hover { background: var(--fill); }
+  .gr.hl, .gr.open { background: var(--fill2); }
+  details > summary.gr { list-style: none; } details > summary.gr::-webkit-details-marker { display: none; }
+  .dist > summary { font-size: 14px; padding: 10px; } .dist > summary b { font-weight: 600; }
+  .dist.hl { box-shadow: inset 0 0 0 2px var(--label); }
+  .zd > summary { --ind: 10px; font-size: 13px; font-weight: 600; }
+  .zd > summary::before { content: ""; position: absolute; top: 0; right: 10px; left: 36px; border-top: .5px solid var(--sep); }
+  .vd > summary { font-size: 14px; padding: 10px; } .vd.hl { box-shadow: inset 0 0 0 2px var(--label); }
+  .vd > summary .fl { display: none; } .vd.follow > summary .fl { display: inline; color: var(--blue); font-size: 12px; margin-left: 6px; } .vd > summary .c35 small { color: var(--label2); font-size: 12px; margin-left: 6px; }
+  /* scooters in lists */
+  .sr { --ind: 20px; font-size: 12.5px; padding-top: 6px; padding-bottom: 6px; }
+  .vd .sr { --ind: 10px; }
+  .sr > .chev { width: 6px; height: 6px; border-width: 0 1.5px 1.5px 0; }
+  .sr.open > .chev { transform: rotate(45deg); }
+  .sr .c3 { font-weight: 600; } .sr .c3 small { font-weight: 500; color: var(--label2); margin-left: 4px; }
+  .sr .c4 b { font-weight: 600; color: var(--c); }
+  .sd { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; padding: 8px 10px 10px calc(50px + var(--ind, 20px)); font-size: 12px; background: var(--fill2); }
+  .vd .sd { --ind: 10px; }
+  .sd span:nth-child(odd) { color: var(--label2); }
+  .sd .warn { color: var(--red); }
+  .sd button { grid-column: 1 / -1; justify-self: start; margin-top: 6px; border: 0; border-radius: 99px; padding: 5px 12px; font: 600 12px/1 inherit; font-family: inherit;
+    background: var(--thumb); color: var(--label); cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+  .sempty { padding: 8px 10px 10px 60px; font-size: 12px; color: var(--label2); }
+  #rInc:empty::after { content: "None yet"; display: block; padding: 12px; color: var(--label2); font-size: 13px; text-align: center; }
+  #events { overflow: auto; scrollbar-width: none; max-height: 300px; }
+  #events:empty::after { content: "No events yet"; display: block; padding: 14px; color: var(--label2); font-size: 13px; text-align: center; }
+  .e { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; font-size: 13px; position: relative; animation: slide .35s cubic-bezier(.2,.8,.2,1); }
+  .e + .e::before { content: ""; position: absolute; top: 0; right: 12px; left: 44px; border-top: .5px solid var(--sep); }
+  .e .bi { font-size: 21px; flex: none; color: var(--label); opacity: .85; }
+  .e .tx { flex: 1; line-height: 1.35; }
+  .e .tm { color: var(--label2); font-size: 12px; flex: none; padding-top: 1px; }
+  .e.danger .tx { color: var(--red); }
+  @keyframes slide { from { opacity: 0; transform: translateY(-6px); } }
+
+  /* ---------- toast ---------- */
+  #toast { top: 76px; left: 50%; width: 400px; transform: translate(-50%, -180%); padding: 12px 14px; z-index: 5; display: flex; gap: 12px; align-items: center;
+    transition: transform .55s cubic-bezier(.2,.9,.25,1.15); border-radius: 30px; }
+  #follow { top: 76px; left: 50%; transform: translate(-50%, -180%); padding: 7px 8px 7px 14px; z-index: 4; display: flex; gap: 9px; align-items: center;
+    font-size: 13px; font-weight: 600; border-radius: 99px; transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+  #follow.show { transform: translate(-50%, 0); opacity: 1; visibility: visible; }
+  #follow button { border: 0; width: 24px; height: 24px; border-radius: 50%; background: var(--fill2); color: var(--label); cursor: pointer; font-size: 11px; }
+  #toast.show { transform: translate(-50%, 0); opacity: 1; visibility: visible; }
+  #toast, #follow { transform: translate(-50%, -14px); opacity: 0; visibility: hidden; transition: transform .35s cubic-bezier(.3,.7,.3,1.2), opacity .25s, visibility .25s, backdrop-filter .4s ease, -webkit-backdrop-filter .4s ease; }
+  #toast .sq { width: 40px; height: 40px; border-radius: 13px; font-size: 22px; }
+  #toast .tt { font-weight: 600; font-size: 15px; display: flex; justify-content: space-between; }
+  #toast .tt small { color: var(--label2); font-weight: 400; font-size: 13px; }
+  #toast .tb { font-size: 14px; color: var(--label); }
+  #toast #toastUndo { border: 0; border-radius: 99px; padding: 7px 12px; font: 600 13px/1 inherit; font-family: inherit; color: var(--label); background: var(--fill, rgba(120,120,128,.16)); cursor: pointer; }
+
+  /* ---------- player ---------- */
+  /* the pill and the scale chip sit side by side in a plain wrapper: a glass element nested in another glass element
+     only blurs its parent, not the map, so the chip must not be inside the pill */
+  #mapbar { position: absolute; z-index: 2; left: 380px; right: 398px; bottom: 16px; width: max-content; margin: 0 auto; }
+  #mapctl { position: relative; padding: 6px 8px; display: flex; gap: 6px; align-items: center; border-radius: 99px; }
+  #mapctl .round { width: 36px; height: 36px; background: transparent; color: var(--label); }
+  #mapctl .round:hover { background: var(--fill); }
+  #mapctl .tg.on { background: var(--fill2); box-shadow: inset 0 0 0 1px var(--sep); }
+  #mapctl .tgt { font: 700 12px/1 inherit; font-family: inherit; }
+  #mapctl .vsep { width: 1px; height: 22px; background: var(--sep); margin: 0 2px; }
+  #mapctl .ic { font-size: 18px; }
+  #compass .ic { transition: transform .15s; }
+  /* scale: a separate chip outside the pill on the right, out of flow, so the pill width does not depend on it */
+  #scale { position: absolute; left: calc(100% + 10px); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column;
+    align-items: center; gap: 4px; padding: 0 14px; height: 48px; justify-content: center; min-width: 84px; box-sizing: border-box;
+    border-radius: 99px; pointer-events: none; }
+  #scale b { font-size: 12px; font-weight: 600; color: var(--label); font-variant-numeric: tabular-nums; }
+  #scale i { display: block; height: 6px; border: 2px solid var(--label); border-top: 0; border-radius: 0 0 2px 2px; opacity: .8; }
+  #controls { left: 380px; right: 398px; top: 14px; max-width: 640px; margin: 0 auto; padding: 7px 8px; display: flex; gap: 12px; align-items: center; border-radius: 99px; }
+  .round { width: 42px; height: 42px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; flex: none; color: var(--label);
+    transition: transform .2s cubic-bezier(.3,.7,.3,1.4); }
+  .round:active { transform: scale(.9); }
+  #play { font-size: 17px; }
+  #play .ic { stroke: none; fill: currentColor; }
+  #reset { font-size: 18px; width: 36px; height: 36px; }
+  input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 30px; background: transparent; margin: 0; cursor: pointer; }
+  input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px;
+    background: linear-gradient(to right, var(--label) var(--p, 0%), var(--fill2) var(--p, 0%)); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 38px; height: 24px; border-radius: 99px; background: #fff; margin-top: -9px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.18), inset 0 0 0 .5px rgba(0,0,0,.05); }
+  input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--fill2); }
+  input[type=range]::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--label); }
+  input[type=range]::-moz-range-thumb { width: 38px; height: 24px; border-radius: 99px; background: #fff; border: 0; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+
+  /* while playing, blur is off (it is recomputed on every map frame) and the glass is denser */
+  /* pause ↔ play: tint (registered color properties) and blur change smoothly */
+  @property --g-tint { syntax: "<color>"; inherits: true; initial-value: transparent; }
+  @property --g-tint2 { syntax: "<color>"; inherits: true; initial-value: transparent; }
+  body { transition: --g-tint .4s ease, --g-tint2 .4s ease; }
+  .glass, .lg { transition: backdrop-filter .4s ease, -webkit-backdrop-filter .4s ease; }
+  body.playing .glass, body.playing .lg { -webkit-backdrop-filter: blur(0px) saturate(100%) brightness(1); backdrop-filter: blur(0px) saturate(100%) brightness(1); }
+  /* without blur, fake the glass with a dense tint the color of a blurred map, so the look does not jump */
+  body.playing { --g-tint: rgba(246,246,249,.80); --g-tint2: rgba(236,236,242,.74); }
+  body.dark.playing { --g-tint: rgba(36,36,40,.84); --g-tint2: rgba(22,22,26,.78); }
+  .deck-tooltip { -webkit-backdrop-filter: blur(10px) saturate(190%); backdrop-filter: blur(10px) saturate(190%); }
+  .maplibregl-ctrl-attrib { font-size: 10px; border-radius: 8px 0 0 0; }
+  #compactPanels { display: none; }
+  @media (max-width: 1180px) {
+    body {
+      --edge-left: max(10px, env(safe-area-inset-left));
+      --edge-right: max(10px, env(safe-area-inset-right));
+      --edge-top: max(8px, env(safe-area-inset-top));
+      --edge-bottom: max(24px, calc(env(safe-area-inset-bottom) + 16px));
+    }
+    .glass, .lg, body.playing .glass, body.playing .lg {
+      backdrop-filter: none; -webkit-backdrop-filter: none;
+      --g-tint: rgba(249,249,253,.96); --g-tint2: rgba(236,236,244,.94);
+    }
+    body.dark .glass, body.dark .lg { --g-tint: rgba(44,44,52,.97); --g-tint2: rgba(24,24,30,.96); }
+    #compactPanels {
+      display: flex; gap: 4px; padding: 4px; border-radius: 26px;
+      top: var(--edge-top); left: var(--edge-left); z-index: 7;
+    }
+    #compactPanels button {
+      min-height: 44px; border: 0; border-radius: 22px; padding: 0 14px;
+      color: var(--label); background: transparent; font: inherit; font-weight: 600; cursor: pointer;
+    }
+    #compactPanels button[aria-expanded="true"] { background: var(--fill2); }
+    #side, #right {
+      display: none; top: calc(var(--edge-top) + 60px); bottom: auto;
+      left: var(--edge-left); right: auto; width: min(370px, calc(100% - var(--edge-left) - var(--edge-right)));
+      max-height: calc(100dvh - var(--edge-top) - 60px - var(--edge-bottom) - 64px);
+      z-index: 6; border-radius: 22px; overscroll-behavior: contain;
+    }
+    #right { left: auto; right: var(--edge-right); }
+    body[data-panel="side"] #side { display: flex; }
+    body[data-panel="right"] #right { display: block; }
+    .side-scroll { overscroll-behavior: contain; }
+    #side select { font-size: 16px; min-height: 44px; max-width: 100%; }
+    #right summary, #side .benchlink, #side .vr { min-height: 44px; }
+    /* phones and tablets: no timeline, playback controls (play, speeds, restart) in the top-right corner */
+    #controls {
+      top: var(--edge-top); bottom: auto; left: auto; right: var(--edge-right);
+      width: max-content; margin: 0; gap: 5px; padding: 4px; z-index: 7;
+    }
+    #scrub { display: none; }
+    #controls .round, #controls .spd button { min-height: 44px; }
+    #controls .round { width: 44px; }
+    #controls .spd button { min-width: 44px; padding-inline: 3px; }
+    #mapbar {
+      left: var(--edge-left); right: var(--edge-right); bottom: var(--edge-bottom);
+      width: min(100% - var(--edge-left) - var(--edge-right), 360px);
+    }
+    #mapctl { justify-content: space-evenly; gap: 0; padding: 4px 2px; }
+    #mapctl .round { width: min(44px, calc((100vw - var(--edge-left) - var(--edge-right) - 4px) / 7)); height: 44px; }
+    #mapctl .vsep, #scale { display: none; }
+    #toast, #follow { top: calc(var(--edge-top) + 60px); max-width: calc(100% - var(--edge-left) - var(--edge-right)); }
+    #follow button { width: 44px; height: 44px; flex: none; }
+  }
+  #spdBtn, #compactPanels .short { display: none; }
+  .spd button { display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
+  /* narrow phones: one row in the top-right corner (play, speed, restart); speeds open as a menu from the speed button */
+  @media (max-width: 600px) {
+    #compactPanels .full { display: none; }
+    #compactPanels .short { display: inline; }
+    #compactPanels button { padding: 0 12px; }
+    #controls { gap: 2px; }
+    #spdBtn { display: inline-flex; align-items: center; justify-content: center; width: auto; min-width: 54px; padding: 0 8px;
+      font: 600 15px/1 inherit; font-family: inherit; font-variant-numeric: tabular-nums; color: var(--label); background: var(--fill); border-radius: 22px; }
+    #controls.spd-open #spdBtn { background: var(--fill2); }
+    #controls .spd {
+      display: none; position: absolute; top: calc(100% + 6px); right: 50px; flex-direction: column; gap: 2px; padding: 4px;
+      border-radius: 22px; background: var(--g-tint); box-shadow: var(--g-shadow, 0 12px 40px rgba(0,0,0,.18)), inset 0 0 0 .5px var(--sep);
+    }
+    #controls.spd-open .spd { display: flex; }
+    #controls .spd button { min-width: 64px; height: 44px; font-size: 15px; }
+    #side, #right { z-index: 8; }
+  }
+</style>
+</head>
+<body>
+<script>/* dark glass before the first paint: no light flash on entering or reloading */ try { const v = JSON.parse(sessionStorage.getItem("qclaude-city-hop") || "null")?.view || JSON.parse(localStorage.getItem("qclaude-view") || "null"); if (v && (v.base === "sat" || v.theme === "dark")) document.body.classList.add("dark"); } catch (e) {}</script>
+<div id="map"></div>
+<canvas id="wx"></canvas>
+
+<nav id="compactPanels" class="glass" aria-label="Map panels">
+  <button type="button" aria-controls="side" aria-expanded="false"><span class="full">Scenario &amp; metrics</span><span class="short">Scenario</span></button>
+  <button type="button" aria-controls="right" aria-expanded="false">Details</button>
+</nav>
+<div id="side" class="glass">
+  <div class="side-scroll">
+  <div class="head">
+    <div class="appicon lg"><i data-i="scooter"></i></div>
+    <div>
+      <h1>Rebalancing <span class="pill">mockup</span></h1>
+      <div class="sub" id="sub">QClaude · all of Kazan</div>
+      <select id="citySel" class="citysel" aria-label="City"></select>
+    </div>
+  </div>
+
+  <div class="clockrow">
+    <div class="clock num" id="clock">23:00</div>
+    <div class="slot"><i data-i="moon"></i>Night · by 07:00</div>
+  </div>
+
+  <div class="tiles">
+    <div class="tile card"><div class="k"><i data-i="timer"></i>Makespan</div><div class="v num" id="mk">—</div></div>
+    <div class="tile card"><div class="k"><i data-i="route"></i>Distance</div><div class="v num" id="km">0 <small>km</small></div></div>
+    <div class="tile card"><div class="k"><i data-i="box"></i>Moved</div><div class="v num" id="moved">0 <small>/ 30</small></div></div>
+    <div class="tile card"><div class="k"><i data-i="target"></i>Deficit</div><div class="v num" id="def">—</div></div>
+  </div>
+
+  <a class="group card benchlink" href="bench.html" id="benchLink">
+    <div class="row"><div class="sq"><i data-i="route"></i></div><div class="grow"><div class="t1">Benchmark</div><div class="t2">benchmarks_v2 scenarios, ours vs greedy</div></div><span class="chev2">›</span></div>
+  </a>
+
+  <div class="sect">Vans · capacity 10</div>
+  <div class="group card" id="vans"></div>
+
+  <div class="sect">Traffic</div>
+  <div class="group card">
+    <div class="row"><div class="sq"><i data-i="traffic"></i></div><div class="grow"><div class="t1">Traffic layer</div><div class="t2" id="jamNote">the plan uses night traffic</div></div>
+      <label class="sw"><input type="checkbox" id="trafficSw" /><span></span></label></div>
+    <div class="row" style="justify-content:center"><div class="seg" data-k="slot"><button data-v="0">Morning</button><button data-v="1">Day</button><button data-v="2">Evening</button><button data-v="3" class="on">Night</button></div></div>
+    <div class="row jamleg"><span style="--c: var(--green)">free</span><span style="--c: var(--yellow)">×1.1</span><span style="--c: var(--orange)">×1.35</span><span style="--c: var(--red)">×1.7+</span></div>
+  </div>
+
+  <div class="sect">Weather by zone</div>
+  <div class="group card">
+    <div class="row"><div class="sq" id="wxIcon"><i data-i="cloud"></i></div><div class="grow"><div class="t1" id="wxTitle">loading…</div><div class="t2" id="wxNote">forecast on a grid of points</div></div></div>
+    <div class="row" style="justify-content:center"><div class="seg" data-k="wx"><button data-v="fc" class="on">Forecast</button><button data-v="clear">Clear</button><button data-v="rain">Rain</button><button data-v="snow">Snow</button></div></div>
+    <div class="row"><div class="sq"><i data-i="clock"></i></div><div class="grow"><div class="t1">Follow plan time</div><div class="t2" id="wxTime">—</div></div>
+      <label class="sw"><input type="checkbox" id="wxSync" checked /><span></span></label></div>
+    <div class="row"><input type="range" id="wxSlider" min="0" max="47" step="0.25" value="0" class="wxrange" aria-label="Forecast time" /></div>
+    <div class="row jamleg"><span style="--c:#0A84FF">rain</span><span style="--c:#5AC8FA">snow</span><span style="--c:#9678FF">sleet</span></div>
+  </div>
+
+  <div class="sect">Scooters</div>
+  <div class="group card">
+    <div class="legend">
+      <span style="--c: var(--surplus)">surplus</span>
+      <span style="--c: var(--deficit)">deficit</span>
+      <span style="--c: var(--ok)">balanced</span>
+    </div>
+  </div>
+  <div class="foot">Metrics per the brief: makespan is when the last van finishes, distance is the sum over all vans. Each dot is one scooter. A circle is a zone; its label shows the current count and the target. Solid line: driven path, dashed: plan.</div>
+  </div>
+  <div class="scenario-footer" id="scenarioFooter" hidden>
+    <div class="scrow"><label for="scenarioSel">City scenario</label><a class="lg edbtn" href="scenario.html">Editor</a></div>
+    <select id="scenarioSel" class="citysel"></select>
+  </div>
+</div>
+
+<div id="right" class="glass">
+  <details class="acc" id="accZones" open>
+    <summary><span class="chev"></span><i data-i="target"></i>Districts and zones<span class="cnt" id="zCnt"></span></summary>
+    <div class="dists" id="districts"></div>
+  </details>
+  <details class="acc" id="accVans">
+    <summary><span class="chev"></span><i data-i="van"></i>Vans<span class="cnt" id="vCnt"></span></summary>
+    <div class="dists" id="rVans"></div>
+  </details>
+  <details class="acc" id="accInc">
+    <summary><span class="chev"></span><i data-i="alert"></i>Incidents<span class="cnt" id="incCnt"></span></summary>
+    <div class="card" id="rInc"></div>
+  </details>
+  <details class="acc" id="accLog" open>
+    <summary><span class="chev"></span><i data-i="list"></i>Log<span class="cnt" id="cnt"></span></summary>
+    <div id="events" class="card"></div>
+  </details>
+</div>
+
+<div id="follow" class="glass"><span class="vdot" id="flDot"></span><span id="flTxt"></span><button id="flStop" title="Stop following">✕</button></div>
+<div id="toast" class="glass">
+  <div class="sq"><i data-i="nosign"></i></div>
+  <div class="grow"><div class="tt"><span id="toastTitle">Road closed</span> <small>now</small></div><div class="tb" id="toastBody"></div></div>
+  <button id="toastUndo" class="lg" hidden>Undo</button>
+</div>
+
+<div id="controls" class="glass">
+  <button id="play" class="round lg" aria-label="Pause"><i data-i="pause"></i></button>
+  <input id="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Simulation time" />
+  <button id="spdBtn" class="round" aria-haspopup="true" aria-expanded="false" aria-label="Playback speed">×45</button>
+  <div class="seg spd">
+    <button data-s="20">×20</button><button data-s="45" class="on">×45</button><button data-s="90">×90</button>
+  </div>
+  <button id="reset" class="round lg" aria-label="Restart"><i data-i="restart"></i></button>
+</div>
+
+<div id="mapbar">
+<div id="mapctl" class="glass">
+  <button class="round tg" data-k="dim" data-a="2d" data-b="3d" aria-label="2D / 3D view"><span class="tgt">2D</span></button>
+  <button class="round tg" data-k="base" data-a="scheme" data-b="sat" aria-label="Map / satellite"><i data-i="map"></i></button>
+  <button class="round tg" data-k="theme" data-a="light" data-b="dark" aria-label="Light / dark theme"><i data-i="sun"></i></button>
+  <button class="round tg" data-k="graph" data-a="off" data-b="on" aria-label="Street graph: A* nodes and edges"><i data-i="graph"></i></button>
+  <span class="vsep"></span>
+  <button id="zOut" class="round" aria-label="Zoom out"><i data-i="minus"></i></button>
+  <button id="zIn" class="round" aria-label="Zoom in"><i data-i="plus"></i></button>
+  <button id="compass" class="round" aria-label="North up"><i data-i="compass"></i></button>
+</div>
+<div id="scale" class="lg" aria-label="Scale"><b id="scaleTxt">—</b><i id="scaleBar"></i></div>
+</div>
+
+<script>
+const compactMap = matchMedia("(max-width: 1180px)");
+const panelButtons = [...document.querySelectorAll("#compactPanels button")];
+function setCompactPanel(panel = "") {
+  document.body.dataset.panel = panel;
+  panelButtons.forEach(button => button.setAttribute("aria-expanded", String(button.getAttribute("aria-controls") === panel)));
+}
+panelButtons.forEach(button => button.onclick = () => {
+  const panel = button.getAttribute("aria-controls");
+  setCompactPanel(document.body.dataset.panel === panel ? "" : panel);
+});
+compactMap.addEventListener("change", () => setCompactPanel());
+addEventListener("keydown", event => {
+  if (event.key !== "Escape" || !document.body.dataset.panel) return;
+  const button = panelButtons.find(button => button.getAttribute("aria-expanded") === "true");
+  setCompactPanel();
+  button?.focus();
+});
+document.getElementById("map").addEventListener("pointerdown", () => {
+  if (compactMap.matches) setCompactPanel();
+});
+
+// ---------- SF Symbols-style icons (24×24, 1.9 stroke) ----------
+const ICONS = {
+  scooter: '<circle cx="5.5" cy="18" r="2.5"/><circle cx="18.5" cy="18" r="2.5"/><path d="M8 18h7.5l1.8-12.5"/><path d="M14.5 5.5h4.5"/>',
+  moon: '<path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
+  timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M10 2.5h4M18.5 6.5l1.2-1.2"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/>',
+  traffic: '<rect x="7.5" y="2.5" width="9" height="19" rx="3"/><circle cx="12" cy="7.3" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="16.7" r="1.5"/>',
+  cloud: '<path d="M7 18.5h10.2a4.3 4.3 0 0 0 .6-8.6A6 6 0 0 0 6.3 11a3.8 3.8 0 0 0 .7 7.5z"/>',
+  rain: '<path d="M7 15h10.2a4.3 4.3 0 0 0 .6-8.6A6 6 0 0 0 6.3 7.5 3.8 3.8 0 0 0 7 15z"/><path d="M8.5 18l-1 2.5M12.5 18l-1 2.5M16.5 18l-1 2.5"/>',
+  snow: '<path d="M12 2.5v19M3.8 7.25l16.4 9.5M3.8 16.75l16.4-9.5"/><path d="M9.5 3.8 12 6.2l2.5-2.4M9.5 20.2 12 17.8l2.5 2.4"/>',
+  fog: '<path d="M7 13h10.2a4.3 4.3 0 0 0 .6-8.6A6 6 0 0 0 6.3 5.5 3.8 3.8 0 0 0 7 13z"/><path d="M4 16.5h16M6 20h12"/>',
+  bolt: '<path d="M7 14.5h10.2a4.3 4.3 0 0 0 .6-8.6A6 6 0 0 0 6.3 7 3.8 3.8 0 0 0 7 14.5z"/><path d="m12.5 13.5-2 4h3l-2 4"/>',
+  route: '<circle cx="6" cy="18" r="2.3"/><circle cx="18" cy="6" r="2.3"/><path d="M8.3 18H16a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h7.7"/>',
+  box: '<path d="M3.5 7.5 12 3.5l8.5 4v9L12 20.5l-8.5-4z"/><path d="m3.5 7.5 8.5 4 8.5-4M12 11.5v9M7.8 5.5l8.5 4"/>',
+  target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".6" fill="currentColor"/>',
+  van: '<path d="M2.5 6.5h11v10h-11z"/><path d="M13.5 9.5h4l3 3.5v3.5h-7"/><circle cx="6.5" cy="17" r="2" fill="currentColor" stroke="none"/><circle cx="17" cy="17" r="2" fill="currentColor" stroke="none"/>',
+  cube: '<path d="M12 2.8 20.5 7.5v9L12 21.2 3.5 16.5v-9z"/><path d="m3.5 7.5 8.5 4.8 8.5-4.8M12 12.3v8.9"/>',
+  square: '<rect x="4" y="4" width="16" height="16" rx="3"/>',
+  map: '<path d="M3 6.2 9 3.5l6 2.7 6-2.7v14.3L15 20.5l-6-2.7-6 2.7z"/><path d="M9 3.5v14.3M15 6.2v14.3"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="3.8" ry="9"/><path d="M3 12h18"/>',
+  graph: '<circle cx="5.5" cy="6" r="2.2"/><circle cx="18.5" cy="8" r="2.2"/><circle cx="9" cy="18.5" r="2.2"/><path d="M7.6 6.4l8.7 1.3M17 9.7l-6.4 7.2M6.2 8.1l2.1 8.3"/>',
+  list: '<path d="M9 6h11.5M9 12h11.5M9 18h11.5"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/>',
+  play: '<path d="M8 4.8v14.4c0 .8.9 1.3 1.6.9l11.2-7.2c.6-.4.6-1.4 0-1.8L9.6 3.9C8.9 3.5 8 4 8 4.8z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
+  compass: '<circle cx="12" cy="12" r="9.2"/><path d="M12 4.6 14.6 12H9.4z" fill="#FF3B30" stroke="none"/><path d="M12 19.4 9.4 12h5.2z" fill="currentColor" stroke="none" opacity=".45"/>',
+  pause: '<rect x="6" y="4.5" width="4.2" height="15" rx="1.2"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.2"/>',
+  restart: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 3.5v4h4"/>',
+  nosign: '<circle cx="12" cy="12" r="8.5"/><path d="M7.5 12h9" stroke-width="2.6"/>',
+  up: '<circle cx="12" cy="12" r="9.2"/><path d="M12 16.5V7.8M8.2 11.4 12 7.6l3.8 3.8"/>',
+  down: '<circle cx="12" cy="12" r="9.2"/><path d="M12 7.5v8.7M8.2 12.6l3.8 3.8 3.8-3.8"/>',
+  alert: '<path d="M10.3 3.9 2.6 17.3c-.8 1.3.2 2.9 1.7 2.9h15.4c1.5 0 2.5-1.6 1.7-2.9L13.7 3.9c-.8-1.3-2.6-1.3-3.4 0z"/><path d="M12 9.2v4.3"/><circle cx="12" cy="16.6" r=".5" fill="currentColor"/>',
+};
+const ic = n => `<svg class="ic" viewBox="0 0 24 24">${ICONS[n]}</svg>`;
+const hydrate = root => root.querySelectorAll("i[data-i]").forEach(el => el.outerHTML = ic(el.dataset.i));
+hydrate(document);
+
+const fmtClock = s => { const t = (s % 86400 + 86400) % 86400; return String(Math.floor(t / 3600)).padStart(2, "0") + ":" + String(Math.floor(t / 60) % 60).padStart(2, "0"); };
+const fmtDur = s => `${Math.floor(s / 60)}<small> min </small>${String(Math.round(s % 60)).padStart(2, "0")}<small> s</small>`;
+
+// ---------- view state ----------
+const view = { dim: "2d", base: "scheme", theme: "light", graph: "off", traffic: "off", slot: "3", wx: "fc", wxsync: "on", wxh: "0" };
+const IOS = {
+  light: { surplus: [255, 149, 0], deficit: [0, 122, 255], ok: [52, 199, 89], danger: [255, 59, 48], vans: [[88, 86, 214], [48, 176, 199], [255, 45, 85], [175, 82, 222], [162, 132, 94], [0, 128, 128], [199, 90, 150], [100, 110, 130]], jam: [[52, 199, 89], [255, 204, 0], [255, 149, 0], [255, 59, 48]] },
+  dark:  { surplus: [255, 159, 10], deficit: [10, 132, 255], ok: [48, 209, 88], danger: [255, 69, 58], vans: [[94, 92, 230], [64, 200, 224], [255, 55, 95], [191, 90, 242], [172, 142, 104], [32, 160, 160], [220, 110, 175], [130, 140, 160]], jam: [[48, 209, 88], [255, 214, 10], [255, 159, 10], [255, 69, 58]] },
+};
+const onDarkMap = () => view.base === "sat" || view.theme === "dark";
+const pal = () => IOS[onDarkMap() ? "dark" : "light"];
+const ink = () => onDarkMap()
+  ? { text: [255, 255, 255, 255], pill: [44, 44, 46, 235], graph: [235, 235, 245, 170], node: [235, 235, 245, 210], ghost: [235, 235, 245, 140], halo: [28, 28, 30] }
+  : { text: [0, 0, 0, 230], pill: [255, 255, 255, 240], graph: [60, 60, 67, 120], node: [60, 60, 67, 190], ghost: [60, 60, 67, 120], halo: [255, 255, 255] };
+const vanColor = v => pal().vans[v.ci % 8];
+
+// map marker icons (SVG → data URL)
+const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+const IMG_OPTS = { image: { type: "image" }, imagebitmap: {} };
+const svgUrl = s => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(s);
+// ---------- map markers in a navigation-app style: colored badge pin, white glyph ----------
+const GLYPH = {
+  van: c => `<path d="M2.5 7.6c0-.9.7-1.6 1.6-1.6h9.6v10.4H2.5z" fill="#fff"/>
+    <path d="M14.6 8.8h3.7l3.2 3.7v3.9h-6.9z" fill="#fff"/><path d="M16 10.2h2l1.8 2.1H16z" fill="${c}"/>
+    <circle cx="6.6" cy="17" r="2.3" fill="#fff" stroke="${c}" stroke-width="1.4"/><circle cx="17.6" cy="17" r="2.3" fill="#fff" stroke="${c}" stroke-width="1.4"/>`,
+  scooter: () => `<g fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M14.2 4.2h3.6M16 4.2l2.6 12.6M5.6 17.2h11.4"/></g>
+    <circle cx="5.4" cy="17.4" r="2.5" fill="#fff"/><circle cx="18.6" cy="17.4" r="2.5" fill="#fff"/>`,
+  // a zone is a scooter parking: a "P" glyph so it is not confused with a scooter
+  parking: () => `<rect x="3" y="3" width="18" height="18" rx="4.5" fill="none" stroke="#fff" stroke-width="2"/>
+    <path d="M9.4 17.2V6.9h3.4a3.05 3.05 0 0 1 0 6.1H9.4" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`,
+  crash: c => `<path d="M12 3.2 22 20H2z" fill="#fff" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M12 9v5.2" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17.1" r="1.4" fill="${c}"/>`,
+};
+const SHADOW = `<filter id="s" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="2.2" flood-color="#000" flood-opacity=".28"/></filter>`;
+// pin: rounded square with a tail; the anchor is the tail tip
+const pinIcon = (key, c, glyph, round) => ({ id: `pin-${key}-${c.join()}`, width: 72, height: 84, anchorY: 80,
+  url: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="72" height="84" viewBox="0 0 72 84"><defs>${SHADOW}</defs>
+    <g filter="url(#s)"><path d="M28 62 36 79 44 62z" fill="${rgb(c)}"/>
+    <rect x="6" y="5" width="60" height="60" rx="${round ? 30 : 19}" fill="${rgb(c)}" stroke="#fff" stroke-width="3.5"/></g>
+    <g transform="translate(16 15) scale(1.667)">${glyph(rgb(c))}</g></svg>`) });
+// a van as one badge: id on top, the van in the middle, scooters on board below.
+// Drawn at 2× (96×164), ~82 px tall on the map. A stem and a ground dot at the bottom are the anchor,
+// so the badge stands on the road instead of floating above it (especially in 3D).
+const FONT = "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif";
+const vanBadge = (c, id, n) => {
+  const col = rgb(c), idW = 22 + 14 * String(id).length, nW = 58 + 13 * String(n).length, empty = n === 0;
+  return { id: `vanb-${id}-${n}-${c.join()}`, width: 96, height: 164, anchorY: 157,
+    url: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="164" viewBox="0 0 96 164"><defs>${SHADOW}</defs>
+      <g filter="url(#s)">
+        <path d="M48 136v17" stroke="${col}" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="48" cy="157" r="5.5" fill="${col}" stroke="#fff" stroke-width="2.5"/>
+        <rect x="${48 - idW / 2}" y="3" width="${idW}" height="32" rx="16" fill="${col}" stroke="#fff" stroke-width="3"/>
+        <rect x="20" y="42" width="56" height="56" rx="17" fill="${col}" stroke="#fff" stroke-width="3.5"/>
+        <rect x="${48 - nW / 2}" y="105" width="${nW}" height="32" rx="16" fill="#fff" stroke="${col}" stroke-width="3"/>
+      </g>
+      <text x="48" y="26" text-anchor="middle" font-family="${FONT}" font-size="21" font-weight="700" fill="#fff">${id}</text>
+      <g transform="translate(27 49) scale(1.75)">${GLYPH.van(col)}</g>
+      <g transform="translate(${48 - nW / 2 + 9} 110) scale(.92)" opacity="${empty ? .45 : 1}"><g fill="none" stroke="${col}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.2 4.2h3.6M16 4.2l2.6 12.6M5.6 17.2h11.4"/></g>
+        <circle cx="5.4" cy="17.4" r="2.5" fill="${col}"/><circle cx="18.6" cy="17.4" r="2.5" fill="${col}"/></g>
+      <text x="${48 + nW / 2 - 12}" y="128.5" text-anchor="end" font-family="${FONT}" font-size="21" font-weight="700" fill="${col}" opacity="${empty ? .45 : 1}">${n}</text></svg>`) };
+};
+const zoneIcon = c => pinIcon("zone", c, GLYPH.parking, true);
+const blockIcon = c => pinIcon("crash", c, GLYPH.crash);
+// cluster of zones in one district: round pin with the zone count
+const clusterIcon = (c, n) => ({ id: `cl-${n}-${c.join()}`, width: 64, height: 84, anchorY: 82,
+  url: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="84" viewBox="0 0 64 84"><defs>${SHADOW}</defs>
+    <g filter="url(#s)"><path d="M32 80C32 80 5 52 5 31a27 27 0 0 1 54 0c0 21-27 49-27 49z" fill="${rgb(c)}" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/></g>
+    <circle cx="32" cy="31" r="17" fill="#fff"/>
+    <text x="32" y="39.5" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="${n > 9 ? 19 : 23}" font-weight="700" fill="${rgb(c)}">${n}</text></svg>`) });
+// a single scooter: small round marker
+const scooterIcon = c => ({ id: "sc-" + c.join(), width: 40, height: 40,
+  url: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
+    <circle cx="20" cy="20" r="17.5" fill="${rgb(c)}" stroke="#fff" stroke-width="3"/>
+    <g transform="translate(8.5 8.2) scale(.96)">${GLYPH.scooter()}</g></svg>`) });
+
+const STYLES = {
+  light: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+  dark: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
+  sat: {
+    version: 8,
+    glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+    sources: { esri: { type: "raster", tileSize: 256, maxzoom: 19,
+      tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+      attribution: "Imagery © Esri, Maxar, Earthstar Geographics" } },
+    layers: [{ id: "esri", type: "raster", source: "esri", paint: { "raster-saturation": -0.2, "raster-brightness-max": 0.85 } }],
+  },
+};
+const styleFor = () => view.base === "sat" ? STYLES.sat : STYLES[view.theme];
+
+let D, map, overlay, t = 0, speed = 45, playing = true, endT = 0, lastFrame = performance.now(), logged = new Set(), toastShown = false, lastKey = "";
+
+// data source: ?case=<id> solves a benchmark scenario on the server, ?case=upload is an uploaded file, otherwise the Kazan demo plan
+const QS = new URLSearchParams(location.search), CASE = QS.get("case");
+let CITY = QS.get("city") || "kazan", SCENARIO = QS.get("scenario");
+const UPLOAD = "qclaude-upload-view";
+// cities: cities/index.json (built by build_city.py); without it, the data.json demo
+let CITIES = [], CITY_SCENARIOS = [], DEFAULT_SC = null;   // DEFAULT_SC: the city's preset solved by our planner, shown when no scenario is picked
+const DEMO = "demo";   // ?scenario=demo: the illustrative city demo (bigger than the course limits, mock plan)
+const cityData = () => fetch("cities/index.json").then(r => r.ok ? r.json() : []).catch(() => [])
+  .then(list => { CITIES = list; const c = list.find(x => x.slug === CITY) || list.find(x => x.slug === "kazan");
+    // presets from the repo, plus scenarios made in the editor (server.py; none when the page is served without it)
+    return Promise.all([
+      fetch("cities/scenarios/index.json").then(r => r.ok ? r.json() : {}).catch(() => ({})),
+      fetch(`/api/city-scenarios?city=${encodeURIComponent(c?.slug ?? "")}`).then(r => r.ok ? r.json() : []).catch(() => []),
+    ]).then(([index, saved]) => {
+      CITY_SCENARIOS = [...(index[c?.slug] || []), ...saved.map(x => ({ ...x, own: true, file: `/api/scenario-map?id=${encodeURIComponent(x.id)}` }))];
+      DEFAULT_SC = CITY_SCENARIOS.find(item => item.default)?.id ?? null;
+      const scenario = CITY_SCENARIOS.find(item => item.id === (SCENARIO || DEFAULT_SC));
+      return fetch(scenario?.file || c?.file || "data.json").then(r => {
+        if (!r.ok) throw new Error("Could not load city scenario");
+        return r.json();
+      });
+    });
+  });
+(CASE === "upload" ? Promise.resolve(JSON.parse(sessionStorage.getItem(UPLOAD) || "null"))
+  : CASE ? fetch(`/api/solve?case=${encodeURIComponent(CASE)}`).then(r => r.json())
+  : cityData())
+  .then(d => { if (!d || d.error) { benchFail(d?.error || "scenario not found — upload it again"); return fetch("data.json").then(r => r.json()).then(init); } init(d); })
+  .catch(() => fetch("data.json").then(r => r.json()).then(init));
+
+function init(data) {
+  D = data;
+  prepData();
+  const S = restoreState(), hop = takeHop(), cam0 = hop?.cam ?? S?.cam;
+  makeMap(S, hop, cam0);
+}
+// everything that depends on the loaded data (city or case): runs on load and on every city switch
+function prepData() {
+  if (D.scenario) {
+    view.wx = D.scenario.weather;
+    view.slot = String(D.slots.indexOf(D.plan_slot));
+    document.querySelectorAll(".seg[data-k]").forEach(seg => seg.querySelectorAll("button")
+      .forEach(button => button.classList.toggle("on", button.dataset.v === view[seg.dataset.k])));
+    playing = false;
+    playBtn.innerHTML = ic("play");
+    playBtn.setAttribute("aria-label", "Play");
+    document.querySelector(".clockrow .slot").textContent =
+      {morning: "Morning", day: "Daytime", evening: "Evening", night: "Night"}[D.plan_slot];
+    document.getElementById("jamNote").textContent = `The plan is solved for ${D.plan_slot} traffic. Pick another time of day to solve it again`;
+  }
+  D.vans.forEach((v, i) => v.ci = i % 8);
+  D.zones.forEach((z, i) => { z.i = i; z.district = z.district ?? districtOf(z.name); });
+  // the pieces of one street closing at one minute are one closure: one mark, one line in Incidents and the log
+  const groups = new Map();
+  for (const c of D.closures || []) {
+    const street = c.street || "Unnamed road", k = `${street}@${c.t}`;
+    if (!groups.has(k)) groups.set(k, { t: c.t, street, paths: [] });
+    groups.get(k).paths.push(...(c.paths || [c.coords]));
+  }
+  D.closures = [...groups.values()].map(g => {
+    const long = g.paths.reduce((a, b) => b.length > a.length ? b : a), n = long.length;
+    const mid = n > 2 ? long[n >> 1] : [(long[0][0] + long[n - 1][0]) / 2, (long[0][1] + long[n - 1][1]) / 2];
+    return { ...g, mid };
+  });
+  makeFleet();
+  buildRight();
+  endT = Math.max(...D.vans.map(v => v.end)) + 20;
+  document.getElementById("mk").innerHTML = fmtDur(D.metrics.makespan);
+  applyWeather();
+  document.getElementById("sub").textContent = D.bench && !D.city ? `QClaude · ${D.bench.id} · ${D.metrics.scooters} scooters · ${D.vans.length} vans`
+    : `QClaude · ${D.city?.name ?? "Kazan"} · ${D.metrics.scooters} scooters · ${D.zones.length} zones · ${D.vans.length} vans`;
+  cityInit();
+  scenarioInit();
+  benchInit();
+  D.events = [];
+  D.vans.forEach(v => v.legs.forEach(l => D.events.push({ ...l, van: v.id })));
+  D.events.sort((a, b) => a.t_arr - b.t_arr);
+  renderVanCards();
+}
+const dataBounds = () => { const pts = D.bench || D.scenario ? D.nodes : D.zones.map(z => z.pos), xs = pts.map(n => n[0]), ys = pts.map(n => n[1]);
+  return [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]]; };
+// flight to the current data: zoom out, move, zoom in, keeping pitch and bearing
+function flyToData(pitch, bearing, duration = 1700) {
+  const to = map.cameraForBounds(dataBounds(), { padding: PAD(), maxZoom: 15.5, bearing }) || { center: D.center, zoom: 12 };
+  const go = { center: to.center, zoom: to.zoom, pitch, bearing };
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { map.jumpTo(go); return 0; }
+  map.flyTo({ ...go, duration, curve: 1.6, essential: true });
+  return duration;
+}
+function makeMap(S, hop, cam0) {
+  map = new maplibregl.Map({
+    container: "map", style: styleFor(), center: cam0?.center ?? [D.center[0] - 0.02, D.center[1] - 0.004], zoom: cam0?.zoom ?? 11.7,
+    // the tilt follows the saved 2D/3D, so a 3D button never sits over a flat map
+    pitch: view.dim === "3d" ? Math.max(cam0?.pitch ?? 0, 45) : 0, bearing: cam0?.bearing ?? 0, maxPitch: 70, attributionControl: { compact: true },
+  });
+  map.on("style.load", addBuildings);
+  mapControls();
+  // arrived from a benchmark page: fly from the previous camera to this city
+  if (hop) map.once("load", () => flyToData(hop.cam.pitch, hop.cam.bearing));
+  else if ((D.bench || D.city) && !S?.cam) map.fitBounds(dataBounds(), { padding: PAD(), duration: 0, maxZoom: 15.5 });
+  map.on("dragstart", () => setFollow(null));
+  document.getElementById("flStop").onclick = () => setFollow(null);
+  overlay = new deck.MapboxOverlay({ interleaved: false, useDevicePixels: compactMap.matches ? Math.min(devicePixelRatio, 1.5) : true,
+    layers: [], getTooltip, onClick: onMapClick });
+  map.addControl(overlay);
+  if (!hop && S?.follow && D.vans.some(v => v.id === S.follow)) setFollow(S.follow);
+  addEventListener("beforeunload", saveState);
+  requestAnimationFrame(loop);
+}
+
+// ---------- page state: survives a reload (localStorage) ----------
+// time, speed, pause, map view, camera, what is open on the right, selected zone/scooter, followed van
+const storeKey = () => "qclaude-mockup-state-v1" + (CASE ? ":" + CASE : ":city:" + CITY + (SCENARIO ? ":scenario:" + SCENARIO : ""));
+let STORE = storeKey();
+function scenarioInit() {
+  document.getElementById("scenarioFooter").hidden = true;
+  if (CASE) return;
+  const select = document.getElementById("scenarioSel");
+  const presets = CITY_SCENARIOS.filter(x => !x.own), own = CITY_SCENARIOS.filter(x => x.own);
+  const group = (label, list) => { const g = document.createElement("optgroup"); g.label = label; g.append(...list.map(x => new Option(x.name, x.id))); return g; };
+  const demo = DEFAULT_SC ? new Option("Illustrative demo · 500 scooters (mock plan)", DEMO) : new Option("Default city demo", "");
+  const listed = presets.map(x => new Option(x.name, x.id === DEFAULT_SC ? "" : x.id));
+  select.replaceChildren(...(DEFAULT_SC ? [...listed, demo] : [demo, ...listed]),
+    ...(own.length ? [group("Your scenarios", own)] : []));
+  select.value = D.scenario ? (SCENARIO === DEFAULT_SC ? "" : SCENARIO || "") : DEFAULT_SC ? DEMO : "";
+  select.onchange = () => {
+    if (map) { switchData(CITY, select.value || null); return; }
+    const params = new URLSearchParams({ city: CITY });
+    if (select.value) params.set("scenario", select.value);
+    params.set("reset", "");
+    carryView();
+    location.search = params.toString();
+  };
+  document.getElementById("scenarioFooter").hidden = false;
+}
+function cityInit() {
+  const sel = document.getElementById("citySel");
+  if (!CITIES.length && !cityInit.tried) cityInit.tried = true, fetch("cities/index.json").then(r => r.ok ? r.json() : []).then(l => { CITIES = l; cityInit(); }).catch(() => {});
+  if (!CITIES.length) { sel.hidden = true; return; }
+  sel.hidden = false;
+  // cities only; benchmark scenarios have their own section
+  sel.innerHTML = (CASE ? `<option value="" disabled>City…</option>` : "") + CITIES.map(c =>
+    `<option value="${c.slug}">${c.name}</option>`).join("");
+  sel.value = CASE ? "" : (CITIES.some(c => c.slug === CITY) ? CITY : "kazan");
+  sel.onchange = () => {
+    if (!sel.value) return;
+    // on a city page the map stays: swap the data and fly (switchData)
+    if (!CASE && map) { switchData(sel.value); return; }
+    // from a benchmark page: reload, carrying 2D/3D, theme, basemap and camera; the city starts here and flies to itself
+    carryView();
+    location.search = "?city=" + encodeURIComponent(sel.value);
+  };
+}
+const HOP = "qclaude-city-hop";
+// before a reload (scenario change, benchmark page -> city): carry 2D/3D, theme, basemap and the camera;
+// the new page starts from that camera and flies so the whole scenario / city is in view
+function carryView() {
+  if (!map) return;
+  const c = map.getCenter();
+  try { sessionStorage.setItem(HOP, JSON.stringify({ view: { dim: view.dim, base: view.base, theme: view.theme, graph: view.graph },
+    cam: { center: [c.lng, c.lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() } })); } catch (e) {}
+}
+// Editor: opens the scenario editor for the current city with the same view and camera
+document.querySelector(".edbtn").onclick = e => {
+  e.preventDefault(); carryView();
+  const own = CITY_SCENARIOS.find(x => x.own && x.id === SCENARIO);    // your own scenario opens in the editor as it is
+  location.href = "scenario.html?city=" + encodeURIComponent(CITY) + (own ? "&edit=" + encodeURIComponent(own.id) : "");
+};
+// the map look (2D/3D, basemap, theme, graph) is shared by the map and the editor and survives a reload
+const VIEWKEY = "qclaude-view", LOOK = ["dim", "base", "theme", "graph"];
+const saveLook = () => { try { localStorage.setItem(VIEWKEY, JSON.stringify(Object.fromEntries(LOOK.map(k => [k, view[k]])))); } catch (e) {} };
+function takeHop() {
+  let h = null, v = null; try { h = JSON.parse(sessionStorage.getItem(HOP)); sessionStorage.removeItem(HOP); } catch (e) {}
+  try { v = h?.view ?? JSON.parse(localStorage.getItem(VIEWKEY)); } catch (e) {}
+  if (!v) return h;
+  for (const k of LOOK) if (typeof v[k] === "string") view[k] = v[k];
+  syncToggles();
+  document.querySelectorAll(".seg[data-k]").forEach(seg => seg.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === view[seg.dataset.k])));
+  document.body.classList.toggle("dark", onDarkMap());
+  return h;
+}
+// ---------- switching cities without a reload ----------
+// layers and lists fade out, the data is swapped, the camera flies to the new city, layers fade back in during the landing.
+// The whole map view (2D/3D, theme, basemap, traffic, weather mode, pitch, bearing) stays as it is.
+let switching = 0;
+const VIEW0 = { ...view }, KEEP = ["dim", "base", "theme", "graph", "traffic"];
+const LABEL0 = { slot: document.querySelector(".clockrow .slot").innerHTML, jam: document.getElementById("jamNote").textContent };
+// switch city and / or city scenario in place: the map stays, the data is swapped, the camera flies to show it all.
+// Kept: 2D/3D, theme, basemap, traffic layer, street graph. Weather and time of day come from the scenario,
+// or from the city's saved state, or the defaults.
+async function switchData(slug, scenario = null, push = true) {
+  if (slug === CITY && scenario === (SCENARIO || null)) return;
+  const my = ++switching;
+  saveState();
+  document.body.classList.add("switching");
+  CITY = slug; SCENARIO = scenario; STORE = storeKey();
+  if (push) { const q = new URLSearchParams({ city: slug }); if (scenario) q.set("scenario", scenario); history.pushState(null, "", "?" + q); }
+  const [data] = await Promise.all([cityData().catch(() => null), new Promise(r => setTimeout(r, 260))]);
+  if (my !== switching) return;
+  if (!data) { location.reload(); return; }
+  const keep = Object.fromEntries(KEEP.map(k => [k, view[k]])), wasPlaying = playing, pitch = map.getPitch(), bearing = map.getBearing();
+  setFollow(null);
+  selZone = selDist = selSc = openSc = null;
+  Object.assign(view, VIEW0);
+  document.querySelector(".clockrow .slot").innerHTML = LABEL0.slot;
+  document.getElementById("jamNote").textContent = LABEL0.jam;
+  D = data; fleetT = null; listSig = {}; LIVE = []; LIVE_BASE = null; PERIOD = null;
+  prepData();                                   // a scenario sets its weather, time of day and pauses
+  resetTo(0);
+  const S = scenario ? null : restoreState();   // a scenario always starts from the beginning
+  if (!S && !scenario) playing = wasPlaying;
+  Object.assign(view, keep);
+  syncViewUI();
+  playBtn.innerHTML = ic(playing ? "pause" : "play"); playBtn.setAttribute("aria-label", playing ? "Pause" : "Play");
+  W = null; parts = []; wxKey = ""; lastKey = "";
+  loadWeather();
+  const ms = flyToData(pitch, bearing);
+  setTimeout(() => { if (my === switching) document.body.classList.remove("switching"); }, ms * 0.6);
+}
+addEventListener("popstate", () => {
+  const q = new URLSearchParams(location.search), c = q.get("city") || "kazan", sc = q.get("scenario");
+  if (CASE || !map || (c === CITY && sc === (SCENARIO || null))) return;
+  document.getElementById("citySel").value = c;
+  switchData(c, sc, false);
+});
+// segment buttons, bottom-bar toggles, switches, dark class and weather from the current view
+function syncViewUI() {
+  document.querySelectorAll(".seg[data-k]").forEach(seg => seg.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === view[seg.dataset.k])));
+  syncToggles();
+  document.getElementById("trafficSw").checked = view.traffic === "on";
+  document.getElementById("wxSync").checked = view.wxsync === "on";
+  document.body.classList.toggle("dark", onDarkMap());
+  applyWeather();
+}
+function saveState() {
+  if (!map) return;
+  const cv = map.getCanvas(), c = map.unproject([cv.clientWidth / 2, cv.clientHeight / 2]);  // the real screen center, ignoring padding
+  const open = [...document.querySelectorAll("#right details[open]")].map(el =>
+    el.id ? "#" + el.id : el.dataset.d ? "d:" + el.dataset.d : el.dataset.z ? "z:" + el.dataset.z : el.dataset.v ? "v:" + el.dataset.v : null).filter(Boolean);
+  try { localStorage.setItem(STORE, JSON.stringify({ t, speed, playing, view, open, openSc, selSc, selZone, follow,
+    cam: { center: [c.lng, c.lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() },
+    scroll: document.getElementById("right").scrollTop })); } catch (e) {}
+}
+function restoreState() {
+  // ?reset in the URL starts from a clean slate
+  if (new URLSearchParams(location.search).has("reset")) { try { localStorage.removeItem(STORE); } catch (e) {} QS.delete("reset"); history.replaceState(null, "", location.pathname + (QS.size ? "?" + QS : "")); return null; }
+  let S; try { S = JSON.parse(localStorage.getItem(STORE)); } catch (e) {}
+  if (!S) return null;
+  for (const k in view) if (typeof S.view?.[k] === "string") view[k] = S.view[k];
+  document.querySelectorAll(".seg[data-k]").forEach(seg => seg.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === view[seg.dataset.k])));
+  syncToggles();
+  document.getElementById("trafficSw").checked = view.traffic === "on";
+  document.getElementById("wxSync").checked = view.wxsync === "on";
+  document.body.classList.toggle("dark", onDarkMap());
+  applyWeather();
+  if (S.speed) { speed = S.speed; document.querySelectorAll(".spd button").forEach(x => x.classList.toggle("on", +x.dataset.s === speed));
+    document.getElementById("spdBtn").textContent = "×" + speed; }
+  if (S.playing === false) { playing = false; playBtn.innerHTML = ic("play"); playBtn.setAttribute("aria-label", "Play"); }
+  if (S.t > 0) resetTo(Math.min(S.t, endT));
+  openSc = S.openSc ?? null; selSc = S.selSc ?? null; selZone = S.selZone ?? null;
+  // reopen what was open: parents before children so the lists fill right away
+  document.querySelectorAll("#right details").forEach(el => el.open = false);
+  (S.open || []).forEach(k => { const el = k[0] === "#" ? document.querySelector(k)
+    : document.querySelector(k[0] === "d" ? `.dist[data-d="${k.slice(2)}"]` : k[0] === "z" ? `.zd[data-z="${k.slice(2)}"]` : `.vd[data-v="${k.slice(2)}"]`);
+    if (el) el.open = true; });
+  if (selZone !== null) document.querySelector(`.zd[data-z="${selZone}"] > summary`)?.classList.add("hl");
+  listSig = {}; updateRight();
+  setTimeout(() => { document.getElementById("right").scrollTop = S.scroll || 0; }, 50);
+  return S;
+}
+
+function renderVanCards() {
+  document.getElementById("vans").innerHTML = D.vans.map(v => `
+    <div class="row"><div class="sq">${ic("van")}</div>
+      <div class="grow"><div class="t1"><span class="vdot" style="--c: var(--v${v.ci})"></span>Van ${v.id}</div><div class="t2" id="st-${v.id}">—</div></div>
+      <div class="load"><div class="lt num" id="lt-${v.id}">0/10</div><div class="bar"><i id="lb-${v.id}" style="width:0;background:var(--v${v.ci})"></i></div><div class="kmv num" id="km-${v.id}">0 km</div></div>
+    </div>`).join("");
+}
+
+// ---------- 3D buildings (OpenFreeMap, OpenMapTiles schema) ----------
+function addBuildings() {
+  if (!map.getSource("ofm")) map.addSource("ofm", { type: "vector", url: "https://tiles.openfreemap.org/planet" });
+  if (map.getLayer("bld3d")) map.removeLayer("bld3d");
+  const color = view.base === "sat" ? "#d8d8dc" : view.theme === "dark" ? "#2c2c2e" : "#e5e5ea";
+  map.addLayer({
+    id: "bld3d", type: "fill-extrusion", source: "ofm", "source-layer": "building", minzoom: 13,
+    layout: { visibility: view.dim === "3d" ? "visible" : "none" },
+    paint: {
+      "fill-extrusion-color": color,
+      "fill-extrusion-height": ["coalesce", ["get", "render_height"], 12],
+      "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+      "fill-extrusion-opacity": view.base === "sat" ? 0.75 : 0.92,
+    },
+  });
+}
+
+let dimFromMap = false;   // 2D/3D changed by the map pitch itself (trackpad, compass): leave the camera alone
+function setView(k, v) {
+  if (view[k] === v) return;
+  view[k] = v;
+  if (LOOK.includes(k)) saveLook();
+  document.querySelectorAll(`.seg[data-k="${k}"] button`).forEach(b => b.classList.toggle("on", b.dataset.v === v));
+  if (k === "traffic") document.getElementById("trafficSw").checked = v === "on";
+  if (k === "slot" && view.traffic === "off") setView("traffic", "on");
+  if (k === "slot" && map && !liveBusy && liveSource() && D.slots[+v] !== D.plan_slot) replanLive(LIVE, PERIODS[+v]);
+  if (k === "wxsync") document.getElementById("wxSync").checked = v === "on";
+  if (k === "wx" || k === "wxsync" || k === "wxh") applyWeather();
+  document.body.classList.toggle("dark", onDarkMap());
+  if (k === "theme" || k === "base") map.setStyle(styleFor(), { diff: false });
+  if (k === "dim") {
+    if (!dimFromMap) map.easeTo(v === "3d" ? { pitch: 58, bearing: -22, duration: 900 } : { pitch: 0, bearing: 0, duration: 700 });
+    if (map.getLayer("bld3d")) map.setLayoutProperty("bld3d", "visibility", v === "3d" ? "visible" : "none");
+  }
+}
+document.querySelectorAll(".seg[data-k]").forEach(seg => seg.querySelectorAll("button").forEach(b =>
+  b.onclick = () => setView(seg.dataset.k, b.dataset.v)));
+// map toggles in the bottom bar: 2D/3D, map/satellite, theme, street graph
+function syncToggles() {
+  document.querySelectorAll("#mapctl .tg").forEach(b => {
+    const on = view[b.dataset.k] === b.dataset.b;
+    b.classList.toggle("on", on);
+    // 2D/3D: the button shows the current mode; in 3D it looks pressed (round background), a click returns to 2D and the background goes away
+    if (b.dataset.k === "dim") { b.querySelector(".tgt").textContent = on ? "3D" : "2D"; b.setAttribute("aria-label", on ? "Now 3D — switch to 2D" : "Now 2D — switch to 3D"); }
+    if (b.dataset.k === "base") b.innerHTML = ic(on ? "globe" : "map");
+    if (b.dataset.k === "theme") b.innerHTML = ic(on ? "moon" : "sun");
+    b.title = b.getAttribute("aria-label");
+  });
+}
+document.querySelectorAll("#mapctl .tg").forEach(b => b.onclick = () => {
+  setView(b.dataset.k, view[b.dataset.k] === b.dataset.b ? b.dataset.a : b.dataset.b); syncToggles(); });
+syncToggles();
+document.getElementById("trafficSw").onchange = e => setView("traffic", e.target.checked ? "on" : "off");
+
+// ---------- weather by zone: a grid of points over the city, hourly (weather.json from weather.py) ----------
+// view.wx: fc is the forecast from weather.json; rain / snow is a demo precipitation front; clear is none
+const WXK = [  // kind: 0 none, 1 rain, 2 snow, 3 sleet; k is the van speed factor
+  { name: "no precipitation", icon: "cloud", k: 1.00 },
+  { name: "rain",       icon: "rain",  k: 0.85 },
+  { name: "snow",        icon: "snow",  k: 0.70 },
+  { name: "sleet", icon: "snow",  k: 0.75 },
+];
+let W = null, wxBase = 0;      // W is weather.json, wxBase is the index of 23:00 on the plan night
+// the city's own forecast: cities/<city>.weather.json (weather.py <city>), otherwise the shared Kazan weather.json
+function loadWeather() {
+const WX_URL = CASE || CITY === "kazan-tz" ? "weather.json" : `cities/${CITY}.weather.json`, city = CITY;
+fetch(WX_URL).then(r => r.ok ? r : CITY === "kazan" ? fetch("weather.json") : null).then(r => r?.ok ? r.json() : null).then(j => {
+  if (city !== CITY) return;   // the user already switched to another city
+  if (j?.bbox) { WX_BOUNDS = j.bbox; wxKey = ""; lastKey = ""; }   // redraw the raster for the city bounds
+  if (!j) return;
+  W = j;
+  const hh = h => +W.times[h].slice(11, 13);
+  wxBase = Math.max(0, W.times.findIndex((x, h) => hh(h) === Math.floor((D?.start_clock ?? 82800) / 3600)));
+  const sl = document.getElementById("wxSlider"); sl.max = W.times.length - 1; sl.value = wxBase;
+  applyWeather();
+}).catch(() => {});
+}
+loadWeather();
+
+// current forecast hour (fractional): from the plan clock or the slider
+const wxHour = () => view.wxsync === "on" ? wxBase + t / 3600 : +view.wxh;
+
+// weather at a point: bilinear interpolation on the grid + smooth blend between hours
+function wxAt(lon, lat, hf) {
+  if (view.wx === "clear") return { kind: 0, p: 0 };
+  if (D?.scenario?.weather === view.wx) return { kind: view.wx === "rain" ? 1 : 2, p: 0.8 };
+  if (view.wx !== "fc") {  // demo: a precipitation band moves southwest to northeast at ~4 km/h
+    const k = view.wx === "rain" ? 1 : 2, x = (lon - WX_BOUNDS[0]) * 63, y = (lat - WX_BOUNDS[1]) * 111;  // km
+    const d = (x * 0.8 + y * 0.6) - (hf - wxBase) * 4 - 4, band = Math.exp(-(d * d) / 40);
+    const cells = 0.55 + 0.45 * Math.sin(x * 0.35 + hf * 0.7) * Math.cos(y * 0.4 - hf * 0.5);
+    const p = Math.max(0, band * cells * 2.2 - 0.15);
+    return { kind: p > 0.05 ? k : 0, p };
+  }
+  if (!W) return { kind: 0, p: 0 };
+  const [x0, y0, x1, y1] = W.bbox, gx = (lon - x0) / (x1 - x0) * (W.nx - 1), gy = (lat - y0) / (y1 - y0) * (W.ny - 1);
+  if (gx < 0 || gy < 0 || gx > W.nx - 1 || gy > W.ny - 1) return { kind: 0, p: 0 };
+  const h0 = Math.max(0, Math.min(W.hours.length - 1, Math.floor(hf))), h1 = Math.min(W.hours.length - 1, h0 + 1), fh = hf - Math.floor(hf);
+  const i = Math.min(W.nx - 2, Math.floor(gx)), j = Math.min(W.ny - 2, Math.floor(gy)), fx = gx - i, fy = gy - j;
+  let p = 0, best = 0, kind = 0, temp = 0;
+  for (const [h, wh] of [[h0, 1 - fh], [h1, fh]]) for (const [di, dj, w] of [[0, 0, (1 - fx) * (1 - fy)], [1, 0, fx * (1 - fy)], [0, 1, (1 - fx) * fy], [1, 1, fx * fy]]) {
+    const c = W.hours[h][(j + dj) * W.nx + i + di], ww = w * wh;
+    // a wet cell gives at least 0.15 mm/h so light snow still shows as a zone
+    p += ww * (c[0] ? Math.max(c[1], 0.15) : 0); temp += ww * c[2];
+    if (c[0] && ww > best) { best = ww; kind = c[0]; }
+  }
+  return { kind: p > 0.05 ? kind : 0, p, temp };
+}
+
+// precipitation zones: translucent raster fill + thin smooth outline (marching squares on the grid)
+const WX_RES = [240, 140], newWxCanvas = () => Object.assign(document.createElement("canvas"), { width: WX_RES[0], height: WX_RES[1] });
+let wxCanvas = newWxCanvas(), wxLines = [];
+let WX_BOUNDS = [48.80, 55.65, 49.37, 55.93];   // [lon0, lat0, lon1, lat1]; taken from the forecast file
+let wxKey = "";
+const WX_COL = [null, [10, 132, 255], [90, 200, 250], [150, 120, 255]];   // rain blue, snow light blue, sleet purple
+function wxRaster(hf, dark) {
+  const key = view.wx + Math.round(hf * 20) + dark + WX_BOUNDS.join();
+  if (key === wxKey) return wxCanvas;
+  wxKey = key; wxCanvas = newWxCanvas();  // a new object makes deck.gl re-upload the texture
+  const ctx = wxCanvas.getContext("2d"), img = ctx.createImageData(...WX_RES), [W0, H0] = WX_RES;
+  const kind = new Uint8Array(W0 * H0), pr = new Float32Array(W0 * H0);
+  const lonOf = x => WX_BOUNDS[0] + (WX_BOUNDS[2] - WX_BOUNDS[0]) * (x + .5) / W0, latOf = y => WX_BOUNDS[3] - (WX_BOUNDS[3] - WX_BOUNDS[1]) * (y + .5) / H0;
+  for (let y = 0; y < H0; y++) for (let x = 0; x < W0; x++) {
+    const w = wxAt(lonOf(x), latOf(y), hf); kind[y * W0 + x] = w.kind; pr[y * W0 + x] = w.kind ? Math.max(w.p, .051) : Math.min(w.p, .05);
+  }
+  const fa = Math.round(255 * (dark ? 0.2 : 0.16));
+  for (let i = 0; i < W0 * H0; i++) {
+    const c = WX_COL[kind[i]], o = i * 4;
+    if (!c) continue;
+    img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = fa;
+  }
+  ctx.putImageData(img, 0, 0);
+  // outline per precipitation type: field v = p inside the type, 0 outside; isoline at 0.05 with linear interpolation
+  const T = 0.05, lines = [];
+  for (let k = 1; k <= 3; k++) {
+    if (!kind.includes(k)) continue;
+    const v = (x, y) => x < 0 || y < 0 || x >= W0 || y >= H0 ? 0 : kind[y * W0 + x] === k ? pr[y * W0 + x] : 0;
+    const lerp = (a, b) => (T - a) / (b - a);
+    for (let y = -1; y < H0; y++) for (let x = -1; x < W0; x++) {
+      const a = v(x, y), b = v(x + 1, y), c = v(x + 1, y + 1), d = v(x, y + 1);
+      const m = (a > T) | (b > T) << 1 | (c > T) << 2 | (d > T) << 3;
+      if (m === 0 || m === 15) continue;
+      // points on cell edges: top (a-b), right (b-c), bottom (d-c), left (a-d)
+      const P = { t: [x + lerp(a, b), y], r: [x + 1, y + lerp(b, c)], b: [x + lerp(d, c), y + 1], l: [x, y + lerp(a, d)] };
+      const S = { 1: ["l", "t"], 2: ["t", "r"], 3: ["l", "r"], 4: ["r", "b"], 6: ["t", "b"], 7: ["l", "b"], 8: ["b", "l"], 9: ["t", "b"],
+        11: ["r", "b"], 12: ["r", "l"], 13: ["t", "r"], 14: ["l", "t"], 5: ["l", "t", "r", "b"], 10: ["t", "r", "b", "l"] }[m];
+      for (let i = 0; i < S.length; i += 2) {
+        const p = P[S[i]], q = P[S[i + 1]];
+        lines.push({ k, s: [lonOf(p[0]), latOf(p[1])], t: [lonOf(q[0]), latOf(q[1])] });
+      }
+    }
+  }
+  wxLines = lines;
+  return wxCanvas;
+}
+
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function wxTimeLabel(hf) {
+  if (W && W.times.length) {
+    const tm = W.times[Math.max(0, Math.min(W.times.length - 1, Math.floor(hf)))], d = new Date(tm);
+    return `${DAYS[d.getDay()]} ${MONTHS[+tm.slice(5, 7) - 1]} ${+tm.slice(8, 10)} ${tm.slice(11, 13)}:${String(Math.floor((hf % 1) * 60)).padStart(2, "0")}`;
+  }
+  return fmtClock((D?.start_clock ?? 82800) + (hf - wxBase) * 3600);
+}
+
+let wxStat = "";
+function applyWeather() {
+  const hf = wxHour(), sync = view.wxsync === "on";
+  // share of the city under precipitation and mean temperature, from the grid
+  const cnt = [0, 0, 0, 0]; let temp = 0, n = 0;
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 12; x++) {
+    const w = wxAt(WX_BOUNDS[0] + (WX_BOUNDS[2] - WX_BOUNDS[0]) * (x + .5) / 12, WX_BOUNDS[1] + (WX_BOUNDS[3] - WX_BOUNDS[1]) * (y + .5) / 8, hf); cnt[w.kind]++; n++; temp += w.temp ?? 0;
+  }
+  const wet = n - cnt[0], main = wet ? cnt.indexOf(Math.max(cnt[1], cnt[2], cnt[3])) : 0;
+  const stat = [view.wx, Math.round(hf * 4), wet, main, !!W].join();
+  if (stat === wxStat) return;
+  wxStat = stat;
+  document.getElementById("wxIcon").innerHTML = ic(view.wx === "clear" ? "sun" : WXK[main].icon);
+  const src = view.wx === "fc" ? (W ? W.source : "no weather.json") : view.wx === "clear" ? "scenario" : "demo front";
+  const tStr = view.wx === "fc" && W ? ` · ${Math.round(temp / n)}°` : "";
+  document.getElementById("wxTitle").textContent = `${wxTimeLabel(hf)}${tStr} · ${wet ? `${WXK[main].name} over ${Math.round(wet / n * 100)}% of the city` : "no precipitation"}`;
+  document.getElementById("wxNote").textContent = `${src}${view.wx === "fc" && W ? ", updated " + W.fetched.slice(11) : ""} · vans are slower in precipitation: rain −15%, snow −30%`;
+  document.getElementById("wxTime").textContent = sync ? "follows the plan clock" : wxTimeLabel(hf);
+  const sl = document.getElementById("wxSlider"); if (sync) sl.value = Math.floor(hf);
+  sl.style.setProperty("--p", (sl.value / (sl.max || 1) * 100) + "%");
+}
+document.getElementById("wxSlider").oninput = e => { setView("wxsync", "off"); setView("wxh", e.target.value); };
+document.getElementById("wxSync").onchange = e => setView("wxsync", e.target.checked ? "on" : "off");
+
+// particles only where the map shows precipitation
+const cv = document.getElementById("wx"), cx2 = cv.getContext("2d");
+// snowflake sprite: six branched rays, drawn once per color
+const FLAKES = {};
+function flake(color) {
+  if (FLAKES[color]) return FLAKES[color];
+  const c = Object.assign(document.createElement("canvas"), { width: 64, height: 64 }), g = c.getContext("2d");
+  g.translate(32, 32); g.strokeStyle = color; g.lineWidth = 4.5; g.lineCap = "round";
+  g.shadowColor = "rgba(0,0,0,.25)"; g.shadowBlur = 3;
+  for (let a = 0; a < 6; a++) {
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -26);
+    g.moveTo(0, -15); g.lineTo(-8, -22); g.moveTo(0, -15); g.lineTo(8, -22);
+    g.stroke(); g.rotate(Math.PI / 3);
+  }
+  return FLAKES[color] = c;
+}
+let parts = [];
+let wxPixelRatio;
+function wxSize() {
+  wxPixelRatio = compactMap.matches ? Math.min(devicePixelRatio, 1.5) : devicePixelRatio;
+  cv.width = cv.clientWidth * wxPixelRatio;
+  cv.height = cv.clientHeight * wxPixelRatio;
+  parts = [];
+}
+addEventListener("resize", wxSize); wxSize();
+let wxDrawn = false, wxLast = 0;
+function wxFrame(now) {
+  requestAnimationFrame(wxFrame);
+  if (now - wxLast < (compactMap.matches ? 48 : 32) || !map) return;
+  wxLast = now;
+  const W_ = cv.width, H = cv.height, dpr = wxPixelRatio, on = view.wx !== "clear" && view.dim === "2d";
+  if (on || wxDrawn) cx2.clearRect(0, 0, W_, H);
+  wxDrawn = on;
+  if (!on) { parts = []; return; }
+  const hf = wxHour(), dark = onDarkMap();
+  while (parts.length < (compactMap.matches ? 48 : 130)) parts.push({ x: Math.random() * W_, y: Math.random() * H, s: Math.random(), r: Math.random() * 6, k: 0, age: 99 });
+  cx2.lineWidth = dpr;
+  const rainC = dark ? "rgba(170,205,255,.6)" : "rgba(30,90,170,.45)", fl = flake(dark ? "rgba(255,255,255,.95)" : "rgba(80,150,225,.9)");
+  for (const p of parts) {
+    if (p.age++ > 8) {  // every ~8 frames check whether there is precipitation under the particle
+      p.age = 0; const ll = map.unproject([p.x / dpr, p.y / dpr]); p.k = wxAt(ll.lng, ll.lat, hf).kind;
+    }
+    if (p.k === 2 || p.k === 3) {  // snowflake: falls slowly, sways and spins
+      p.y += (1 + 1.6 * p.s) * dpr; p.x += Math.sin((p.y + p.s * 400) / 70) * 0.8 * dpr; p.r += 0.02 + p.s * 0.03;
+      const sz = (7 + p.s * 9) * dpr;
+      cx2.setTransform(Math.cos(p.r), Math.sin(p.r), -Math.sin(p.r), Math.cos(p.r), p.x, p.y);
+      cx2.drawImage(fl, -sz / 2, -sz / 2, sz, sz); cx2.setTransform(1, 0, 0, 1, 0, 0); }
+    else if (p.k) { p.y += (18 + p.s * 12) * dpr; p.x -= 3 * dpr;
+      cx2.strokeStyle = rainC; cx2.beginPath(); cx2.moveTo(p.x, p.y); cx2.lineTo(p.x + 2 * dpr, p.y - (10 + p.s * 8) * dpr); cx2.stroke(); }
+    else p.y += 6 * dpr;
+    if (p.y > H + 20 || p.x < -20) { p.y = -20; p.x = Math.random() * W_ * 1.1; p.age = 99; }
+  }
+}
+requestAnimationFrame(wxFrame);
+
+// ---------- time model ----------
+function zoneCount(i) {
+  let c = D.zones[i].current;
+  for (const e of D.events) if (e.zone === i && e.t_arr <= t) c += e.action === "pickup" ? -e.qty : e.qty;
+  return c;
+}
+function posAt(trip, time) {
+  if (!trip.length) return D.center;
+  // only [lon, lat]: the third number of a route point is time, deck.gl would take it as altitude
+  if (time <= trip[0][2]) return trip[0].slice(0, 2);
+  for (let i = 1; i < trip.length; i++) {
+    if (trip[i][2] >= time) {
+      const a = trip[i - 1], b = trip[i], k = b[2] === a[2] ? 1 : (time - a[2]) / (b[2] - a[2]);
+      return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+    }
+  }
+  return trip[trip.length - 1].slice(0, 2);
+}
+function kmAt(trip, time) {
+  if (!trip.length) return 0;
+  if (time <= trip[0][2]) return 0;
+  for (let i = 1; i < trip.length; i++) {
+    if (trip[i][2] >= time) {
+      const a = trip[i - 1], b = trip[i], k = b[2] === a[2] ? 1 : (time - a[2]) / (b[2] - a[2]);
+      return (a[3] + (b[3] - a[3]) * k) / 1000;
+    }
+  }
+  return trip[trip.length - 1][3] / 1000;
+}
+const fmtKm = x => x.toFixed(1);
+function vanState(v) {
+  let load = 0, status = "at depot";
+  for (const l of v.legs) {
+    if (t >= l.t_arr) load = l.load_after;
+    if (t < l.t_arr && t >= l.t0) { status = `driving → ${D.zones[l.zone].name}`; break; }
+    if (t >= l.t_arr && t < l.t_dep) { status = `${l.action === "pickup" ? "picking up" : "dropping off"} ${l.qty} · ${D.zones[l.zone].name}`; break; }
+  }
+  if (t >= v.end) status = "all tasks done";
+  return { load, status };
+}
+
+function getTooltip({ object, layer }) {
+  if (!object || !layer) return null;
+  const cs = getComputedStyle(document.body);
+  const style = { background: cs.getPropertyValue("--glass"), color: cs.getPropertyValue("--label"), borderRadius: "12px", fontSize: "13px",
+    padding: "8px 11px", boxShadow: cs.getPropertyValue("--shadow"), fontFamily: "-apple-system, BlinkMacSystemFont, sans-serif", lineHeight: "1.35" };
+  const sub = s => `<span style="color:${cs.getPropertyValue("--label2")}">${s}</span>`;
+  if (layer.id === "zone-pin" && object.cluster) return { html: `<b>${object.district} district</b><br>${sub(object.members.map(m => `${m.name} ${m.count}/${m.target}`).join("<br>"))}<br>${sub("click to zoom in and open the list")}`, style };
+  if (layer.id === "zones" || layer.id === "zone-pin") return { html: `<b>${object.name}</b><br>${sub(`${object.count} now · target ${object.target}`)}`, style };
+  if (layer.id === "scooters" || layer.id === "scooter-icons") { const sc = object.sc, st = scStatus(sc);
+    return { html: `<b>${sc.num}</b> · ${st.name}<br>${sub(`battery ${sc.bat}% · last seen ${ageTxt(scAge(sc))} · ${object.zone}`)}`, style }; }
+  if (layer.id === "van") return { html: `<b>${object.id}</b> · on board ${object.load} of ${object.cap}<br>${sub("click to follow and open the list")}`, style };
+  if (layer.id === "streets") {
+    const names = ["morning", "day", "evening", "night"];
+    return { html: `<b>${object.name || "Unnamed road"}</b><br>${sub(object.jam.map((j, i) => `×${j.toFixed(2)} ${names[i]}`).join(" · "))}`
+      + (liveSource() ? `<br>${sub("click to close this block from now: the vans re-plan")}` : ""), style };
+  }
+  return null;
+}
+
+// ---------- districts, zone clusters and the right panel ----------
+// district by zone name (approximate, from the Kazan district map)
+const DISTRICTS = {
+  "Vakhitovsky": ["Baumana Street", "Kabana Embankment", "Black Lake", "Kremlyovskaya Embankment", "Tukaya Square Metro", "Railway Station", "Kazan Federal University", "Suvar Plaza", "Staro-Tatarskaya Sloboda", "Sukonnaya Sloboda"],
+  "Novo-Savinovsky": ["Kazan Arena", "Yamasheva Avenue"],
+  "Moskovsky": ["Kozya Sloboda Metro", "Yashlek Metro", "Severny Station Metro"],
+  "Privolzhsky": ["Universiade Village", "Gorki Metro"],
+  "Sovetsky": ["Pobedy Avenue Metro", "Azino", "Mega / Koltso"],
+};
+const districtOf = name => Object.keys(DISTRICTS).find(d => DISTRICTS[d].includes(name)) || "Other";
+const plural = (n, one, few, many) => n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? few : many;
+let selZone = null, selDist = null;   // selected zone and district: the district gets an outline along its border
+
+// neighbouring zones of one district whose labels overlap on screen are merged into one marker
+function clusterZones(zones) {
+  const pt = zones.map(z => map.project(z.pos)), par = zones.map((_, i) => i);
+  const root = i => par[i] === i ? i : (par[i] = root(par[i]));
+  for (let i = 0; i < zones.length; i++) for (let j = i + 1; j < zones.length; j++)
+    if (zones[i].district === zones[j].district && Math.abs(pt[i].x - pt[j].x) < 150 && Math.abs(pt[i].y - pt[j].y) < 46) par[root(j)] = root(i);
+  const groups = new Map();
+  zones.forEach((z, i) => { const r = root(i); groups.has(r) ? groups.get(r).push(z) : groups.set(r, [z]); });
+  return [...groups.values()].map(m => m.length === 1 ? m[0] : {
+    cluster: true, district: m[0].district, members: m,
+    pos: [m.reduce((s, z) => s + z.pos[0], 0) / m.length, m.reduce((s, z) => s + z.pos[1], 0) / m.length],
+    count: m.reduce((s, z) => s + z.count, 0), target: m.reduce((s, z) => s + z.target, 0) });
+}
+
+// where to fly so the panels do not cover the point
+const PAD = () => compactMap.matches
+  ? { left: 24, right: matchMedia("(max-width: 600px)").matches ? 76 : 24, top: 66, bottom: 80 }
+  : { left: 380, right: 400, top: 80, bottom: 70 };
+// ---------- map buttons: zoom in / out, compass (north up), scale as text ----------
+function mapControls() {
+  document.getElementById("zIn").onclick = () => map.zoomIn({ duration: 250 });
+  document.getElementById("zOut").onclick = () => map.zoomOut({ duration: 250 });
+  // compass: rotate to north; if already north, also remove the pitch
+  document.getElementById("compass").onclick = () => map.easeTo(Math.abs(map.getBearing()) > 0.5 ? { bearing: 0 } : { bearing: 0, pitch: 0 });
+  const upd = () => {
+    document.querySelector("#compass .ic").style.transform = `rotate(${-map.getBearing()}deg)`;
+    const lat = map.getCenter().lat, mpp = 40075016.686 * Math.cos(lat * Math.PI / 180) / (512 * 2 ** map.getZoom());  // meters per pixel
+    const max = mpp * 110, p = 10 ** Math.floor(Math.log10(max)), nice = [5, 2, 1].map(k => k * p).find(v => v <= max);
+    document.getElementById("scaleBar").style.width = Math.round(nice / mpp) + "px";
+    document.getElementById("scaleTxt").textContent = nice >= 1000 ? `${nice / 1000} km` : `${nice} m`;
+  };
+  map.on("move", upd); upd();
+  // 2D/3D follows the pitch: tilted with the trackpad means 3D, back to zero (trackpad, compass) means 2D
+  map.on("pitchend", () => {
+    const want = map.getPitch() > 3 ? "3d" : "2d";
+    if (view.dim === want) return;
+    dimFromMap = true; setView("dim", want); dimFromMap = false; syncToggles();
+  });
+}
+const fly = (pos, zoom) => map.flyTo({ center: pos, zoom: Math.max(map.getZoom(), zoom), padding: PAD(), duration: 900 });
+
+function openDistrict(d) {
+  document.getElementById("accZones").open = true;
+  document.querySelectorAll(".dist").forEach(el => { const on = el.dataset.d === d; if (on) el.open = true; el.classList.toggle("hl", on); });
+  const el = document.querySelector(`.dist[data-d="${d}"]`); el && el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+function focusZone(i) {
+  setFollow(null); selZone = i; selDist = D.zones[i].district; lastKey = "";
+  openDistrict(D.zones[i].district);
+  document.querySelectorAll(".zd").forEach(el => { const on = +el.dataset.z === i; if (on) el.open = true; el.firstElementChild.classList.toggle("hl", on); });
+  fly(D.zones[i].pos, 17.2);
+}
+function focusDistrict(d, members) {
+  setFollow(null); selZone = null; selDist = d; lastKey = "";
+  openDistrict(d);
+  document.querySelectorAll(".zd > summary").forEach(el => el.classList.remove("hl"));
+  // with a district border, show the whole district, otherwise fit its zones
+  const ring = D.district_shapes?.[d]?.flat();
+  const xs = (ring ?? members.map(z => z.pos)).map(p => p[0]), ys = (ring ?? members.map(z => z.pos)).map(p => p[1]);
+  map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: PAD(), maxZoom: 16.5, duration: 900 });
+}
+// following a van: every frame the camera keeps it centered in the free part of the map
+let follow = null, flying = false;
+function setFollow(id) {
+  follow = id;
+  document.querySelectorAll("#rVans .vd").forEach(el => el.classList.toggle("follow", el.dataset.v === id));
+  const chip = document.getElementById("follow"); chip.classList.toggle("show", !!id);
+  if (id) { const v = D.vans.find(v => v.id === id); document.getElementById("flDot").style.setProperty("--c", `var(--v${v.ci})`); document.getElementById("flTxt").textContent = `Following van ${id}`; }
+}
+function followStep() {
+  if (!follow || flying || map.isZooming() || map.isRotating()) return;
+  const v = D.vans.find(v => v.id === follow), p = posAt(v.trip, t), c = map.getCenter();
+  if (Math.abs(c.lng - p[0]) + Math.abs(c.lat - p[1]) > 1e-7) map.jumpTo({ center: p, padding: PAD() });
+}
+function focusVan(id) {
+  setFollow(id); flying = true; selDist = null; lastKey = "";
+  document.getElementById("accVans").open = true;
+  document.querySelectorAll("#rVans .vd").forEach(el => el.classList.toggle("hl", el.dataset.v === id));
+  document.querySelectorAll("#rVans .vd").forEach(el => { if (el.dataset.v === id) el.open = true; });
+  fly(posAt(D.vans.find(v => v.id === id).trip, t + 0.9 * speed * playing), 16);
+  map.once("moveend", () => { flying = false; });
+}
+function onMapClick({ object, layer, index }) {
+  if (!object || !layer) return;
+  if (layer.id === "streets") { closeStreet(index); return; }
+  if (layer.id === "zone-pin" && object.cluster) focusDistrict(object.district, object.members);
+  else if (layer.id === "zone-pin" || layer.id === "zones") focusZone(object.i);
+  else if (layer.id === "van") focusVan(object.id);
+  else if (layer.id === "van") focusVan(object.id);
+  else if (layer.id === "scooters" || layer.id === "scooter-icons") focusScooter(object.sc.idx);
+}
+
+function buildRight() {
+  const by = {};
+  D.zones.forEach(z => (by[z.district] ??= []).push(z));
+  document.getElementById("districts").innerHTML = Object.entries(by).map(([d, zs]) => `
+    <details class="dist card" data-d="${d}"><summary class="gr"><span class="chev"></span><span class="vdot" id="dd-${d}"></span><b class="c3">${d}</b><span class="c45" id="ds-${d}"></span><span class="c6 num" id="dv-${d}"></span></summary>
+      ${zs.map(z => `<details class="zd" data-z="${z.i}"><summary class="gr" data-z="${z.i}"><span class="chev"></span><span class="vdot" id="zd-${z.i}"></span><span class="c3">${z.name}</span><span class="c45" id="zs-${z.i}"></span><span class="c6 num" id="zv-${z.i}"></span></summary><div class="sl" id="zsl-${z.i}"></div></details>`).join("")}
+    </details>`).join("");
+  document.getElementById("zCnt").textContent = `${D.zones.length} in ${Object.keys(by).length} districts`;
+  // opening a street flies to it; closing just closes it
+  document.querySelectorAll(".zd > summary").forEach(el => el.onclick = () => { if (!el.parentElement.open) setTimeout(() => focusZone(+el.dataset.z), 0); });
+  // opening a district in the list shows it on the map
+  document.querySelectorAll(".dist > summary").forEach(el => el.onclick = () => {
+    const d = el.parentElement.dataset.d;
+    if (!el.parentElement.open) setTimeout(() => focusDistrict(d, D.zones.filter(z => z.district === d)), 0);
+  });
+  document.getElementById("rVans").innerHTML = D.vans.map(v => `<details class="vd card" data-v="${v.id}"><summary class="gr" data-v="${v.id}"><span class="chev"></span><span class="vdot" style="--c:var(--v${v.ci})"></span>
+    <span class="c35"><b>${v.id}</b><span class="fl">● following</span><small id="rvs-${v.id}"></small></span><span class="c6 num" id="rvl-${v.id}"></span></summary><div class="sl" id="vsl-${v.id}"></div></details>`).join("");
+  document.getElementById("vCnt").textContent = D.vans.length;
+  document.querySelectorAll("#rVans .vd > summary").forEach(el => el.onclick = () => { if (!el.parentElement.open) focusVan(el.dataset.v); });
+  document.getElementById("right").addEventListener("toggle", () => { listSig = {}; updateRight(); }, true);
+  document.getElementById("right").addEventListener("click", e => {
+    const b = e.target.closest("[data-fly]"); if (b) { e.stopPropagation(); focusScooter(+b.dataset.fly, true); return; }
+    const r = e.target.closest(".sr"); if (!r) return;
+    const i = +r.dataset.s; openSc = openSc === i ? null : i; selSc = openSc; lastKey = ""; listSig = {}; updateRight();
+  });
+}
+
+// update text only, without rebuilding markup: the panel does not flicker or lose hover
+const setTxt = (id, s) => { const el = document.getElementById(id); if (el && el.textContent !== s) el.textContent = s; };
+const setDot = (id, c) => { const el = document.getElementById(id); if (el && el.dataset.c !== c) { el.dataset.c = c; el.style.setProperty("--c", `var(--${c})`); } };
+const zstate = (n, tg) => n > tg ? "surplus" : n < tg ? "deficit" : "ok";
+function updateRight() {
+  const sum = {};
+  D.zones.forEach((z, i) => {
+    const n = zoneCount(i), st = zstate(n, z.target), s = sum[z.district] ??= { n: 0, tg: 0, need: 0, extra: 0 };
+    s.n += n; s.tg += z.target; s.need += Math.max(0, z.target - n); s.extra += Math.max(0, n - z.target);
+    setDot("zd-" + i, st); setTxt("zv-" + i, `${n}/${z.target}`);
+    setTxt("zs-" + i, st === "surplus" ? `${n - z.target} extra` : st === "deficit" ? `${z.target - n} short` : "balanced");
+  });
+  for (const [d, s] of Object.entries(sum)) {
+    setDot("dd-" + d, s.need ? "deficit" : s.extra ? "surplus" : "ok");
+    setTxt("ds-" + d, s.need ? `${s.need} short` : s.extra ? `${s.extra} extra` : "balanced"); setTxt("dv-" + d, `${s.n}/${s.tg}`);
+  }
+  D.vans.forEach(v => { const st = vanState(v); setTxt("rvs-" + v.id, st.status); setTxt("rvl-" + v.id, `${st.load}/${v.cap}`); });
+  // scooter lists only in open districts and vans, and only when the set changed
+  const F = fleetAt(), minute = Math.floor(t / 60);
+  document.querySelectorAll(".dist[open] .zd[open]").forEach(el => fillList("zsl-" + el.dataset.z, F.zones[el.dataset.z], minute));
+  document.querySelectorAll(".vd[open]").forEach(el => fillList("vsl-" + el.dataset.v, F.vans[el.dataset.v], minute, "van is empty"));
+}
+let listSig = {}, openSc = null, selSc = null;
+function fillList(id, list, minute, empty = "no scooters") {
+  const sig = list.map(s => s.idx).join() + "|" + minute + "|" + openSc + "|" + onDarkMap();
+  if (listSig[id] === sig) return;
+  listSig[id] = sig;
+  document.getElementById(id).innerHTML = list.length ? list.map(scRow).join("") : `<div class="sempty">${empty}</div>`;
+}
+
+// ---------- scooters: each has its own id and stats (generated deterministically) ----------
+const MODELS = [{ name: "Model S", range: 30, kg: 16 }, { name: "Model M", range: 45, kg: 20 }, { name: "Model L", range: 65, kg: 25 }];
+const FAULTS = ["brake failure", "flat tire", "lock will not close", "controller error", "loose handlebar"];
+function rng(seed) { return () => { seed = (seed + 0x6D2B79F5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; }
+function makeFleet() {
+  D.sc = [];
+  D.zones.forEach((z, zi) => { for (let k = 0; k < z.current; k++) {
+    const idx = D.sc.length, r = rng(idx * 97 + 13), m = MODELS[Math.floor(r() * 3)];
+    const q = r(), sg = r(), br = r() < 0.06;
+    D.sc.push({ idx, home: zi, num: `KZ-${1001 + (idx * 7919) % 8999}`, model: m,
+      bat: q < 0.12 ? 3 + Math.floor(r() * 17) : 20 + Math.floor(r() * 81),
+      age: sg < 0.75 ? Math.floor(r() * 6) : sg < 0.93 ? 6 + Math.floor(r() * 55) : 120 + Math.floor(r() * 480),
+      fault: br ? FAULTS[Math.floor(r() * FAULTS.length)] : null,
+      idle: Math.round(Math.pow(r(), 2) * 40), trips: Math.floor(r() * 15), odo: 200 + Math.floor(r() * 3800), service: 1 + Math.floor(r() * 60) });
+  } });
+}
+// who is where now: replay pickup and drop-off events up to time t
+let fleetT = null, fleetC = null;
+function fleetAt() {
+  if (fleetT === t) return fleetC;
+  const zones = D.zones.map(() => []), vans = Object.fromEntries(D.vans.map(v => [v.id, []]));
+  D.sc.forEach(s => zones[s.home].push(s));
+  for (const e of D.events) {
+    if (e.t_arr > t) break;
+    const from = e.action === "pickup" ? zones[e.zone] : vans[e.van], to = e.action === "pickup" ? vans[e.van] : zones[e.zone];
+    for (let k = 0; k < e.qty && from.length; k++) to.push(from.pop());
+  }
+  fleetT = t; fleetC = { zones, vans };
+  return fleetC;
+}
+function scPos(idx) {
+  const F = fleetAt();
+  for (let zi = 0; zi < F.zones.length; zi++) { const k = F.zones[zi].findIndex(s => s.idx === idx); if (k >= 0) return D.zones[zi].slots[k]; }
+  for (const v of D.vans) if (F.vans[v.id].some(s => s.idx === idx)) return posAt(v.trip, t);
+  return null;
+}
+function scWhere(idx) {
+  const F = fleetAt();
+  for (let zi = 0; zi < F.zones.length; zi++) if (F.zones[zi].some(s => s.idx === idx)) return { zone: zi };
+  for (const v of D.vans) if (F.vans[v.id].some(s => s.idx === idx)) return { van: v.id };
+  return {};
+}
+// time since last signal grows with the plan clock
+const scAge = s => s.age >= 120 ? s.age + Math.floor(t / 60) : s.age;
+const ageTxt = m => m < 1 ? "now" : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + " min" : ""}`.trim();
+const ageShort = m => m < 1 ? "now" : m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h` : `${Math.floor(m / 1440)} d`;
+const batC = b => b < 20 ? "red" : b < 40 ? "orange" : "green";
+const sigLvl = m => m <= 5 ? 3 : m <= 60 ? 2 : m < 120 ? 1 : 0;
+function scStatus(s) {
+  if (s.fault) return { name: "broken", c: "red" };
+  if (scAge(s) >= 120) return { name: "offline", c: "label2" };
+  if (s.bat < 20) return { name: "low battery", c: "orange" };
+  return { name: "in service", c: "green" };
+}
+const batSvg = b => `<svg width="20" height="10" viewBox="0 0 20 10"><rect x=".75" y=".75" width="16.5" height="8.5" rx="2.2" fill="none" stroke="currentColor" stroke-opacity=".5" stroke-width="1.2"/>
+  <rect x="18.3" y="3.3" width="1.4" height="3.4" rx=".6" fill="currentColor" fill-opacity=".5"/><rect x="2.3" y="2.3" width="${Math.max(1, 13.4 * b / 100)}" height="5.4" rx="1" fill="var(--${batC(b)})"/></svg>`;
+const sigSvg = m => { const l = sigLvl(m), c = l === 3 ? "green" : l === 2 ? "yellow" : l === 1 ? "orange" : "red";
+  return `<svg width="13" height="11" viewBox="0 0 13 11">${[0, 1, 2].map(k => `<rect x="${k * 4.5}" y="${7 - k * 3.5}" width="3.2" height="${4 + k * 3.5}" rx="1" fill="${k < l ? `var(--${c})` : "currentColor"}" fill-opacity="${k < l ? 1 : .25}"/>`).join("")}${l === 0 ? `<path d="M1 1l11 9" stroke="var(--red)" stroke-width="1.5"/>` : ""}</svg>`; };
+function scRow(s) {
+  const st = scStatus(s), m = scAge(s), open = openSc === s.idx;
+  let html = `<div class="sr gr${open ? " open" : ""}" data-s="${s.idx}"><span class="chev"></span><span class="vdot" style="--c:var(--${st.c})"></span>
+    <span class="c3">${s.num}<small>${st.name === "in service" ? "" : st.name}</small></span>
+    <span class="c4" style="--c:var(--${batC(s.bat)})">${batSvg(s.bat)}<b class="num">${s.bat}%</b></span>
+    <span class="c5">${sigSvg(m)}<span class="num">${ageShort(m)}</span></span></div>`;
+  if (open) {
+    const w = scWhere(s.idx), where = w.van ? `in van ${w.van}` : w.zone !== undefined ? D.zones[w.zone].name : "—", p = scPos(s.idx);
+    html += `<div class="sd">
+      <span>Status</span><span${st.c === "red" ? ' class="warn"' : ""}>${st.name}</span>
+      ${s.fault ? `<span>Fault</span><span class="warn">${s.fault}</span>` : ""}
+      <span>Location</span><span>${where}</span>
+      <span>Model</span><span>${s.model.name} · ${s.model.kg} kg</span>
+      <span>Range</span><span>${Math.round(s.model.range * s.bat / 100)} of ${s.model.range} km</span>
+      <span>Last signal</span><span>${ageTxt(m)}${m >= 1 ? " ago" : ""}</span>
+      <span>Idle</span><span>${s.idle ? s.idle + " h without rides" : "just ridden"}</span>
+      <span>Rides today</span><span>${s.trips}</span>
+      <span>Odometer</span><span>${s.odo.toLocaleString("en")} km</span>
+      <span>Last service</span><span>${s.service} d ago</span>
+      ${p ? `<span>Coordinates</span><span class="num">${p[1].toFixed(5)}, ${p[0].toFixed(5)}</span>` : ""}
+      <button data-fly="${s.idx}">Show on map</button></div>`;
+  }
+  return html;
+}
+function focusScooter(idx, flyOnly) {
+  const w = scWhere(idx);
+  if (!w.van) setFollow(null);
+  if (!flyOnly) {
+    openSc = idx; selSc = idx; listSig = {};
+    if (w.van) { document.getElementById("accVans").open = true; document.querySelector(`.vd[data-v="${w.van}"]`).open = true; }
+    else if (w.zone !== undefined) { openDistrict(D.zones[w.zone].district); document.querySelector(`.zd[data-z="${w.zone}"]`).open = true; }
+    updateRight();
+    const el = document.querySelector(`.sr[data-s="${idx}"]`); el && el.scrollIntoView({ block: "center", behavior: "smooth" });
+  } else { selSc = idx; }
+  lastKey = "";
+  const p = scPos(idx); if (p) fly(p, 18);
+}
+
+// ---------- layers ----------
+function layers() {
+  const P = pal(), I = ink(), dk = onDarkMap(), zoom = map.getZoom();
+  const zones = D.zones.map((z, i) => ({ ...z, count: zoneCount(i) })), marks = clusterZones(zones);
+  const zc = d => d.count > d.target ? P.surplus : d.count < d.target ? P.deficit : P.ok;
+  // scooter color = battery: red <20%, orange <40%, otherwise green
+  const batRGB = b => b < 20 ? P.danger : b < 40 ? P.surplus : P.ok;
+  const scooters = [], F = fleetAt();
+  zones.forEach((z, zi) => F.zones[zi].forEach((sc, k) =>
+    scooters.push({ sc, id: sc.num, pos: z.slots[k], zone: z.name, color: batRGB(sc.bat) })));
+  const selPos = selSc !== null && scPos(selSc);
+  const blocked = D.block && t >= D.block.t;
+  const vans = D.vans.map(v => ({ ...v, c: vanColor(v), pos: posAt(v.trip, t), load: vanState(v).load }));
+  const graphOn = view.graph === "on";
+
+  const L = [
+    new deck.PathLayer({ id: "streets", data: D.streets, getPath: d => d.path,
+      getColor: graphOn ? I.graph : [0, 0, 0, 0], getWidth: 6, widthMinPixels: graphOn ? 1.5 : 6,
+      pickable: true, autoHighlight: true, highlightColor: [...P.deficit, 110],
+      updateTriggers: { getColor: [graphOn, dk] } }),
+  ];
+  if (view.traffic === "on") {
+    const si = +view.slot, jc = j => j < 1.1 ? P.jam[0] : j < 1.35 ? P.jam[1] : j < 1.7 ? P.jam[2] : P.jam[3];
+    L.push(new deck.PathLayer({ id: "traffic", data: D.streets, getPath: d => d.path, getColor: d => [...jc(d.jam[si]), 230],
+      getWidth: d => d.cls === "major" ? 3.2 : d.cls === "medium" ? 2.4 : 1.6, widthUnits: "pixels", capRounded: true,
+      updateTriggers: { getColor: [si, dk] } }));
+  }
+  // precipitation zones: forecast-grid raster stretched over the city bounds
+  if (view.wx !== "clear" && (view.wx !== "fc" || W)) L.push(new deck.BitmapLayer({ id: "wx-zones", image: wxRaster(wxHour(), dk), bounds: WX_BOUNDS,
+    textureParameters: { minFilter: "linear", magFilter: "linear" } }),
+    new deck.LineLayer({ id: "wx-edge", data: wxLines, getSourcePosition: d => d.s, getTargetPosition: d => d.t,
+      getColor: d => [...WX_COL[d.k], dk ? 230 : 210], getWidth: 1.5, widthUnits: "pixels", updateTriggers: { getColor: dk } }));
+  // selected district border: soft halo + crisp line + light fill (only the district we flew to)
+  const dShape = selDist && D.district_shapes?.[selDist];
+  if (dShape) {
+    const ln = dk ? [255, 255, 255] : [28, 28, 34], data = dShape.map(r => ({ r }));
+    L.push(
+      new deck.PolygonLayer({ id: "dist-fill", data, getPolygon: d => d.r, stroked: false, getFillColor: [...ln, dk ? 14 : 12],
+        updateTriggers: { getFillColor: dk } }),
+      new deck.PathLayer({ id: "dist-halo", data, getPath: d => d.r, getWidth: 7, widthUnits: "pixels", getColor: [...(dk ? [0, 0, 0] : [255, 255, 255]), 110],
+        jointRounded: true, updateTriggers: { getColor: dk } }),
+      new deck.PathLayer({ id: "dist-edge", data, getPath: d => d.r, getWidth: 2.2, widthUnits: "pixels", getColor: [...ln, 230],
+        jointRounded: true, updateTriggers: { getColor: dk } }));
+  }
+  if (graphOn) L.push(new deck.ScatterplotLayer({ id: "nodes", data: D.nodes, getPosition: d => d, getRadius: 2.3,
+    radiusUnits: "pixels", getFillColor: I.node, updateTriggers: { getFillColor: dk } }));
+  L.push(
+    new deck.PathLayer({ id: "plan", data: vans, getPath: d => d.trip.map(p => [p[0], p[1]]),
+      getColor: d => [...d.c, 110], widthMinPixels: 2, getDashArray: [2, 2.5], dashJustified: true, capRounded: true,
+      extensions: [new deck.PathStyleExtension({ dash: true })], updateTriggers: { getColor: dk } }),
+    new deck.ScatterplotLayer({ id: "zones", data: zones, getPosition: d => d.pos, getRadius: 160, pickable: true,
+      getFillColor: d => [...zc(d), 26], getLineColor: d => [...zc(d), 210], stroked: true, lineWidthMinPixels: 1.5,
+      updateTriggers: { getFillColor: [t, dk], getLineColor: [t, dk] } }),
+    zoom < 14.5
+      ? new deck.ScatterplotLayer({ id: "scooters", parameters: { depthCompare: "always", depthWriteEnabled: false }, data: scooters, getPosition: d => d.pos, getRadius: 3.6, radiusUnits: "pixels",
+          getFillColor: d => d.color, getLineColor: I.halo, stroked: true, lineWidthMinPixels: 1.3, pickable: true,
+          updateTriggers: { getFillColor: [t, dk], getLineColor: dk } })
+      : new deck.IconLayer({ id: "scooter-icons", parameters: { depthCompare: "always", depthWriteEnabled: false }, data: scooters, getPosition: d => d.pos, getIcon: d => scooterIcon(d.color),
+          getSize: zoom < 16 ? 17 : zoom < 17 ? 24 : 30, sizeUnits: "pixels", loadOptions: IMG_OPTS, pickable: true,
+          updateTriggers: { getIcon: [t, dk] } }),
+    ...(selPos ? [new deck.ScatterplotLayer({ id: "sel-sc", parameters: { depthCompare: "always", depthWriteEnabled: false }, data: [selPos], getPosition: d => d, getRadius: 13, radiusUnits: "pixels",
+      filled: false, stroked: true, getLineColor: [...I.text.slice(0, 3), 230], lineWidthMinPixels: 2.5, updateTriggers: { getLineColor: dk } })] : []),
+    ...(selZone !== null ? [new deck.ScatterplotLayer({ id: "sel", parameters: { depthCompare: "always", depthWriteEnabled: false }, data: [D.zones[selZone]], getPosition: d => d.pos, getRadius: 30, radiusUnits: "pixels",
+      filled: false, stroked: true, getLineColor: [...I.text.slice(0, 3), 200], lineWidthMinPixels: 3, updateTriggers: { getLineColor: dk } })] : []),
+    new deck.IconLayer({ id: "zone-pin", parameters: { depthCompare: "always", depthWriteEnabled: false }, data: marks, getPosition: d => d.pos, getIcon: d => d.cluster ? clusterIcon(zc(d), d.members.length) : zoneIcon(zc(d)),
+      getSize: d => d.cluster ? 40 : 34, sizeUnits: "pixels", loadOptions: IMG_OPTS, pickable: true, updateTriggers: { getIcon: [t, dk, marks.length], getSize: marks.length } }),
+    new deck.TextLayer({ id: "labels", parameters: { depthCompare: "always", depthWriteEnabled: false }, data: marks, getPosition: d => d.pos, getText: d => d.cluster
+        ? `${d.district} · ${d.members.length} ${d.members.length === 1 ? "zone" : "zones"}  ${d.count}/${d.target}` : `${d.name}  ${d.count}/${d.target}`,
+      getSize: 12, getColor: I.text, characterSet: "auto",
+      fontFamily: "-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif", fontWeight: 600,
+      getPixelOffset: d => [0, d.cluster ? -54 : -48],
+      background: true, getBackgroundColor: I.pill, backgroundPadding: [8, 4, 8, 4], backgroundBorderRadius: 10,
+      updateTriggers: { getText: [t, marks.length], getColor: dk, getBackgroundColor: dk, getPixelOffset: marks.length } }),
+    new deck.TripsLayer({ id: "trips", data: vans, getPath: d => d.trip.map(p => [p[0], p[1]]), getTimestamps: d => d.trip.map(p => p[2]),
+      getColor: d => d.c, widthMinPixels: 4, trailLength: 100000, currentTime: t, fadeTrail: false, capRounded: true, jointRounded: true,
+      updateTriggers: { getColor: dk } }),
+  );
+  const shut = D.closures.filter(c => t >= c.t);
+  if (shut.length) L.push(
+    new deck.PathLayer({ id: "closures", data: shut.flatMap(c => c.paths), getPath: d => d, getColor: [...P.danger, 255], widthMinPixels: 6, capRounded: true }),
+    new deck.IconLayer({ id: "closure-mark", parameters: { depthCompare: "always", depthWriteEnabled: false }, data: shut,
+      getPosition: d => d.mid,
+      getIcon: () => blockIcon(P.danger), getSize: 32, loadOptions: IMG_OPTS, sizeUnits: "pixels", updateTriggers: { getIcon: dk } }),
+  );
+  if (blocked) L.push(
+    new deck.PathLayer({ id: "ghost", data: [D.block], getPath: d => d.ghost, getColor: I.ghost,
+      widthMinPixels: 2, getDashArray: [2, 3], dashJustified: true, extensions: [new deck.PathStyleExtension({ dash: true })] }),
+    new deck.PathLayer({ id: "block", data: [D.block], getPath: d => d.coords, getColor: [...P.danger, 255], widthMinPixels: 6, capRounded: true }),
+    new deck.IconLayer({ id: "block-mark", parameters: { depthCompare: "always", depthWriteEnabled: false }, data: [D.block], getPosition: d => d.coords[Math.floor(d.coords.length / 2)],
+      getIcon: () => blockIcon(P.danger), getSize: 36, loadOptions: IMG_OPTS, sizeUnits: "pixels", updateTriggers: { getIcon: dk } }),
+  );
+  L.push(
+    new deck.IconLayer({ id: "van", parameters: { depthCompare: "always", depthWriteEnabled: false }, data: vans, getPosition: d => d.pos,
+      getIcon: d => vanBadge(d.c, d.id, d.load), getSize: 82, sizeUnits: "pixels", loadOptions: IMG_OPTS, pickable: true,
+      updateTriggers: { getPosition: t, getIcon: [t, dk] } }),
+  );
+  // markers and labels go above all lines (routes, closures, detour): move them to the end in this order
+  const TOP = ["sel", "scooters", "scooter-icons", "sel-sc", "zone-pin", "labels", "closure-mark", "block-mark", "van"];
+  const rank = l => TOP.indexOf(l.id);
+  return [...L.filter(l => rank(l) < 0), ...L.filter(l => rank(l) >= 0).sort((a, b) => rank(a) - rank(b))];
+}
+
+// ---------- UI ----------
+let nLog = 0;
+function addLog(time, kind, html, color) {
+  const el = document.createElement("div");
+  el.className = "e" + (kind === "alert" ? " danger" : "");
+  el.innerHTML = `<div class="bi">${ic(kind)}</div><div class="tx">${html}</div><div class="tm num">${fmtClock(D.start_clock + time)}</div>`;
+  document.getElementById("events").prepend(el);
+  document.getElementById("cnt").textContent = ++nLog;
+}
+function updateUI() {
+  document.getElementById("clock").textContent = fmtClock(D.start_clock + t);
+  const sc = document.getElementById("scrub");
+  sc.value = Math.round((t / endT) * 1000);
+  sc.style.setProperty("--p", (t / endT) * 100 + "%");
+  let moved = 0;
+  D.events.forEach((e, i) => {
+    if (e.t_arr > t) return;
+    if (e.action === "drop") moved += e.qty;
+    if (!logged.has(i)) {
+      logged.add(i);
+      const v = D.vans.find(x => x.id === e.van), up = e.action === "pickup";
+      addLog(e.t_arr, up ? "up" : "down",
+        `<b style="color:var(--v${v.ci})">${e.van}</b> ${up ? "picked up" : "dropped off"} ${e.qty} · ${D.zones[e.zone].name}`,
+        up ? "var(--orange)" : "var(--green)");
+    }
+  });
+  document.getElementById("moved").innerHTML = `${moved} <small>/ ${D.metrics.moved}</small>`;
+  const def = D.zones.reduce((s, z, i) => s + Math.max(0, z.target - zoneCount(i)), 0);
+  document.getElementById("def").innerHTML = def === 0 ? `<span style="color:var(--green)">0</span>` : def;
+  let kmAll = 0;
+  D.vans.forEach(v => {
+    const s = vanState(v), km = kmAt(v.trip, t);
+    kmAll += km;
+    document.getElementById("km-" + v.id).textContent = `${fmtKm(km)} km`;
+    const p = posAt(v.trip, t), w = wxAt(p[0], p[1], wxHour());
+    document.getElementById("st-" + v.id).textContent = s.status + (w.kind ? ` · ${WXK[w.kind].name} −${Math.round((1 - WXK[w.kind].k) * 100)}%` : "");
+    document.getElementById("lt-" + v.id).textContent = `${s.load}/${v.cap}`;
+    document.getElementById("lb-" + v.id).style.width = `${(s.load / v.cap) * 100}%`;
+  });
+  applyWeather();
+  updateRight();
+  document.getElementById("km").innerHTML = `${fmtKm(kmAll)} <small>/ ${fmtKm(D.metrics.distance_km)} km</small>`;
+  const shut = D.closures.filter(c => t >= c.t);
+  if (shut.length && !logged.has("cl" + shut.length)) {
+    D.closures.forEach((c, i) => { if (t >= c.t && !logged.has("c" + i)) { logged.add("c" + i);
+      const L = liveOf(c);
+      addLog(c.t, "alert", L ? `<b>${c.street}</b> closed by you · ${liveVans(L)} · ${fmtKm(L.before.distance_km)} → ${fmtKm(L.after.distance_km)} km`
+        : `<b>${c.street}</b> closed (scenario event)`, "var(--red)"); } });
+    logged.add("cl" + shut.length);
+    document.getElementById("rInc").innerHTML = shut.map((c, i) => `<div class="gr" data-cl="${i}"><span></span><span class="vdot" style="--c:var(--red)"></span><span class="c35"><b>${c.street}</b> <small style="color:var(--label2)">${liveOf(c) ? "closed by you" : "closed"}</small></span><span class="c6 num" style="font-weight:500;color:var(--label2)">${fmtClock(D.start_clock + c.t)}</span></div>`).join("");
+    document.getElementById("incCnt").textContent = shut.length;
+    document.querySelectorAll("#rInc [data-cl]").forEach(el => el.onclick = () => fly(shut[+el.dataset.cl].mid, 15.5));
+  }
+  if (D.block && t >= D.block.t && !logged.has("block")) {
+    logged.add("block");
+    const msg = `<b>${D.block.street}</b> is closed. ${D.block.van} rerouted, detour +${Math.round(D.block.delay)} s, +${fmtKm(D.block.extra_m / 1000)} km`;
+    addLog(D.block.t, "alert", msg, "var(--red)");
+    document.getElementById("rInc").innerHTML = `<div class="gr" id="incBlock"><span></span><span class="vdot" style="--c:var(--red)"></span><span class="c35" style="white-space:normal"><b>${D.block.street}</b><br><small style="color:var(--label2)">closed · ${D.block.van} detours +${fmtKm(D.block.extra_m / 1000)} km</small></span><span class="c6 num" style="font-weight:500;color:var(--label2)">${fmtClock(D.start_clock + D.block.t)}</span></div>`;
+    document.getElementById("incCnt").textContent = 1;
+    document.getElementById("incBlock").onclick = () => fly(D.block.coords[Math.floor(D.block.coords.length / 2)], 15);
+    if (!toastShown) {
+      toastShown = true;
+      const toast = document.getElementById("toast");
+      document.getElementById("toastBody").innerHTML = msg; toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 5000);
+    }
+  }
+}
+let lastDraw = 0, lastSave = 0;
+function loop(now) {
+  // 30 fps: glass panels recompute blur on every map frame, 60 fps would cost twice as much
+  if (now - lastDraw < 32) { requestAnimationFrame(loop); return; }
+  lastDraw = now;
+  const dt = Math.min(0.1, (now - lastFrame) / 1000);
+  lastFrame = now;
+  if (playing) t = Math.min(endT, t + dt * speed);
+  document.body.classList.toggle("playing", playing && t < endT);
+  // redraw only when something changed: time, view or theme
+  const z = map.getZoom(), key = t + "|" + JSON.stringify(view) + document.body.className + Math.round(z * 4) + "|" + selZone + "|" + selSc;
+  if (key !== lastKey) { lastKey = key; overlay.setProps({ layers: layers() }); updateUI(); }
+  followStep();
+  if (now - lastSave > 1000) { lastSave = now; saveState(); }
+  requestAnimationFrame(loop);
+}
+// ---------- benchmark scenario: pick from the set, upload Case JSON, compare with greedy ----------
+function benchFail(msg) { console.warn(msg); }
+// benchmark scenario on the Kazan map (?case=<id>): labels only; picking and comparing live on bench.html
+function benchInit() {
+  if (!D.bench) return;
+  const B = D.bench, per = { morning: "morning", daytime: "daytime", evening: "evening", night: "night" }[B.period] || B.period;
+  document.querySelector(".clockrow .slot").innerHTML = `${ic(B.period === "night" ? "moon" : "sun")}${per[0].toUpperCase() + per.slice(1)} · deadline ${B.deadline_minutes} min`;
+  document.querySelector("#side h1 .pill").textContent = "benchmark";
+  const l = document.getElementById("benchLink");
+  l.href = CASE && CASE !== "upload" ? `bench.html?case=${encodeURIComponent(CASE)}` : "bench.html";
+  l.querySelector(".t2").textContent = `${B.id}: ${B.ours.distance_km.toFixed(2)} km vs ${B.greedy.distance_km.toFixed(2)} for greedy`;
+}
+// ---------- live re-planning: click a street on the map to close it from the current minute ----------
+// The server re-plans the scenario from the original plan with all closures made so far (POST /api/replan-map)
+// and sends back the whole map data; the clock stays where it was.
+let LIVE = [], LIVE_BASE = null, liveBusy = false, PERIOD = null;   // PERIOD: time of day the plan was solved for, when switched
+const PERIODS = ["morning", "daytime", "evening", "night"];
+function liveSource() {
+  if (CASE) return CASE === "upload" ? null : { kind: "case", id: CASE };
+  const id = SCENARIO || DEFAULT_SC, it = CITY_SCENARIOS.find(x => x.id === id);
+  if (!it || SCENARIO === DEMO) return null;
+  return { kind: it.own ? "scenario" : "preset", id };
+}
+const liveOf = c => D.live?.closures.find(L => Math.abs(L.t - c.t) < 0.5 && L.name === c.street);
+const liveVans = L => L.vans.length ? L.vans.map(v => `${v.id} ${v.detour ? "detours" : ""}${v.detour && v.reordered ? " and " : ""}${v.reordered ? "reorders stops" : ""}`).join(", ") : "no van needed it";
+function toast(title, html, undo = false, ms = 6000) {
+  const el = document.getElementById("toast");
+  document.getElementById("toastTitle").textContent = title;
+  document.getElementById("toastBody").innerHTML = html;
+  document.getElementById("toastUndo").hidden = !undo;
+  el.classList.add("show"); clearTimeout(toast.h);
+  if (ms) toast.h = setTimeout(() => el.classList.remove("show"), ms);
+}
+async function closeStreet(i) {
+  const src = liveSource(), st = D.streets[i];
+  if (!st || liveBusy) return;
+  if (!src) { toast("Not re-planned", "Closing streets works on scenarios solved by our planner. Pick one under City scenario."); return; }
+  if (t >= Math.max(...D.vans.map(v => v.end)) - 1) { toast("Not re-planned", "All vans have finished. Restart or move the timeline back, then click the street."); return; }
+  if (D.closures.some(c => c.street === st.name && t >= c.t && c.paths.some(p => p.length === st.path.length && p[0][0] === st.path[0][0] && p[0][1] === st.path[0][1]))) return;
+  return replanLive([...LIVE, { minute: +(t / 60).toFixed(2), street: i }], PERIOD);
+}
+// list: streets closed so far; period: plan for that time of day's traffic (null: the scenario's own)
+async function replanLive(list, period = PERIOD) {
+  const was = playing, keepT = t, src = liveSource(), prev = D.live?.now ?? { distance_km: D.metrics.distance_km, makespan_minutes: D.metrics.makespan / 60 };
+  LIVE_BASE ??= D;
+  const own = LIVE_BASE.plan_slot === D.slots[PERIODS.indexOf(period)] || !period, newPeriod = period !== PERIOD;
+  liveBusy = true; playing = false;
+  toast("Re-planning…", newPeriod ? `Solving the plan for <b>${period}</b> traffic` : `<b>${D.streets[list.at(-1)?.street]?.name ?? ""}</b> closes at ${fmtClock(D.start_clock + keepT)}`, false, 0);
+  try {
+    let data;
+    if (list.length || !own) {
+      const r = await fetch("/api/replan-map", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ source: src, closures: list, ...(own ? {} : { period }) }) });
+      data = await r.json();
+      if (!r.ok || data.error) throw new Error(data.error || r.statusText);
+    } else data = LIVE_BASE;
+    LIVE = list; PERIOD = own ? null : period;
+    if (!list.length && own) LIVE_BASE = null;
+    const keep = Object.fromEntries(KEEP.map(k => [k, view[k]])), wx = view.wx, slot = view.slot;
+    D = data; fleetT = null; listSig = {};
+    prepData();
+    Object.assign(view, keep, { wx, slot: String(D.slots.indexOf(D.plan_slot)) });
+    syncViewUI();
+    resetTo(keepT); toastShown = true; lastKey = "";
+    playing = was; playBtn.innerHTML = ic(playing ? "pause" : "play"); playBtn.setAttribute("aria-label", playing ? "Pause" : "Play");
+    const L = D.live?.closures.at(-1), now = D.live?.now ?? { distance_km: D.metrics.distance_km, makespan_minutes: D.metrics.makespan / 60 };
+    if (newPeriod) toast(`Plan for ${period ?? D.plan_slot} traffic`, `Solved again by our planner${list.length ? ` with ${list.length} closed street(s)` : ""}: distance ${fmtKm(prev.distance_km)} → ${fmtKm(now.distance_km)} km, makespan ${Math.round(prev.makespan_minutes)} → ${Math.round(now.makespan_minutes)} min. The clock starts at ${fmtClock(D.start_clock)}.`, false, 9000);
+    else if (L) toast(`${L.name} closed`, `${liveVans(L)}. Distance ${fmtKm(D.live.planned.distance_km)} → ${fmtKm(D.live.now.distance_km)} km, makespan ${Math.round(D.live.planned.makespan_minutes)} → ${Math.round(D.live.now.makespan_minutes)} min · re-planned in ${D.live.ms} ms`, true, 9000);
+    else toast("Streets reopened", "Back to the original plan.");
+  } catch (e) {
+    playing = was;
+    if (newPeriod) { view.slot = String(D.slots.indexOf(D.plan_slot)); syncViewUI(); }
+    toast("Not re-planned", e.message, false, 8000);
+  }
+  liveBusy = false;
+}
+document.getElementById("toastUndo").onclick = () => { if (!liveBusy && LIVE.length) replanLive(LIVE.slice(0, -1)); };
+
+function resetTo(time) {
+  t = time; logged = new Set(); nLog = 0; toastShown = time >= (D.block?.t ?? Infinity);
+  document.getElementById("events").innerHTML = "";
+  document.getElementById("cnt").textContent = "";
+  document.getElementById("rInc").innerHTML = ""; document.getElementById("incCnt").textContent = "";
+}
+const playBtn = document.getElementById("play");
+playBtn.onclick = () => { playing = !playing; playBtn.innerHTML = ic(playing ? "pause" : "play"); playBtn.setAttribute("aria-label", playing ? "Pause" : "Play"); };
+document.getElementById("reset").onclick = () => resetTo(0);
+document.getElementById("scrub").oninput = e => resetTo((e.target.value / 1000) * endT);
+// phones: the speed button shows the current speed and opens the speed menu
+const ctlBox = document.getElementById("controls"), spdBtn = document.getElementById("spdBtn");
+const spdMenu = open => { ctlBox.classList.toggle("spd-open", open); spdBtn.setAttribute("aria-expanded", open); };
+const syncSpeed = () => { spdBtn.textContent = "×" + speed; };
+spdBtn.onclick = e => { e.stopPropagation(); spdMenu(!ctlBox.classList.contains("spd-open")); };
+document.addEventListener("click", e => { if (!e.target.closest("#controls .spd")) spdMenu(false); });
+syncSpeed();
+document.querySelectorAll(".spd button").forEach(b => b.onclick = () => {
+  spdMenu(false);
+  speed = +b.dataset.s; syncSpeed(); document.querySelectorAll(".spd button").forEach(x => x.classList.toggle("on", x === b));
+});
+</script>
+</body>
+</html>
