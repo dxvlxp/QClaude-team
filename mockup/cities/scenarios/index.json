@@ -1,6 +1,12 @@
 {
   "kazan": [
     {
+      "id": "kazan-night",
+      "name": "Night rebalancing · 180 scooters, 4 vans",
+      "file": "cities/scenarios/kazan-night.json",
+      "default": true
+    },
+    {
       "id": "munir-concert",
       "name": "Munir Concert",
       "file": "cities/scenarios/munir-concert.json"

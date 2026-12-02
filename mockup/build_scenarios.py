@@ -1,4 +1,4 @@
-"""Rebuild the city map presets with python -B -m mockup.build_scenarios."""
+"""Rebuild the city map presets with python -B -m mockup.build_scenarios [preset-id ...]."""
 
 from html import escape
 from itertools import pairwise
@@ -18,6 +18,12 @@ TRAFFIC = {
 
 # Each stop specifies a city zone (index or explicit point), initial stock and target.
 PRESETS = [
+    # the Kazan default: within the course limits (150–200 scooters, 2–5 vans), real city zones, night before the morning
+    ("kazan", "kazan-night", "Night rebalancing · 180 scooters, 4 vans", "night", 4, "clear", [
+        (24, 4, 26), (15, 3, 21), (34, 16, 4), (42, 15, 4), (7, 4, 19), (13, 4, 18), (16, 4, 19),
+        (32, 10, 1), (50, 11, 2), (52, 11, 2), (4, 3, 13), (36, 11, 4), (39, 13, 6), (46, 12, 5),
+        (53, 11, 4), (0, 3, 12), (30, 12, 6), (35, 10, 4), (40, 12, 5), (43, 11, 5),
+    ]),
     ("kazan", "munir-concert", "Munir Concert", "evening", 5, "clear", [
         (("Kazan Arena", 49.1610, 55.8205), 0, 160),
         (("Yamasheva Avenue", 49.1200, 55.8270), 60, 0),
@@ -123,15 +129,26 @@ def build(preset):
     return slug, {"id": key, "name": title, "file": f"cities/scenarios/{key}.json"}, payload
 
 
-def main():
+DEFAULTS = {"kazan-night"}      # opens when the city is picked without a scenario (instead of the illustrative demo)
+
+
+def main(only=()):
+    """Rebuild every preset, or only the ids given on the command line (the manifest lists all of them)."""
     OUT.mkdir(exist_ok=True)
     manifest = {}
     for preset in PRESETS:
-        slug, entry, payload = build(preset)
-        (OUT / f'{entry["id"]}.json').write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        slug, key, title = preset[:3]
+        if only and key not in only:
+            entry = {"id": key, "name": title, "file": f"cities/scenarios/{key}.json"}
+        else:
+            slug, entry, payload = build(preset)
+            (OUT / f'{entry["id"]}.json').write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        if key in DEFAULTS:
+            entry["default"] = True
         manifest.setdefault(slug, []).append(entry)
     (OUT / "index.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    main(tuple(sys.argv[1:]))

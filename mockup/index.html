@@ -618,7 +618,8 @@ const QS = new URLSearchParams(location.search), CASE = QS.get("case");
 let CITY = QS.get("city") || "kazan", SCENARIO = QS.get("scenario");
 const UPLOAD = "qclaude-upload-view";
 // cities: cities/index.json (built by build_city.py); without it, the data.json demo
-let CITIES = [], CITY_SCENARIOS = [];
+let CITIES = [], CITY_SCENARIOS = [], DEFAULT_SC = null;   // DEFAULT_SC: the city's preset solved by our planner, shown when no scenario is picked
+const DEMO = "demo";   // ?scenario=demo: the illustrative city demo (bigger than the course limits, mock plan)
 const cityData = () => fetch("cities/index.json").then(r => r.ok ? r.json() : []).catch(() => [])
   .then(list => { CITIES = list; const c = list.find(x => x.slug === CITY) || list.find(x => x.slug === "kazan");
     // presets from the repo, plus scenarios made in the editor (server.py; none when the page is served without it)
@@ -627,7 +628,8 @@ const cityData = () => fetch("cities/index.json").then(r => r.ok ? r.json() : []
       fetch(`/api/city-scenarios?city=${encodeURIComponent(c?.slug ?? "")}`).then(r => r.ok ? r.json() : []).catch(() => []),
     ]).then(([index, saved]) => {
       CITY_SCENARIOS = [...(index[c?.slug] || []), ...saved.map(x => ({ ...x, own: true, file: `/api/scenario-map?id=${encodeURIComponent(x.id)}` }))];
-      const scenario = CITY_SCENARIOS.find(item => item.id === SCENARIO);
+      DEFAULT_SC = CITY_SCENARIOS.find(item => item.default)?.id ?? null;
+      const scenario = CITY_SCENARIOS.find(item => item.id === (SCENARIO || DEFAULT_SC));
       return fetch(scenario?.file || c?.file || "data.json").then(r => {
         if (!r.ok) throw new Error("Could not load city scenario");
         return r.json();
@@ -730,9 +732,11 @@ function scenarioInit() {
   const select = document.getElementById("scenarioSel");
   const presets = CITY_SCENARIOS.filter(x => !x.own), own = CITY_SCENARIOS.filter(x => x.own);
   const group = (label, list) => { const g = document.createElement("optgroup"); g.label = label; g.append(...list.map(x => new Option(x.name, x.id))); return g; };
-  select.replaceChildren(new Option("Default city demo", ""), ...presets.map(x => new Option(x.name, x.id)),
+  const demo = DEFAULT_SC ? new Option("Illustrative demo · 500 scooters (mock plan)", DEMO) : new Option("Default city demo", "");
+  const listed = presets.map(x => new Option(x.name, x.id === DEFAULT_SC ? "" : x.id));
+  select.replaceChildren(...(DEFAULT_SC ? [...listed, demo] : [demo, ...listed]),
     ...(own.length ? [group("Your scenarios", own)] : []));
-  select.value = D.scenario ? SCENARIO : "";
+  select.value = D.scenario ? (SCENARIO === DEFAULT_SC ? "" : SCENARIO || "") : DEFAULT_SC ? DEMO : "";
   select.onchange = () => {
     if (map) { switchData(CITY, select.value || null); return; }
     const params = new URLSearchParams({ city: CITY });
