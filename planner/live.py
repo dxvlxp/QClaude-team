@@ -15,6 +15,13 @@
    official evaluator on the case with the new closure. The answer has the new
    solution, its metrics next to the old ones and a reroute log for the
    visualizer.
+
+What it does not do (on purpose, it has to answer in a fraction of a second):
+stops are not moved between vans, and the amounts stay as planned. If the closed
+road was the only way to a station, the call fails with a message saying so,
+instead of returning a plan the evaluator would reject. Several closures in a row
+are applied one after another, each on the plan the previous one produced
+(server.py /api/replan-map). Full description: docs/ALGORITHM.md.
 """
 
 import copy
@@ -151,6 +158,11 @@ def replan(case, solution, minute, closed_edge_ids):
 
 
 def _build(case, solution, states, net, closed, minute, reorder):
+    """Merged plan: each van's done stops as they were, then its stops left (in a new
+    order when `reorder`) with new paths from where it is at `minute`. The first new
+    leg starts with the roads the van already drove on its current leg, so the stop's
+    edge_ids still run from the previous stop. Also returns the reroute log: one entry
+    per van whose remaining path used a closed road or whose stop order changed."""
     ix = net.ix
     node_of = {s["id"]: ix[s["node_id"]] for s in case["stations"]}
     cap = {t["id"]: t.get("capacity", CAP) for t in case["trucks"]}

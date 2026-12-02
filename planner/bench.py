@@ -1,7 +1,9 @@
-"""Solver for benchmarks_v2 cases.
+"""Solver for benchmarks_v2 cases (full description: docs/ALGORITHM.md).
 
 Pipeline:
-  1. Start from the official greedy baseline (always complete on the published set).
+  1. Start from the official greedy baseline (always complete on the published set;
+     on a bigger city scenario greedy may miss the deadline, then annealing still
+     starts from its stops and greedy is reported as not complete).
   2. Simulated annealing over per-van stop sequences with signed quantities
      (+pickup / -drop). Moves: relocate/swap/reverse inside a route, move or
      exchange zero-net segments between vans, shift quantity between visits of
@@ -16,6 +18,14 @@ Pipeline:
      road before its closure minute (exact label-setting on (km, minutes)).
   4. Replay with the official ``benchmarks_v2/benchmark.py`` evaluator and keep
      the better of ours and greedy, so the result is never worse than greedy.
+
+Why every move keeps the plan valid: a route is a list of [station, q] with q > 0
+a pickup and q < 0 a drop. Greedy fixes how much each station gives or takes, and
+every move only reorders stops, moves units between visits of the same station,
+or moves a pickup together with its drop, so those per-station totals never
+change: every imbalance stays resolved. ``feasible`` then checks the load stays in
+0..10 and the van ends empty. Mid-route closures (a road closes while the vans
+drive) are handled in planner/live.py, on top of the plan made here.
 
 CLI:
   python -m planner.bench solve CASE.json [-o solution.json]   (+ solution.reroutes.json)
@@ -52,7 +62,13 @@ RR_MODE = "mix"         # ruin unit: "trip", "pair" or "mix" (half and half)
 
 
 class Net:
-    """Road graph with closure minutes per edge."""
+    """Road graph with closure minutes per edge.
+
+    D[s][t] / T[s][t]: km / minutes of the shortest-km path s -> t on the final graph
+    (every closure applied), from Dijkstra on (km, minutes) out of each source node.
+    Only the rows of `sources` are built (all nodes when None): the solver only
+    prices legs between van starts and stations, which keeps a city graph of a few
+    thousand nodes fast. leg() gives the exact time-dependent path for any node."""
 
     def __init__(self, case, sources=None):
         """sources: node ids to build shortest-path rows from (all nodes when None). Legs from
@@ -141,6 +157,8 @@ class Net:
 
 
 class Problem:
+    """A case in solver form: stations and vans by index, routes as [[station index, q], ...]."""
+
     def __init__(self, case):
         self.case = case
         # only legs between van starts and stations are ever priced: rows from those nodes are enough
@@ -153,6 +171,7 @@ class Problem:
 
     # ---- conversion --------------------------------------------------------
     def from_solution(self, sol):
+        """Solution JSON -> per-van routes (sorted by van id), merged with normalize()."""
         by = {r["truck_id"]: r["stops"] for r in sol["routes"]}
         routes = []
         for t in self.trucks:
@@ -162,6 +181,7 @@ class Problem:
         return routes
 
     def to_solution(self, routes, with_edges=True):
+        """Routes -> Solution JSON; with_edges gives every stop the exact time-dependent path (Net.leg)."""
         out = []
         for ti, r in enumerate(routes):
             if not r:
@@ -186,6 +206,7 @@ class Problem:
 
     # ---- cost on the static matrices --------------------------------------
     def rcost(self, ti, r):
+        """(km, minutes) of van ti driving route r on the final graph (the anneal's cost model)."""
         D, T, sn = self.net.D, self.net.T, self.snode
         p, k, m = self.start[ti], 0.0, 0.0
         for si, _ in r:
@@ -196,12 +217,14 @@ class Problem:
         return k, m
 
     def total(self, costs):
+        """Objective: total km + 1e-4 x makespan (tie-break only) + 100 km per minute past the deadline."""
         km = sum(c[0] for c in costs)
         ms = max(c[1] for c in costs)
         return km + W_MAKESPAN * ms + W_LATE * max(0.0, ms - self.net.deadline)
 
 
 def normalize(r):
+    """Merge neighbouring stops at the same station and drop empty ones."""
     out = []
     for si, q in r:
         if q == 0:
@@ -216,6 +239,7 @@ def normalize(r):
 
 
 def feasible(r):
+    """Load stays within 0..CAP at every stop and the van ends empty."""
     load = 0
     for _, q in r:
         load += q
@@ -225,6 +249,7 @@ def feasible(r):
 
 
 def zero_ends(r, i):
+    """Indexes j where the segment r[i..j] has zero net load: it can be moved as a whole."""
     s, ends = 0, []
     for j in range(i, len(r)):
         s += r[j][1]
@@ -400,6 +425,14 @@ def descend(pb, routes, moves, seed):
 
 
 def anneal(pb, routes, iters, seed, t0=None, t1=None, rr=None, mode=None):
+    """Simulated annealing over the routes; returns the best routes seen.
+
+    Each iteration proposes one move (share of moves: ruin & recreate `rr`, then of
+    the rest: relocate 15%, swap 10%, reverse 10%, move a zero-net segment 20%,
+    exchange zero-net segments 10%, shift units between visits of a station 13%,
+    split a visit 8%, move part of a pickup->drop pair 14%). Infeasible proposals
+    are skipped. A worse plan is accepted with probability exp(-delta / T); T falls
+    geometrically from t0 to t1 km over the iterations."""
     t0 = T0 if t0 is None else t0
     t1 = T1 if t1 is None else t1
     rr = 0.0 if rr is None else rr
@@ -577,6 +610,9 @@ def score(res):
 
 def solve(case, iters=None, seed=None, restarts=RESTARTS, t0=None, t1=None, chain=False, rr=None, polish=None, mode=None):
     """Return dict with best solution (explicit edge_ids), its metrics, and the greedy baseline.
+
+    {"method": "anneal" | "greedy", "solution", "result" (official evaluate), "greedy",
+     "greedy_result", "runtime_ms"}. Restarts use seeds seed*101 + k.
 
     chain: each restart starts from the best plan so far instead of from greedy."""
     t_start = time.perf_counter()

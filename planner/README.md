@@ -35,9 +35,9 @@ Both plans reach every zone target. Annealing saves 2.52 km and increases makesp
 
 ## Benchmark solver (`bench.py`, benchmarks_v2)
 
-`planner/bench.py` solves `benchmarks_v2` cases directly in their own units (km, minutes) and outputs the strict Solution JSON.
+`planner/bench.py` solves `benchmarks_v2` cases directly in their own units (km, minutes) and outputs the strict Solution JSON. The full description, with why every plan stays valid, the move table, parameters and results, is in [docs/ALGORITHM.md](../docs/ALGORITHM.md) (Russian).
 
-1. Start from the official greedy plan.
+1. Start from the official greedy plan. If greedy misses the deadline (never on the course set, possible on a big city scenario), annealing still starts from its stops and greedy is reported as not complete.
 2. Anneal per-van stop sequences with signed quantities (+pickup / −drop). Moves: relocate, swap and reverse inside a route; move or exchange zero-net segments between vans; shift units between visits of one station; split a visit; move part of a pickup→drop pair to another van; and, on medium and hard, ruin & recreate (2% of moves): around one to four nearby stations, remove either every trip (empty van to empty van) that visits them or, half of the time, only the pickup→drop units that touch them (FIFO decomposition of the route; the load between a removed pickup and drop only goes down, so the rest stays feasible), then re-pair the removed pickups and drops by distance, and insert each pair at its cheapest feasible place in any van. This re-pairs sources and sinks freely. Cost: km on the final graph (all closures applied, an upper bound on real km), a 1e-4 tie-break on makespan, and a penalty past the deadline. Temperature falls from 2.0 to 0.02 km. Four restarts are run. Settings were tuned with `python3 -m planner.tune` on a fixed sample (20 easy, 20 medium, 30 hard).
 3. Every leg gets explicit `edge_ids`: the shortest-km path that enters each road strictly before its closure minute (label-setting on km and arrival time).
 4. Each restart is replayed by the official evaluator. The best complete result is kept, and greedy (with its own edges attached) is the floor, so the output is never worse than greedy.
@@ -59,14 +59,33 @@ A leg counts as a reroute when the path a van would choose at departure, knowing
 
 To view a case, run the `visualizer` entry from `.claude/launch.json` (static server on port 8766), open `/visualizer/vizualizator.html`, and load the case, `results/solutions_ours/<id>.json` and `<id>.reroutes.json`.
 
+`Net(case, sources=…)` builds shortest-path rows only from the nodes the solver prices legs from (stations and van starts). Results on the course set are unchanged, and a city graph of a few thousand nodes takes a fraction of a second instead of ~17 s.
+
+## Live re-planning (`live.py`)
+
+A road closes while the vans drive, and nobody knew about it in advance. `replan(case, solution, minute, edge_ids)`:
+
+1. Replays the current plan with the official evaluator and takes each van's state at `minute`: stops done, load, position. A van in the middle of a road finishes that road first.
+2. Adds the closure to the case as an event at `minute`.
+3. Keeps what is done. For the stops left, tries a shorter order (relocate / swap descent within capacity) and gives every leg a new shortest-km path that enters roads only while they are open. Builds the plan with the new order and with the old one.
+4. Replays both with the official evaluator on the case with the new closure and returns the better one, with metrics before and after and a reroute log.
+
+Stops are not moved between vans and amounts stay as planned, so the answer comes in ~15 ms on a hard course case and ~0.3 s on the Kazan graph. If the closed road is the only way to a station, it raises `ValueError` with a message saying so.
+
+```bash
+python3 -m pytest planner/test_live.py -q
+```
+
+The site uses it through `server.py`: `POST /api/replan` (benchmark page: click a road during playback) and `POST /api/replan-map` (city map: click a street; also re-solves the plan for another time of day's traffic).
+
 ## Kazan map integration
 
-Install the map dependencies and run `python -m planner.demo --kazan --seed 42`. The first run needs access to OpenStreetMap. The adapter in `demo.py` uses the graph and nighttime weights from `build_data.py`. [Map setup](../mockup/README.md)
+The map's city presets (`mockup/build_scenarios.py`) and editor scenarios are solved by `bench.solve` on the city's own streets. The Kazan default is `kazan-night` (180 scooters, 20 zones, 4 vans, valid under the course rules). The preset graph keeps, for every pair of stations, the shortest path and a second path that avoids the first one's roads, so a closed street leaves a detour. `<id>.case.json` holds the case and our plans for all four times of day. The 500-scooter Kazan demo (`mockup/build_data.py`) still uses its illustrative networkx plan and is labelled "mock plan" on the map.
 
-The mock scenario has 155 scooters and 142 target spaces. The adapter allocates the remaining 13 target spaces to the railway station (+4), Kazan Federal University (+3), Kozya Sloboda metro station (+3), and Severny Vokzal metro station (+3). This is a scenario assumption.
-
-To connect the UI, map each `zone_node` in `optimized.vans` to its mockup zone index, recover street geometry from each graph edge's `coords`, and emit the existing `trip` and `legs` structures. On a closure, call `replan_remaining` and display the metrics from its result. The current HTML plays the prepared `data.json`. The full Kazan graph still needs an integration run.
+The older library in this folder (`routing.py`, `optimizer.py`, `replan.py`, `demo.py`) was the first planner for the map and is not used by the benchmark solver.
 
 ## Remaining work
 
-Connect the UI closure event and route export, then run the shared benchmark with several seeds. Annealing requires a feasible greedy starting plan. A greedy deadline miss therefore leaves feasibility unresolved. The current neighbourhood preserves pickup–delivery pairs and quantities. Future improvements include changing those pairings and reassigning unfinished jobs if a detour causes a deadline miss.
+- Moving stops between vans when re-planning (annealing on the rest of the plan with the done part fixed), for detours that miss the deadline or a station cut off.
+- A makespan mode: today makespan only breaks ties, so a plan can leave one van driving much longer than the others (`kazan-night`: ~163 min against ~15).
+- Scooter condition in the plan (pick up broken and low-battery scooters, repair and charge them on board).
