@@ -1,138 +1,379 @@
 <!doctype html>
-<html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>QClaude Scenario Editor</title>
-<link rel="stylesheet" href="scenario-tokens.css">
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>QClaude · Scenario editor</title>
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<link rel="stylesheet" href="design/tokens.css" />
+<script src="design/icons.js"></script>
 <style>
-*{box-sizing:border-box}body{margin:0;background:var(--scenario-bg);color:var(--scenario-ink);font:14px/1.45 var(--scenario-font)}
-header,.card{background:var(--scenario-card);box-shadow:var(--scenario-shadow);padding:16px}
-header{display:flex;justify-content:space-between;align-items:center}h1{font-size:20px;margin:0}
-nav{display:flex;gap:16px}a{color:var(--scenario-accent)}
-main{max-width:1040px;margin:auto;padding:16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
-.card{border-radius:var(--scenario-card-radius)}label{display:grid;gap:4px;margin-bottom:12px}
-input,select,textarea,button{font:inherit;color:inherit;border:1px solid var(--scenario-line);background:var(--scenario-fill);border-radius:var(--scenario-input);padding:9px;min-width:0}
-#point-map{height:230px;border-radius:var(--scenario-input);margin:8px 0 16px}textarea{width:100%;min-height:340px;font-family:monospace;resize:vertical}button{cursor:pointer;border-radius:var(--scenario-pill)}
-button[type=submit]{background:var(--scenario-accent);color:var(--scenario-card)}button:disabled{opacity:.5}
-:focus-visible{outline:2px solid var(--scenario-accent);outline-offset:2px}
-[hidden]{display:none!important}.row{display:flex;flex-wrap:wrap;gap:8px}#status{overflow-wrap:anywhere;color:var(--scenario-muted)}#status.error{color:var(--scenario-error)}
-@media(max-width:720px){main{grid-template-columns:1fr}}
-</style>
-<header><h1>Scenario editor</h1><nav><a href="index.html">City map</a><a href="bench.html">Benchmarks</a></nav></header>
-<main>
-<form id="editor" class="card">
-<label>Saved scenario<select id="saved"><option value="">New scenario</option></select></label>
-<label>Scenario ID<input id="sid" value="grid_demo" required pattern="[a-z0-9][a-z0-9_-]{0,79}"></label>
-<label>Mode<select id="mode"><option value="map">Map scenario</option><option value="benchmark">Custom benchmark</option></select></label>
-<label>City<select id="city"><option value="">Synthetic grid</option><option value="kazan">Kazan</option><option value="baltasi">Baltasi</option><option value="yoshkar-ola">Yoshkar-Ola</option><option value="nizhnekamsk">Nizhnekamsk</option><option value="almetyevsk">Almetyevsk</option><option value="elabuga">Elabuga</option></select></label>
-<label>Period<select id="period"><option>morning</option><option>daytime</option><option>evening</option><option>night</option></select></label>
-<label>Scooters<input id="total" type="number" min="150" max="200" required value="180"></label>
-<label>Vans<input id="vans" type="number" min="2" max="5" required value="3"></label>
-<div class="row"><button type="submit" id="generate">Generate and solve</button><label>Import settings<input id="import" type="file" accept=".json,application/json"></label></div>
-<p id="status" role="status"></p>
-<div class="row" id="links" hidden><a id="map">Open map</a><a id="bench">Open benchmark</a></div>
-</form>
-<section class="card"><div id="point-panel" hidden><strong>Add parking on the map</strong><p>Click a location to add a manual parking point.</p><div id="point-map" aria-label="Parking point map"></div></div><label>Scenario settings (JSON)<textarea id="settings" spellcheck="false"></textarea></label></section>
-</main>
-<script>
-const field = id => document.getElementById(id);
-const settings = field("settings");
-const fields = {sid:"id", mode:"mode", city:"city", period:"period"};
-const example = {version:1,id:"grid_demo",mode:"map",city:null,period:"morning",seed:42,
-  grid:{width:4,height:3,step_km:.65},zones:{count:8},scooters:{total:180,imbalance:.25},
-  vans:{count:3,capacity:10,starts:"spread"},traffic:{mode:"model"},weather:{mode:"clear"},closures:[]};
-const centers = {kazan:[49.12,55.79],baltasi:[50.16,56.34],"yoshkar-ola":[47.89,56.63],
-  nizhnekamsk:[51.81,55.64],almetyevsk:[52.30,54.90],elabuga:[52.06,55.76]};
-let pointMap;
-let markers = [];
-function showPoints(spec) {
-  const panel = field("point-panel");
-  panel.hidden = !centers[spec.city] || !window.maplibregl;
-  if (panel.hidden) return;
-  if (!pointMap) {
-    pointMap = new maplibregl.Map({container:"point-map",center:centers[spec.city],zoom:12,
-      style:"https://basemaps.cartocdn.com/gl/positron-gl-style/style.json"});
-    pointMap.on("click", ({lngLat}) => {
-      try {
-        const edited = JSON.parse(settings.value);
-        const points = [...(edited.zones?.points ?? [])];
-        points.push({name:"Zone "+(points.length+1),lon:lngLat.lng,lat:lngLat.lat,type:"residential"});
-        const source = edited.zones?.source === "manual" ? "manual" : "mixed";
-        const count = source === "manual" ? points.length : Math.max(edited.zones?.count ?? 8,points.length);
-        edited.zones = {...edited.zones,source,count,points};
-        show(edited);
-      } catch(e) { status(e.message,true); }
-    });
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); }
+  #map { position: absolute; inset: 0; }
+  .qc-glass { position: absolute; z-index: 2; }
+
+  /* ---------- left panel ---------- */
+  #panel { top: 14px; left: 14px; bottom: 14px; width: 352px; display: flex; flex-direction: column; overflow: hidden; }
+  .head { display: flex; align-items: center; gap: 12px; padding: 16px 14px 10px; }
+  .head .qc-appicon { color: #fff; background: linear-gradient(160deg, #5AC8FA, #007AFF); box-shadow: inset 0 1px 0 rgba(255,255,255,.5); }
+  .head .grow { flex: 1; min-width: 0; }
+  .head .qc-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 13px; border-radius: 99px; color: var(--label);
+    font-size: 13px; font-weight: 600; text-decoration: none; flex: none; transition: transform .2s var(--spring); }
+  .pill:active { transform: scale(.95); }
+  .scroll { flex: 1; overflow-y: auto; padding: 0 14px 14px; overscroll-behavior: contain; }
+  .qc-sect { margin: 16px 4px 7px; }
+  .qc-sect:first-child { margin-top: 4px; }
+  .qc-card + .note { margin-top: 6px; }
+  .note { font-size: 12px; color: var(--label2); padding: 0 6px; line-height: 1.35; }
+  .qc-row { min-height: 46px; padding: 6px 12px; gap: 10px; }
+  .qc-row + .qc-row::before { left: 12px; }
+  .qc-row > label:not(.qc-switch), .qc-row > .lbl { flex: 1; font-size: 15px; }
+  .qc-row.center { justify-content: center; }
+  .qc-row .qc-seg { width: 100%; }
+  .qc-row .qc-seg button { flex: 1; display: inline-flex; justify-content: center; align-items: center; text-align: center; }
+
+  /* fields: same look as the map's city select */
+  .field { font: 600 14px/1.2 var(--font); color: var(--label); border: 0; border-radius: 9px; background: var(--fill); padding: 7px 10px; min-width: 0; }
+  .field:hover { background: var(--fill2); }
+  .field:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+  select.field { appearance: none; -webkit-appearance: none; padding-right: 28px; cursor: pointer;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%233C3C43' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center / 10px 6px, var(--fill); }
+  [data-theme="dark"] select.field { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23EBEBF5' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center / 10px 6px, var(--fill); }
+  input.field[type="text"] { width: 170px; }
+  input.field[type="time"] { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+
+  /* stepper: − value + */
+  .step { display: inline-flex; align-items: center; border-radius: 99px; background: var(--fill); padding: 2px; flex: none; }
+  .step button { width: 32px; height: 30px; border: 0; border-radius: 99px; background: transparent; color: var(--label); font-size: 15px; cursor: pointer;
+    display: grid; place-items: center; }
+  .step button:hover { background: var(--fill2); }
+  .step button:disabled { opacity: .35; cursor: default; background: transparent; }
+  .stepval { width: 48px; border: 0; background: transparent; color: var(--label); text-align: center; padding: 0;
+    font: 600 15px/1 var(--font-num); font-variant-numeric: tabular-nums; }
+  .stepval:focus-visible { outline: 2px solid var(--blue); border-radius: 6px; }
+
+  input[type="range"] { flex: 1; accent-color: var(--blue); min-width: 0; }
+  .val { min-width: 40px; text-align: right; font: 600 14px/1 var(--font-num); font-variant-numeric: tabular-nums; color: var(--label2); }
+
+  details.json summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 12px; font-size: 15px; }
+  details.json summary::-webkit-details-marker { display: none; }
+  details.json summary .chev { margin-left: auto; transition: transform .2s; color: var(--label2); font-size: 13px; }
+  details.json[open] summary .chev { transform: rotate(90deg); }
+  details.json pre { margin: 0 12px 12px; padding: 10px; border-radius: 12px; background: var(--fill); font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+    max-height: 260px; overflow: auto; white-space: pre; user-select: all; }
+  .zones-empty { display: flex; gap: 10px; align-items: center; padding: 12px; font-size: 13px; color: var(--label2); }
+  .zones-empty .qc-sq { color: var(--blue); }
+
+  .foot { padding: 12px 14px 14px; border-top: .5px solid var(--sep); display: flex; flex-direction: column; gap: 8px; }
+  .primary { height: 44px; border: 0; border-radius: 99px; font: 600 15px/1 var(--font); color: #fff; background: var(--blue); cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 4px 14px rgba(0,122,255,.3); transition: transform .2s var(--spring), opacity .2s; }
+  .primary:active { transform: scale(.97); }
+  .primary:disabled { opacity: .45; cursor: default; box-shadow: none; }
+  #status { font-size: 12px; color: var(--label2); text-align: center; min-height: 16px; }
+  #status.err { color: var(--red); }
+
+  /* ---------- map buttons (same as the main map) ---------- */
+  /* the pill and the scale chip sit side by side in a plain wrapper: a glass element nested in another glass element
+     only blurs its parent, not the map, so the chip must not be inside the pill */
+  #mapbar { position: absolute; z-index: 2; left: 380px; right: 110px; bottom: 16px; width: max-content; margin: 0 auto; }
+  #mapctl { position: relative; padding: 6px 8px; display: flex; gap: 6px; align-items: center; border-radius: 99px; }
+  #mapctl .qc-round { width: 36px; height: 36px; background: transparent; color: var(--label); }
+  #mapctl .qc-round:hover { background: var(--fill); }
+  #mapctl .tg.is-on { background: var(--fill2); box-shadow: inset 0 0 0 1px var(--sep); }
+  #mapctl .tgt { font: 700 12px/1 var(--font); }
+  #mapctl .vsep { width: 1px; height: 22px; background: var(--sep); margin: 0 2px; }
+  #compass .qc-ic { transition: transform .15s; }
+  /* scale: a separate chip outside the pill on the right, as on the main map */
+  #scale { position: absolute; left: calc(100% + 10px); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column;
+    align-items: center; gap: 4px; padding: 0 14px; height: 48px; justify-content: center; min-width: 84px; box-sizing: border-box;
+    border-radius: 99px; pointer-events: none; }
+  #scale b { font-size: 12px; font-weight: 600; color: var(--label); font-variant-numeric: tabular-nums; }
+  #scale i { display: block; height: 6px; border: 2px solid var(--label); border-top: 0; border-radius: 0 0 2px 2px; opacity: .8; }
+  .maplibregl-ctrl-attrib { font-size: 10px; }
+
+  @media (max-width: 760px) {
+    #panel { top: auto; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); width: auto;
+      bottom: calc(max(16px, env(safe-area-inset-bottom)) + 62px); max-height: 56dvh; border-radius: 24px; }
+    #mapbar { left: 10px; right: 10px; bottom: max(12px, env(safe-area-inset-bottom)); width: min(100% - 20px, 360px); }
+    #mapctl { justify-content: space-evenly; gap: 0; padding: 4px 2px; }
+    #mapctl .qc-round { width: min(44px, calc((100vw - 24px) / 7)); height: 44px; }
+    #mapctl .vsep, #scale { display: none; }
+    .field { font-size: 16px; }
   }
-  pointMap.resize();
-  if (pointMap.city !== spec.city) pointMap.jumpTo({center:centers[spec.city],zoom:12});
-  pointMap.city = spec.city;
-  markers.forEach(marker => marker.remove());
-  markers = (spec.zones?.points ?? []).filter(p => Number.isFinite(p.lon) && Number.isFinite(p.lat))
-    .map(p => new maplibregl.Marker().setLngLat([p.lon,p.lat]).addTo(pointMap));
-}
-function show(spec) {
-  settings.value = JSON.stringify(spec,null,2);
-  for (const [id,key] of Object.entries(fields)) field(id).value = spec[key] ?? example[key] ?? "";
-  field("vans").value = spec.vans?.count ?? 3;
-  field("total").value = spec.scooters?.total ?? 180;
-  showPoints(spec);
-}
-function status(text, error=false) {
-  field("status").textContent = text;
-  field("status").classList.toggle("error",error);
-}
-async function request(url, options) {
-  const response = await fetch(url,options), data = await response.json();
-  if (!response.ok) throw new Error(data.error || "Request failed");
-  return data;
-}
-async function loadSaved() {
-  const saved = field("saved");
-  const selection = saved.value;
-  saved.length = 1;
-  for (const item of await request("/api/scenarios")) saved.add(new Option(item.id,item.id));
-  saved.value = selection;
-}
-show(example);
-loadSaved().catch(e => status(e.message,true));
-function updateSettings() {
-  const spec = JSON.parse(settings.value);
-  for (const [id,key] of Object.entries(fields)) spec[key] = field(id).value || null;
-  spec.vans = {...spec.vans,count:Number(field("vans").value)};
-  spec.scooters = {...spec.scooters,total:Number(field("total").value)};
-  show(spec);
-}
-for (const id of [...Object.keys(fields),"vans","total"]) field(id).onchange = () => {
-  try { updateSettings(); } catch(e) { status(e.message,true); }
+</style>
+</head>
+<body class="qc">
+<div id="map"></div>
+
+<aside id="panel" class="qc-glass" aria-label="Scenario settings">
+  <div class="head">
+    <div class="qc-appicon"><i data-i="route"></i></div>
+    <div class="grow"><h1 class="qc-h1">Scenario editor</h1><div class="qc-sub" id="sub">New scenario</div></div>
+    <a class="qc-glass pill" id="back" href="index.html" style="position:relative">Map</a>
+  </div>
+  <div class="scroll">
+    <div class="qc-sect">Scenario</div>
+    <div class="qc-card">
+      <div class="qc-row"><label for="city">City</label><select id="city" class="field"></select></div>
+      <div class="qc-row"><label for="name">Name</label><input id="name" class="field" type="text" maxlength="48" placeholder="Evening concert" /></div>
+    </div>
+
+    <div class="qc-sect">Time</div>
+    <div class="qc-card">
+      <div class="qc-row center"><div class="qc-seg" data-k="period">
+        <button data-v="morning">Morning</button><button data-v="daytime">Day</button><button data-v="evening">Evening</button><button data-v="night">Night</button>
+      </div></div>
+      <div class="qc-row"><label for="start">Start time</label><input id="start" class="field" type="time" step="300" /></div>
+    </div>
+    <div class="note" id="deadlineNote"></div>
+
+    <div class="qc-sect">Conditions</div>
+    <div class="qc-card">
+      <div class="qc-row center"><div class="qc-seg" data-k="weather">
+        <button data-v="clear">Clear</button><button data-v="rain">Rain</button><button data-v="snow">Snow</button>
+      </div></div>
+      <div class="qc-row"><span class="lbl">Traffic model</span><label class="qc-switch"><input type="checkbox" id="traffic" aria-label="Traffic model" /><span></span></label></div>
+    </div>
+    <div class="note">Rain slows vans by 15%, snow by 30%. Traffic uses the usual jam factors for the time of day.</div>
+
+    <div class="qc-sect">Fleet</div>
+    <div class="qc-card">
+      <div class="qc-row"><span class="lbl">Vans <span class="qc-sub">· 10 scooters each</span></span>
+        <div class="step" data-k="vans" data-min="2" data-max="15" data-by="1"><button aria-label="Fewer vans">−</button><input class="stepval" inputmode="numeric" /><button aria-label="More vans">+</button></div></div>
+      <div class="qc-row center"><div class="qc-seg" data-k="starts">
+        <button data-v="spread">Spread out</button><button data-v="depot">One depot</button>
+      </div></div>
+    </div>
+
+    <div class="qc-sect">Scooters</div>
+    <div class="qc-card">
+      <div class="qc-row"><span class="lbl">Total</span>
+        <div class="step" data-k="total" data-min="20" data-max="1000" data-by="10"><button aria-label="Fewer scooters">−</button><input class="stepval" inputmode="numeric" /><button aria-label="More scooters">+</button></div></div>
+      <div class="qc-row"><label for="imbalance" class="lbl" style="flex:none">Imbalance</label><input id="imbalance" type="range" min="0" max="60" step="5" /><span class="val" id="imbVal"></span></div>
+    </div>
+    <div class="note">Up to 1000 scooters and 15 vans. Imbalance is the share of scooters parked in the wrong zones at the start.</div>
+
+    <div class="qc-sect">Zones</div>
+    <div class="qc-card">
+      <div class="qc-row"><span class="lbl">Parking zones</span>
+        <div class="step" data-k="zones" data-min="3" data-max="40" data-by="1"><button aria-label="Fewer zones">−</button><input class="stepval" inputmode="numeric" /><button aria-label="More zones">+</button></div></div>
+      <div class="zones-empty"><div class="qc-sq"><i data-i="target"></i></div><div>Zones are taken from the city's parking spots. Placing your own zones on the map comes next.</div></div>
+    </div>
+
+    <div class="qc-sect">Advanced</div>
+    <details class="qc-card json"><summary><i data-i="list"></i>Settings JSON<span class="chev">›</span></summary><pre id="json"></pre></details>
+  </div>
+  <div class="foot">
+    <button class="primary" id="generate" disabled>Generate and solve</button>
+    <div id="status">Solving on the map arrives in the next step</div>
+  </div>
+</aside>
+
+<div id="mapbar">
+<div id="mapctl" class="qc-glass">
+  <button class="qc-round tg" data-k="dim" data-a="2d" data-b="3d" aria-label="2D / 3D view"><span class="tgt">2D</span></button>
+  <button class="qc-round tg" data-k="base" data-a="scheme" data-b="sat" aria-label="Map / satellite"><i data-i="map"></i></button>
+  <button class="qc-round tg" data-k="theme" data-a="light" data-b="dark" aria-label="Light / dark theme"><i data-i="sun"></i></button>
+  <button class="qc-round tg" data-k="graph" data-a="off" data-b="on" aria-label="Street graph: A* nodes and edges"><i data-i="graph"></i></button>
+  <span class="vsep"></span>
+  <button class="qc-round" id="zOut" aria-label="Zoom out"><i data-i="minus"></i></button>
+  <button class="qc-round" id="zIn" aria-label="Zoom in"><i data-i="plus"></i></button>
+  <button class="qc-round" id="compass" aria-label="North up"><i data-i="compass"></i></button>
+</div>
+<div id="scale" class="qc-glass" aria-label="Scale"><b id="scaleTxt">—</b><i id="scaleBar"></i></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const ic = name => QCIcons.ic(name);
+QCIcons.hydrate();
+
+// ---------- map styles: the same basemaps as the main map ----------
+const STYLES = {
+  light: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+  dark: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
+  sat: { version: 8, glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+    sources: { esri: { type: "raster", tileSize: 256, maxzoom: 19,
+      tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+      attribution: "Imagery © Esri, Maxar, Earthstar Geographics" } },
+    layers: [{ id: "esri", type: "raster", source: "esri", paint: { "raster-saturation": -0.2, "raster-brightness-max": 0.85 } }] },
 };
-settings.onchange = () => { try { show(JSON.parse(settings.value)); } catch(e) { status(e.message,true); } };
-field("saved").onchange = async () => {
-  try { const id = field("saved").value; show(id ? (await request("/api/scenario?id="+encodeURIComponent(id))).spec : example); }
-  catch(e) { status(e.message,true); }
+const view = { dim: "2d", base: "scheme", theme: "light", graph: "off" };
+const styleFor = () => view.base === "sat" ? STYLES.sat : STYLES[view.theme];
+const dark = () => view.base === "sat" || view.theme === "dark";
+
+// ---------- settings: one object, saved as a draft per city ----------
+const PERIOD_START = { morning: "07:00", daytime: "12:00", evening: "18:00", night: "23:00" };
+const DEADLINE = { morning: 120, daytime: 120, evening: 120, night: 420 };   // benchmarks_v2 windows, minutes
+const DEFAULTS = { name: "", period: "evening", start: "18:00", weather: "clear", traffic: true,
+  vans: 3, starts: "spread", total: 120, imbalance: 30, zones: 8 };
+const QS = new URLSearchParams(location.search);
+let CITIES = [], city = QS.get("city") || "kazan", S = { ...DEFAULTS };
+const DRAFT = c => "qclaude-editor-draft:" + c;
+const loadDraft = c => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(DRAFT(c)) || "{}") }; } catch (e) { return { ...DEFAULTS }; } };
+const saveDraft = () => { try { localStorage.setItem(DRAFT(city), JSON.stringify(S)); } catch (e) {} };
+
+const slugify = s => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+// the generator's settings format (scenarios/generate.py, docs/SCENARIO_GENERATOR.md)
+function spec() {
+  const [h, m] = S.start.split(":").map(Number);
+  return {
+    version: 1, id: `${city}-${slugify(S.name) || "scenario"}`, name: S.name.trim() || "Untitled scenario",
+    mode: "map", city, period: S.period, start_clock: h * 3600 + m * 60, seed: 42,
+    zones: { source: "osm", count: S.zones },
+    scooters: { total: S.total, imbalance: S.imbalance / 100 },
+    vans: { count: S.vans, capacity: 10, starts: S.starts },
+    traffic: { mode: S.traffic ? "model" : "off" },
+    weather: S.weather === "clear" ? { mode: "clear" } : { mode: "preset", preset: S.weather },
+    closures: [],
+  };
+}
+
+// ---------- panel: state -> controls ----------
+function render() {
+  $("name").value = S.name;
+  $("start").value = S.start;
+  $("traffic").checked = S.traffic;
+  $("imbalance").value = S.imbalance;
+  $("imbVal").textContent = S.imbalance + "%";
+  document.querySelectorAll(".qc-seg[data-k]").forEach(seg => seg.querySelectorAll("button")
+    .forEach(b => b.classList.toggle("on", b.dataset.v === S[seg.dataset.k])));
+  document.querySelectorAll(".step").forEach(st => {
+    const v = S[st.dataset.k], [minus, plus] = st.querySelectorAll("button");
+    st.querySelector(".stepval").value = v;
+    minus.disabled = v <= +st.dataset.min; plus.disabled = v >= +st.dataset.max;
+  });
+  const c = CITIES.find(x => x.slug === city);
+  $("sub").textContent = `${S.name.trim() || "New scenario"} · ${c?.name ?? city}`;
+  $("deadlineNote").textContent = `Vans must finish within ${DEADLINE[S.period] / 60} h — the ${S.period === "daytime" ? "day" : S.period} window of the benchmark.`;
+  $("json").textContent = JSON.stringify(spec(), null, 2);
+  saveDraft();
+}
+const set = (k, v) => { S[k] = v; render(); };
+$("name").oninput = e => set("name", e.target.value);
+$("start").onchange = e => e.target.value && set("start", e.target.value);
+$("traffic").onchange = e => set("traffic", e.target.checked);
+$("imbalance").oninput = e => set("imbalance", +e.target.value);
+document.querySelectorAll(".qc-seg[data-k]").forEach(seg => seg.querySelectorAll("button").forEach(b => b.onclick = () => {
+  if (seg.dataset.k === "period") S.start = PERIOD_START[b.dataset.v];   // a new time of day starts at its usual hour
+  set(seg.dataset.k, b.dataset.v);
+}));
+const clamp = (st, v) => Math.min(+st.dataset.max, Math.max(+st.dataset.min, Math.round(v)));
+document.querySelectorAll(".step").forEach(st => {
+  st.querySelectorAll("button").forEach((b, i) => b.onclick = () => set(st.dataset.k, clamp(st, S[st.dataset.k] + +st.dataset.by * (i ? 1 : -1))));
+  // the value can also be typed: 1000 scooters is too many clicks
+  const inp = st.querySelector(".stepval");
+  inp.onchange = () => set(st.dataset.k, Number.isFinite(+inp.value) && inp.value !== "" ? clamp(st, +inp.value) : S[st.dataset.k]);
+  inp.onkeydown = e => { if (e.key === "Enter") inp.blur(); };
+});
+
+// ---------- map ----------
+// the main map hands over its view and camera (sessionStorage, same key as index.html), and gets them back on "Map"
+const HOP = "qclaude-city-hop";
+let hop = null;
+try { hop = JSON.parse(sessionStorage.getItem(HOP)); sessionStorage.removeItem(HOP); } catch (e) {}
+if (hop?.view) for (const k in view) if (typeof hop.view[k] === "string") view[k] = hop.view[k];
+
+const map = new maplibregl.Map({ container: "map", style: styleFor(), center: hop?.cam?.center ?? [49.12, 55.79], zoom: hop?.cam?.zoom ?? 11,
+  pitch: hop?.cam?.pitch ?? 0, bearing: hop?.cam?.bearing ?? 0, maxPitch: 70, attributionControl: { compact: true } });
+const PAD = () => innerWidth <= 760 ? { left: 20, right: 20, top: 20, bottom: innerHeight * .56 + 90 } : { left: 390, right: 40, top: 40, bottom: 90 };
+
+function syncView() {
+  document.documentElement.dataset.theme = dark() ? "dark" : "light";
+  document.querySelectorAll("#mapctl .tg").forEach(b => {
+    const on = view[b.dataset.k] === b.dataset.b;
+    b.classList.toggle("is-on", on);
+    if (b.dataset.k === "dim") { b.querySelector(".tgt").textContent = on ? "3D" : "2D"; b.setAttribute("aria-label", on ? "Now 3D — switch to 2D" : "Now 2D — switch to 3D"); }
+    if (b.dataset.k === "base") b.innerHTML = ic(on ? "globe" : "map");
+    if (b.dataset.k === "theme") b.innerHTML = ic(on ? "moon" : "sun");
+    b.title = b.getAttribute("aria-label");
+  });
+}
+let dimFromMap = false;
+function setView(k, v) {
+  if (view[k] === v) return;
+  view[k] = v;
+  if (k === "base" || k === "theme") { styleReady = false; map.setStyle(styleFor(), { diff: false }); }
+  if (k === "graph") drawGraph();
+  if (k === "dim" && !dimFromMap) map.easeTo(v === "3d" ? { pitch: 58, bearing: -22, duration: 900 } : { pitch: 0, bearing: 0, duration: 700 });
+  syncView();
+}
+document.querySelectorAll("#mapctl .tg").forEach(b => b.onclick = () => setView(b.dataset.k, view[b.dataset.k] === b.dataset.b ? b.dataset.a : b.dataset.b));
+map.on("pitchend", () => { const want = map.getPitch() > 3 ? "3d" : "2d"; if (view.dim !== want) { dimFromMap = true; setView("dim", want); dimFromMap = false; } });
+$("zIn").onclick = () => map.zoomIn({ duration: 250 });
+$("zOut").onclick = () => map.zoomOut({ duration: 250 });
+$("compass").onclick = () => map.easeTo(Math.abs(map.getBearing()) > .5 ? { bearing: 0 } : { bearing: 0, pitch: 0 });
+// compass follows the bearing; scale bar: a round 1/2/5 × 10^k length that fits in 110 px
+function mapMoved() {
+  const needle = document.querySelector("#compass svg");
+  if (needle) needle.style.transform = `rotate(${-map.getBearing()}deg)`;
+  const lat = map.getCenter().lat, mpp = 40075016.686 * Math.cos(lat * Math.PI / 180) / (512 * 2 ** map.getZoom());   // meters per pixel
+  const max = mpp * 110, p = 10 ** Math.floor(Math.log10(max)), nice = [5, 2, 1].map(k => k * p).find(v => v <= max);
+  $("scaleBar").style.width = Math.round(nice / mpp) + "px";
+  $("scaleTxt").textContent = nice >= 1000 ? `${nice / 1000} km` : `${nice} m`;
+}
+map.on("move", mapMoved); mapMoved();
+
+// street graph (the A* graph of the city file): edges and nodes, as on the main map; redrawn after every style change
+// isStyleLoaded() is false while tiles load, so the style's own "ready" flag is kept here
+let styleReady = false;
+function drawGraph() {
+  if (!styleReady) return;
+  for (const id of ["graph-nodes", "graph-edges"]) if (map.getLayer(id)) map.removeLayer(id);
+  for (const id of ["graph-nodes", "graph-edges"]) if (map.getSource(id)) map.removeSource(id);
+  if (view.graph !== "on" || !cityData) return;
+  const col = dark() ? "rgba(235,235,245,.67)" : "rgba(60,60,67,.47)", node = dark() ? "rgba(235,235,245,.82)" : "rgba(60,60,67,.75)";
+  map.addSource("graph-edges", { type: "geojson", data: { type: "FeatureCollection",
+    features: (cityData.streets || []).map(s => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: s.path } })) } });
+  map.addLayer({ id: "graph-edges", type: "line", source: "graph-edges", layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": col, "line-width": 1.5 } });
+  map.addSource("graph-nodes", { type: "geojson", data: { type: "FeatureCollection",
+    features: (cityData.nodes || []).map(p => ({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: p } })) } });
+  map.addLayer({ id: "graph-nodes", type: "circle", source: "graph-nodes", paint: { "circle-radius": 2.3, "circle-color": node } });
+}
+map.on("style.load", () => { styleReady = true; drawGraph(); });
+syncView();
+
+// fly to the city: zoom out, move, zoom in, keeping pitch and bearing
+let cityData = null;
+async function showCity(fly) {
+  const c = CITIES.find(x => x.slug === city);
+  if (!c) return;
+  cityData = await fetch(c.file).then(r => r.json()).catch(() => null);
+  if (!cityData) return;
+  drawGraph();
+  const pts = cityData.zones.map(z => z.pos), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const cam = map.cameraForBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: PAD(), maxZoom: 15, bearing: map.getBearing() });
+  if (!cam) return;
+  const go = { center: cam.center, zoom: cam.zoom, pitch: map.getPitch(), bearing: map.getBearing() };
+  fly && !matchMedia("(prefers-reduced-motion: reduce)").matches ? map.flyTo({ ...go, duration: 1700, curve: 1.6, essential: true }) : map.jumpTo(go);
+}
+$("city").onchange = e => {
+  city = e.target.value; S = loadDraft(city);
+  history.replaceState(null, "", "?city=" + encodeURIComponent(city));
+  render(); showCity(true);
 };
-field("import").onchange = async e => {
-  try { if (e.target.files[0]) show(JSON.parse(await e.target.files[0].text())); }
-  catch(err) { status(err.message,true); }
-};
-field("editor").onsubmit = async e => {
+
+// back to the main map with the same view and camera
+$("back").onclick = e => {
   e.preventDefault();
-  field("generate").disabled = true;
-  field("links").hidden = true;
-  status("Generating and evaluating…");
-  try {
-    const data = await request("/api/scenario",{method:"POST",headers:{"Content-Type":"application/json"},body:settings.value});
-    const query = "?case="+encodeURIComponent(data.case.id);
-    field("map").href = "index.html"+query;
-    field("bench").href = "bench.html"+query;
-    field("links").hidden = false;
-    status("Complete. "+(data.report.ignored.length ? "Ignored settings: "+data.report.ignored.join(", ") : ""));
-    await loadSaved();
-    field("saved").value = data.case.id;
-  } catch(err) { status(err.message,true); }
-  finally { field("generate").disabled = false; }
+  const c = map.getCenter();
+  try { sessionStorage.setItem(HOP, JSON.stringify({ view: { ...view },
+    cam: { center: [c.lng, c.lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() } })); } catch (e) {}
+  location.href = "index.html?city=" + encodeURIComponent(city);
 };
+
+fetch("cities/index.json").then(r => r.json()).then(list => {
+  CITIES = list;
+  if (!list.some(c => c.slug === city)) city = list[0]?.slug ?? "kazan";
+  $("city").replaceChildren(...list.map(c => new Option(c.name, c.slug)));
+  $("city").value = city;
+  S = loadDraft(city);
+  render();
+  map.once("load", () => showCity(!!hop));
+}).catch(() => { $("status").textContent = "Could not load the city list"; $("status").classList.add("err"); });
 </script>
+</body>
 </html>

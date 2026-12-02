@@ -221,7 +221,10 @@
   #toast .tb { font-size: 14px; color: var(--label); }
 
   /* ---------- player ---------- */
-  #mapctl { left: 380px; right: 398px; bottom: 16px; width: max-content; margin: 0 auto; padding: 6px 8px; display: flex; gap: 6px; align-items: center; border-radius: 99px; }
+  /* the pill and the scale chip sit side by side in a plain wrapper: a glass element nested in another glass element
+     only blurs its parent, not the map, so the chip must not be inside the pill */
+  #mapbar { position: absolute; z-index: 2; left: 380px; right: 398px; bottom: 16px; width: max-content; margin: 0 auto; }
+  #mapctl { position: relative; padding: 6px 8px; display: flex; gap: 6px; align-items: center; border-radius: 99px; }
   #mapctl .round { width: 36px; height: 36px; background: transparent; color: var(--label); }
   #mapctl .round:hover { background: var(--fill); }
   #mapctl .tg.on { background: var(--fill2); box-shadow: inset 0 0 0 1px var(--sep); }
@@ -306,11 +309,11 @@
     #controls .round, #controls .spd button { min-height: 44px; }
     #controls .round { width: 44px; }
     #controls .spd button { min-width: 44px; padding-inline: 3px; }
-    #mapctl {
+    #mapbar {
       left: var(--edge-left); right: var(--edge-right); bottom: var(--edge-bottom);
       width: min(100% - var(--edge-left) - var(--edge-right), 360px);
-      justify-content: space-evenly; gap: 0; padding: 4px 2px;
     }
+    #mapctl { justify-content: space-evenly; gap: 0; padding: 4px 2px; }
     #mapctl .round { width: min(44px, calc((100vw - var(--edge-left) - var(--edge-right) - 4px) / 7)); height: 44px; }
     #mapctl .vsep, #scale { display: none; }
     #toast, #follow { top: calc(var(--edge-top) + 60px); max-width: calc(100% - var(--edge-left) - var(--edge-right)); }
@@ -444,6 +447,7 @@
   <button id="reset" class="round lg" aria-label="Restart"><i data-i="restart"></i></button>
 </div>
 
+<div id="mapbar">
 <div id="mapctl" class="glass">
   <button class="round tg" data-k="dim" data-a="2d" data-b="3d" aria-label="2D / 3D view"><span class="tgt">2D</span></button>
   <button class="round tg" data-k="base" data-a="scheme" data-b="sat" aria-label="Map / satellite"><i data-i="map"></i></button>
@@ -453,7 +457,8 @@
   <button id="zOut" class="round" aria-label="Zoom out"><i data-i="minus"></i></button>
   <button id="zIn" class="round" aria-label="Zoom in"><i data-i="plus"></i></button>
   <button id="compass" class="round" aria-label="North up"><i data-i="compass"></i></button>
-  <div id="scale" class="lg" aria-label="Scale"><b id="scaleTxt">—</b><i id="scaleBar"></i></div>
+</div>
+<div id="scale" class="lg" aria-label="Scale"><b id="scaleTxt">—</b><i id="scaleBar"></i></div>
 </div>
 
 <script>
@@ -743,13 +748,15 @@ const HOP = "qclaude-city-hop";
 function carryView() {
   if (!map) return;
   const c = map.getCenter();
-  try { sessionStorage.setItem(HOP, JSON.stringify({ view: { dim: view.dim, base: view.base, theme: view.theme },
+  try { sessionStorage.setItem(HOP, JSON.stringify({ view: { dim: view.dim, base: view.base, theme: view.theme, graph: view.graph },
     cam: { center: [c.lng, c.lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() } })); } catch (e) {}
 }
+// Editor: opens the scenario editor for the current city with the same view and camera
+document.querySelector(".edbtn").onclick = e => { e.preventDefault(); carryView(); location.href = "scenario.html?city=" + encodeURIComponent(CITY); };
 function takeHop() {
   let h = null; try { h = JSON.parse(sessionStorage.getItem(HOP)); sessionStorage.removeItem(HOP); } catch (e) {}
   if (!h) return null;
-  for (const k of ["dim", "base", "theme"]) if (typeof h.view?.[k] === "string") view[k] = h.view[k];
+  for (const k of ["dim", "base", "theme", "graph"]) if (typeof h.view?.[k] === "string") view[k] = h.view[k];
   syncToggles();
   document.querySelectorAll(".seg[data-k]").forEach(seg => seg.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === view[seg.dataset.k])));
   document.body.classList.toggle("dark", onDarkMap());
