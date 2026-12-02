@@ -283,7 +283,7 @@
     #side, #right {
       display: none; top: calc(var(--edge-top) + 60px); bottom: auto;
       left: var(--edge-left); right: auto; width: min(370px, calc(100% - var(--edge-left) - var(--edge-right)));
-      max-height: calc(100dvh - var(--edge-top) - 60px - var(--edge-bottom) - 118px);
+      max-height: calc(100dvh - var(--edge-top) - 60px - var(--edge-bottom) - 64px);
       z-index: 6; border-radius: 22px; overscroll-behavior: contain;
     }
     #right { left: auto; right: var(--edge-right); }
@@ -292,11 +292,13 @@
     .side-scroll { overscroll-behavior: contain; }
     #side select { font-size: 16px; min-height: 44px; max-width: 100%; }
     #right summary, #side .benchlink, #side .vr { min-height: 44px; }
+    /* phones and tablets: no timeline, playback controls (play, speeds, restart) in the top-right corner */
     #controls {
-      top: auto; left: var(--edge-left); right: var(--edge-right);
-      bottom: calc(var(--edge-bottom) + 58px); gap: 5px; padding: 4px 6px;
+      top: var(--edge-top); bottom: auto; left: auto; right: var(--edge-right);
+      width: max-content; margin: 0; gap: 5px; padding: 4px; z-index: 7;
     }
-    #controls .round, #controls .spd button, #scrub { min-height: 44px; }
+    #scrub { display: none; }
+    #controls .round, #controls .spd button { min-height: 44px; }
     #controls .round { width: 44px; }
     #controls .spd button { min-width: 44px; padding-inline: 3px; }
     #mapctl {
@@ -308,6 +310,13 @@
     #mapctl .vsep, #scale { display: none; }
     #toast, #follow { top: calc(var(--edge-top) + 60px); max-width: calc(100% - var(--edge-left) - var(--edge-right)); }
     #follow button { width: 44px; height: 44px; flex: none; }
+  }
+  /* narrow phones: the panel tabs and the player do not fit in one row, so the player becomes a column on the right */
+  @media (max-width: 600px) {
+    #controls { flex-direction: column; border-radius: 26px; }
+    #controls .spd { flex-direction: column; border-radius: 22px; }
+    #side, #right { z-index: 8; }
+    #toast, #follow { max-width: calc(100% - var(--edge-left) - var(--edge-right) - 64px); left: calc(50% - 30px); }
   }
 </style>
 </head>
@@ -1152,7 +1161,7 @@ function clusterZones(zones) {
 
 // where to fly so the panels do not cover the point
 const PAD = () => compactMap.matches
-  ? { left: 24, right: 24, top: 66, bottom: 145 }
+  ? { left: 24, right: matchMedia("(max-width: 600px)").matches ? 76 : 24, top: 66, bottom: 80 }
   : { left: 380, right: 400, top: 80, bottom: 70 };
 // ---------- map buttons: zoom in / out, compass (north up), scale as text ----------
 function mapControls() {

@@ -451,11 +451,11 @@ def run_one(path):
 def summary(path):
     """Print both tables from a run CSV: mean km / makespan per difficulty, ours vs greedy."""
     rows = list(csv.DictReader(Path(path).open(encoding="utf-8")))
-    titles = {"edge_ids": "Таблица 1 — полные решения (явные edge_ids)",
-              "evaluator_router": "Таблица 2 — только планы остановок (маршрутизатор оценщика)"}
+    titles = {"edge_ids": "Table 1 — complete solutions (explicit edge_ids)",
+              "evaluator_router": "Table 2 — stop plans only (evaluator router)"}
     lines = []
     for table, title in titles.items():
-        lines += [f"\n{title}", "| сложность | метод | complete | ср. км | ср. makespan, мин | ошибки |",
+        lines += [f"\n{title}", "| difficulty | method | complete | mean km | mean makespan, min | errors |",
                   "|---|---|---|---|---|---|"]
         for diff in ("easy", "medium", "hard", "edge"):
             for method in ("greedy", "ours"):
@@ -474,8 +474,8 @@ def summary(path):
     common = [c for c in ours if c in base]
     better = sum(ours[c] < base[c] - 1e-9 for c in common)
     worse = sum(ours[c] > base[c] + 1e-9 for c in common)
-    lines.append(f"\nПо сценариям (edge_ids): короче greedy {better}, равно {len(common) - better - worse}, "
-                 f"длиннее {worse} из {len(common)}")
+    lines.append(f"\nPer scenario (edge_ids): shorter than greedy {better}, equal {len(common) - better - worse}, "
+                 f"longer {worse} of {len(common)}")
     text = "\n".join(lines)
     print(text)
     return text

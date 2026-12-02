@@ -50,8 +50,8 @@ MAX_BODY = 8 * 1024 * 1024
 KAZAN = (49.1221, 55.7887)               # lon, lat of the projection origin
 PERIODS = ("morning", "daytime", "evening", "night")
 START_CLOCK = {"morning": 7, "daytime": 11, "evening": 17, "night": 23}
-KIND_RU = {"residential": "Жилые", "business": "Деловые", "transit": "Транспорт",
-           "leisure": "Отдых", None: "Станции"}
+KIND_NAME = {"residential": "Residential", "business": "Business", "transit": "Transit",
+             "leisure": "Leisure", None: "Stations"}
 SLOTS = ["morning", "day", "evening", "night"]
 
 
@@ -148,7 +148,7 @@ def view(case, out, *, geographic=False):
             continue
         seen.add(key)
         streets.append({"path": [pos[e["from"]], pos[e["to"]]],
-                        "name": e.get("name") if geographic else f"{key[0]}–{key[1]} · {e['distance_km']:.2f} км",
+                        "name": e.get("name") if geographic else f"{key[0]}–{key[1]} · {e['distance_km']:.2f} km",
                         "cls": e.get("class", "medium") if geographic else "medium",
                         "jam": [round(e["travel_minutes"][p] / e["distance_km"] / pace, 2) for p in PERIODS]})
 
@@ -159,7 +159,7 @@ def view(case, out, *, geographic=False):
         for v in r["visits"]:
             drops[v["station_id"]] += v["drop"]
     zones = [{"name": escape(s["name"]) if s.get("name") else f"{s['id']} · {s['node_id']}", "type": s.get("kind") or "station",
-              "district": escape(KIND_RU.get(s.get("kind"), s.get("kind")) or ""),
+              "district": escape(KIND_NAME.get(s.get("kind"), s.get("kind")) or ""),
               "pos": pos[s["node_id"]], "current": s["available"], "target": s["target"],
               "slots": sunflower(pos[s["node_id"]], s["available"] + drops[s["id"]] + 2)}
              for s in case["stations"]]
@@ -281,7 +281,7 @@ def set_summary():
     """Averages over complete solutions per table, difficulty and method from results/ours.csv."""
     path = ROOT / "results" / "ours.csv"
     if not path.is_file():
-        return {"error": "нет results/ours.csv — запустите python3 -m planner.bench run"}
+        return {"error": "no results/ours.csv — run python3 -m planner.bench run"}
     import csv
     import os
     import time as _t
@@ -333,7 +333,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(data)
 
     def end_headers(self):
-        # макет часто меняется: браузер не должен держать старые страницы и данные городов
+        # the mockup changes often: the browser must not keep stale pages and city data
         if not self.path.startswith("/api/"):
             self.send_header("Cache-Control", "no-cache")
         super().end_headers()
@@ -362,7 +362,7 @@ class Handler(SimpleHTTPRequestHandler):
             try:
                 return self._json(200, solve_known(cid) if url.path == "/api/solve" else bench_known(cid))
             except FileNotFoundError:
-                return self._json(404, {"error": f"нет сценария {cid}"})
+                return self._json(404, {"error": f"no scenario {cid}"})
             except (ValueError, KeyError, TypeError, ImportError, OSError) as e:
                 return self._json(400, {"error": str(e)})
         return super().do_GET()
@@ -373,7 +373,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(404, {"error": "not found"})
         n = int(self.headers.get("Content-Length") or 0)
         if n <= 0 or n > MAX_BODY:
-            return self._json(413, {"error": "пустой или слишком большой файл"})
+            return self._json(413, {"error": "empty or too large file"})
         try:
             case = json.loads(self.rfile.read(n).decode("utf-8-sig"))
             if route == "/api/scenario":
@@ -393,7 +393,7 @@ class Handler(SimpleHTTPRequestHandler):
                                         "solution": out["solution"], "report": report})
             return self._json(200, solve_view(case) if route == "/api/solve" else bench_upload(case))
         except (ValueError, KeyError, TypeError) as e:
-            return self._json(400, {"error": f"сценарий не подходит: {e}"})
+            return self._json(400, {"error": f"invalid scenario: {e}"})
 
     def log_message(self, fmt, *args):
         if args and "/api/" in str(args[0]):
@@ -406,7 +406,7 @@ def main():
     ap.add_argument("--host", default="127.0.0.1")
     a = ap.parse_args()
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
-    print(f"http://localhost:{a.port}  (Ctrl+C — стоп)")
+    print(f"http://localhost:{a.port}  (Ctrl+C to stop)")
     srv.serve_forever()
 
 

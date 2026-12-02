@@ -1,11 +1,11 @@
-"""Почасовая погода по сетке точек над Казанью -> mockup/weather.json.
+"""Hourly weather on a grid of points over Kazan -> mockup/weather.json.
 
-Источник — Open-Meteo: бесплатно, без ключа, все точки одним запросом.
+Source: Open-Meteo, free, no key, all points in one request.
 
-Из сетки на странице получаются зоны дождя и снега, они меняются по часам.
-Запуск: .venv/bin/python mockup/weather.py   (нужен только certifi — он ставится вместе с osmnx)
-Для города из cities/: .venv/bin/python mockup/weather.py yoshkar-ola   (или all) -> cities/<город>.weather.json,
-рамка — по зонам и фургонам города с запасом ~3 км.
+The page turns the grid into rain and snow zones that change by the hour.
+Run: .venv/bin/python mockup/weather.py   (needs only certifi, installed with osmnx)
+For a city from cities/: .venv/bin/python mockup/weather.py yoshkar-ola   (or all) -> cities/<city>.weather.json,
+bounds from the city's zones and vans with a ~3 km margin.
 """
 import sys
 import json
@@ -16,16 +16,16 @@ from datetime import datetime
 from pathlib import Path
 
 OUT = Path(__file__).with_name("weather.json")
-# рамка графа дорог Казани с небольшим запасом
+# Kazan road graph bounds with a small margin
 LON0, LON1, LAT0, LAT1 = 48.80, 49.37, 55.65, 55.93
-NX, NY = 7, 5          # 35 точек: шаг ~ 6 км по долготе, 7 км по широте
-HOURS = 48             # прогноз на двое суток вперёд
+NX, NY = 7, 5          # 35 points: ~6 km step in longitude, 7 km in latitude
+HOURS = 48             # forecast two days ahead
 
 KIND = {"none": 0, "rain": 1, "snow": 2, "mix": 3}
 
 
 def city_box(slug):
-    """Рамка города по зонам и маршрутам фургонов из cities/<slug>.json, с запасом ~3 км."""
+    """City bounds from zones and van routes in cities/<slug>.json, with a ~3 km margin."""
     d = json.loads((OUT.parent / "cities" / f"{slug}.json").read_text(encoding="utf-8"))
     pts = [z["pos"] for z in d["zones"]] + [p[:2] for v in d["vans"] for p in v["trip"]]
     lons, lats = [p[0] for p in pts], [p[1] for p in pts]
@@ -42,7 +42,7 @@ def grid():
     return pts
 
 
-try:  # python.org-сборка на macOS не видит системные сертификаты
+try:  # the python.org build on macOS does not see system certificates
     import certifi
     CTX = ssl.create_default_context(cafile=certifi.where())
 except ImportError:
@@ -97,19 +97,19 @@ def main(out_path=None):
     OUT_ = out_path or OUT
     out = {"source": source, "fetched": datetime.now().strftime("%Y-%m-%d %H:%M"),
            "nx": NX, "ny": NY, "bbox": [LON0, LAT0, LON1, LAT1],
-           "fields": ["kind(0 нет,1 дождь,2 снег,3 мокрый снег)", "осадки мм/ч", "t °C", "ветер м/с"],
+           "fields": ["kind(0 none,1 rain,2 snow,3 sleet)", "precip mm/h", "t °C", "wind m/s"],
            "times": times, "hours": hours}
     OUT_.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
     wet = sum(1 for row in hours for c in row if c[0])
-    print(f"{source}: {len(pts)} точек × {len(times)} ч, {times[0]} … {times[-1]}, "
-          f"ячеек с осадками {wet}/{len(pts) * len(times)} -> {OUT_.name} ({OUT_.stat().st_size // 1024} КБ)")
+    print(f"{source}: {len(pts)} points × {len(times)} h, {times[0]} … {times[-1]}, "
+          f"wet cells {wet}/{len(pts) * len(times)} -> {OUT_.name} ({OUT_.stat().st_size // 1024} KB)")
 
 
 def for_city(slug):
-    """Сетка 7×5 для больших рамок, 4×3 для маленьких городов."""
+    """7×5 grid for large bounds, 4×3 for small towns."""
     global LON0, LON1, LAT0, LAT1, NX, NY
     LON0, LON1, LAT0, LAT1 = (round(x, 4) for x in city_box(slug))
-    big = (LON1 - LON0) * 63 > 25            # шире ~25 км
+    big = (LON1 - LON0) * 63 > 25            # wider than ~25 km
     NX, NY = (7, 5) if big else (4, 3)
     main(OUT.parent / "cities" / f"{slug}.weather.json")
 
