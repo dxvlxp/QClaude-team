@@ -637,9 +637,9 @@ document.querySelectorAll(".seg[data-k]").forEach(seg => seg.querySelectorAll("b
 function syncToggles() {
   document.querySelectorAll("#mapctl .tg").forEach(b => {
     const on = view[b.dataset.k] === b.dataset.b;
-    b.classList.toggle("on", on && b.dataset.k !== "dim");
-    // 2D/3D: на кнопке — куда она переключит (в 3D — «2D», в 2D — «3D»)
-    if (b.dataset.k === "dim") { b.querySelector(".tgt").textContent = on ? "2D" : "3D"; b.setAttribute("aria-label", on ? "Перейти в 2D" : "Перейти в 3D"); }
+    b.classList.toggle("on", on);
+    // 2D/3D: на кнопке — текущий режим; в 3D кнопка «нажата» (круглый фон), нажатие возвращает 2D и фон пропадает
+    if (b.dataset.k === "dim") { b.querySelector(".tgt").textContent = on ? "3D" : "2D"; b.setAttribute("aria-label", on ? "Сейчас 3D — вернуться в 2D" : "Сейчас 2D — перейти в 3D"); }
     if (b.dataset.k === "base") b.innerHTML = ic(on ? "globe" : "map");
     if (b.dataset.k === "theme") b.innerHTML = ic(on ? "moon" : "sun");
     b.title = b.getAttribute("aria-label");
