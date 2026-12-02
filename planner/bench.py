@@ -582,8 +582,15 @@ def solve(case, iters=None, seed=None, restarts=RESTARTS, t0=None, t1=None, chai
     t_start = time.perf_counter()
     pb = Problem(case)
     g = B.greedy(case)
-    g_res = B.evaluate(case, g)
-    g_edges = with_edges_from_eval(g, g_res)
+    try:
+        g_res = B.evaluate(case, g)
+        g_edges = with_edges_from_eval(g, g_res)
+    except ValueError as e:
+        # course cases always fit greedy; a bigger city scenario may not (a van past the deadline):
+        # annealing still starts from greedy's stops, and greedy is reported as not complete
+        g_res = {"complete": False, "unmet_target": None, "distance_km": None, "makespan_minutes": None,
+                 "vehicle_minutes": None, "reroute_count": 0, "routes": [], "error": str(e)}
+        g_edges = None
     if isinstance(iters, dict):
         iters = iters.get(case.get("difficulty"))
     rr = RR if rr is None else rr
@@ -592,7 +599,7 @@ def solve(case, iters=None, seed=None, restarts=RESTARTS, t0=None, t1=None, chai
     iters = iters or ITERS.get(case.get("difficulty"), 20000)
     seed = case.get("seed", 0) if seed is None else seed
     start = pb.from_solution(g)
-    method, sol, res = "greedy", g_edges, B.evaluate(case, g_edges)
+    method, sol, res = ("greedy", g_edges, B.evaluate(case, g_edges)) if g_edges else (None, None, None)
     for k in range(restarts):
         routes = anneal(pb, start, iters, seed * 101 + k, t0, t1, rr, mode)
         routes = descend(pb, routes, POLISH if polish is None else polish, seed * 101 + k)
@@ -601,10 +608,12 @@ def solve(case, iters=None, seed=None, restarts=RESTARTS, t0=None, t1=None, chai
             o_res = B.evaluate(case, ours)
         except ValueError:
             continue
-        if score(o_res) < score(res):
+        if res is None or score(o_res) < score(res):
             method, sol, res = "anneal", ours, o_res
             if chain:
                 start = routes
+    if res is None:
+        raise ValueError(g_res["error"])
     return {"method": method, "solution": sol, "result": res, "greedy": g, "greedy_result": g_res,
             "runtime_ms": (time.perf_counter() - t_start) * 1000}
 

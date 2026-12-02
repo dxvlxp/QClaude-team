@@ -662,7 +662,7 @@ function prepData() {
     playBtn.setAttribute("aria-label", "Play");
     document.querySelector(".clockrow .slot").textContent =
       {morning: "Morning", day: "Daytime", evening: "Evening", night: "Night"}[D.plan_slot];
-    document.getElementById("jamNote").textContent = "Travel times use the scenario's traffic settings";
+    document.getElementById("jamNote").textContent = `The plan is solved for ${D.plan_slot} traffic. Pick another time of day to solve it again`;
   }
   D.vans.forEach((v, i) => v.ci = i % 8);
   D.zones.forEach((z, i) => { z.i = i; z.district = z.district ?? districtOf(z.name); });
@@ -820,7 +820,7 @@ async function switchData(slug, scenario = null, push = true) {
   Object.assign(view, VIEW0);
   document.querySelector(".clockrow .slot").innerHTML = LABEL0.slot;
   document.getElementById("jamNote").textContent = LABEL0.jam;
-  D = data; fleetT = null; listSig = {}; LIVE = []; LIVE_BASE = null;
+  D = data; fleetT = null; listSig = {}; LIVE = []; LIVE_BASE = null; PERIOD = null;
   prepData();                                   // a scenario sets its weather, time of day and pauses
   resetTo(0);
   const S = scenario ? null : restoreState();   // a scenario always starts from the beginning
@@ -918,6 +918,7 @@ function setView(k, v) {
   document.querySelectorAll(`.seg[data-k="${k}"] button`).forEach(b => b.classList.toggle("on", b.dataset.v === v));
   if (k === "traffic") document.getElementById("trafficSw").checked = v === "on";
   if (k === "slot" && view.traffic === "off") setView("traffic", "on");
+  if (k === "slot" && map && !liveBusy && liveSource() && D.slots[+v] !== D.plan_slot) replanLive(LIVE, PERIODS[+v]);
   if (k === "wxsync") document.getElementById("wxSync").checked = v === "on";
   if (k === "wx" || k === "wxsync" || k === "wxh") applyWeather();
   document.body.classList.toggle("dark", onDarkMap());
@@ -1655,7 +1656,8 @@ function benchInit() {
 // ---------- live re-planning: click a street on the map to close it from the current minute ----------
 // The server re-plans the scenario from the original plan with all closures made so far (POST /api/replan-map)
 // and sends back the whole map data; the clock stays where it was.
-let LIVE = [], LIVE_BASE = null, liveBusy = false;
+let LIVE = [], LIVE_BASE = null, liveBusy = false, PERIOD = null;   // PERIOD: time of day the plan was solved for, when switched
+const PERIODS = ["morning", "daytime", "evening", "night"];
 function liveSource() {
   if (CASE) return CASE === "upload" ? null : { kind: "case", id: CASE };
   const id = SCENARIO || DEFAULT_SC, it = CITY_SCENARIOS.find(x => x.id === id);
@@ -1678,34 +1680,39 @@ async function closeStreet(i) {
   if (!src) { toast("Not re-planned", "Closing streets works on scenarios solved by our planner. Pick one under City scenario."); return; }
   if (t >= Math.max(...D.vans.map(v => v.end)) - 1) { toast("Not re-planned", "All vans have finished. Restart or move the timeline back, then click the street."); return; }
   if (D.closures.some(c => c.street === st.name && t >= c.t && c.paths.some(p => p.length === st.path.length && p[0][0] === st.path[0][0] && p[0][1] === st.path[0][1]))) return;
-  LIVE_BASE ??= D;
-  return replanLive([...LIVE, { minute: +(t / 60).toFixed(2), street: i }]);
+  return replanLive([...LIVE, { minute: +(t / 60).toFixed(2), street: i }], PERIOD);
 }
-async function replanLive(list) {
-  const was = playing, keepT = t, src = liveSource();
+// list: streets closed so far; period: plan for that time of day's traffic (null: the scenario's own)
+async function replanLive(list, period = PERIOD) {
+  const was = playing, keepT = t, src = liveSource(), prev = D.live?.now ?? { distance_km: D.metrics.distance_km, makespan_minutes: D.metrics.makespan / 60 };
+  LIVE_BASE ??= D;
+  const own = LIVE_BASE.plan_slot === D.slots[PERIODS.indexOf(period)] || !period, newPeriod = period !== PERIOD;
   liveBusy = true; playing = false;
-  toast("Re-planning…", `<b>${D.streets[list.at(-1)?.street]?.name ?? ""}</b> closes at ${fmtClock(D.start_clock + keepT)}`, false, 0);
+  toast("Re-planning…", newPeriod ? `Solving the plan for <b>${period}</b> traffic` : `<b>${D.streets[list.at(-1)?.street]?.name ?? ""}</b> closes at ${fmtClock(D.start_clock + keepT)}`, false, 0);
   try {
     let data;
-    if (list.length) {
-      const r = await fetch("/api/replan-map", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ source: src, closures: list }) });
+    if (list.length || !own) {
+      const r = await fetch("/api/replan-map", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ source: src, closures: list, ...(own ? {} : { period }) }) });
       data = await r.json();
       if (!r.ok || data.error) throw new Error(data.error || r.statusText);
     } else data = LIVE_BASE;
-    LIVE = list;
-    if (!list.length) LIVE_BASE = null;
+    LIVE = list; PERIOD = own ? null : period;
+    if (!list.length && own) LIVE_BASE = null;
     const keep = Object.fromEntries(KEEP.map(k => [k, view[k]])), wx = view.wx, slot = view.slot;
     D = data; fleetT = null; listSig = {};
     prepData();
-    Object.assign(view, keep, { wx, slot });
+    Object.assign(view, keep, { wx, slot: String(D.slots.indexOf(D.plan_slot)) });
     syncViewUI();
     resetTo(keepT); toastShown = true; lastKey = "";
     playing = was; playBtn.innerHTML = ic(playing ? "pause" : "play"); playBtn.setAttribute("aria-label", playing ? "Pause" : "Play");
-    const L = D.live?.closures.at(-1);
-    if (L) toast(`${L.name} closed`, `${liveVans(L)}. Distance ${fmtKm(D.live.planned.distance_km)} → ${fmtKm(D.live.now.distance_km)} km, makespan ${Math.round(D.live.planned.makespan_minutes)} → ${Math.round(D.live.now.makespan_minutes)} min · re-planned in ${D.live.ms} ms`, true, 9000);
+    const L = D.live?.closures.at(-1), now = D.live?.now ?? { distance_km: D.metrics.distance_km, makespan_minutes: D.metrics.makespan / 60 };
+    if (newPeriod) toast(`Plan for ${period ?? D.plan_slot} traffic`, `Solved again by our planner${list.length ? ` with ${list.length} closed street(s)` : ""}: distance ${fmtKm(prev.distance_km)} → ${fmtKm(now.distance_km)} km, makespan ${Math.round(prev.makespan_minutes)} → ${Math.round(now.makespan_minutes)} min. The clock starts at ${fmtClock(D.start_clock)}.`, false, 9000);
+    else if (L) toast(`${L.name} closed`, `${liveVans(L)}. Distance ${fmtKm(D.live.planned.distance_km)} → ${fmtKm(D.live.now.distance_km)} km, makespan ${Math.round(D.live.planned.makespan_minutes)} → ${Math.round(D.live.now.makespan_minutes)} min · re-planned in ${D.live.ms} ms`, true, 9000);
     else toast("Streets reopened", "Back to the original plan.");
   } catch (e) {
     playing = was;
+    if (newPeriod) { view.slot = String(D.slots.indexOf(D.plan_slot)); syncViewUI(); }
     toast("Not re-planned", e.message, false, 8000);
   }
   liveBusy = false;

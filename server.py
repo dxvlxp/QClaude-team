@@ -18,7 +18,9 @@ extra "bench" block: our metrics, greedy metrics and the Solution JSON.
                                 before/after, reroute log (planner/live.py)
   POST /api/replan-map          the same on the city map: body = {source: {kind:
                                 preset|scenario|case, id}, closures: [{minute,
-                                street}]} (street = index in the map's streets);
+                                street}], period?} (street = index in the map's
+                                streets; period = traffic of another time of day:
+                                the plan is solved again for it);
                                 answer = map data of the re-planned scenario + "live" log
 """
 
@@ -396,13 +398,29 @@ def street_edges(case):
     return out
 
 
+@lru_cache(maxsize=16)
+def solved_for(kind, sid, period):
+    """Our plan for a scenario with the travel times of another time of day (same stations, vans and deadline)."""
+    base = preset_case(sid)["case"] if kind == "preset" else solved(sid)[0]
+    # the window of that time of day (the course caps the deadline at the start of the next period)
+    case = dict(base, period=period, deadline_minutes=min(base["deadline_minutes"], bench.B.WINDOWS[period]))
+    case.pop("start_seconds", None)        # the clock starts with that period, not at the scenario's own time
+    if kind == "preset" and period in preset_case(sid).get("solutions", {}):
+        return case, preset_case(sid)["solutions"][period]
+    return case, scenarios.solve(case)["solution"]
+
+
 def map_replan(body):
-    """POST /api/replan-map: close streets on the city map one after another and re-plan after each."""
+    """POST /api/replan-map: close streets on the city map one after another and re-plan after each.
+    With `period`, the plan is first solved for that time of day's traffic."""
     import time as _t
     src, closures = body["source"], body.get("closures") or []
-    kind, sid = src["kind"], src["id"]
-    if not isinstance(closures, list) or not closures or len(closures) > 20:
-        raise ValueError("Send 1–20 closures")
+    kind, sid, period = src["kind"], src["id"], body.get("period")
+    if not isinstance(closures, list) or len(closures) > 20 or (not closures and not period):
+        raise ValueError("Send up to 20 closures, or a time of day")
+    if period is not None and period not in PERIODS:
+        raise ValueError("Unknown time of day")
+    t0 = _t.perf_counter()
     if kind == "preset":
         stored = preset_case(sid)
         case, solution = stored["case"], stored["solution"]
@@ -424,17 +442,20 @@ def map_replan(body):
             render = view
     else:
         raise ValueError("Unknown source")
+    if period and period != case["period"]:
+        case, solution = solved_for(kind, sid, period)
     lines = street_edges(case)
     by_id = {e["id"]: e for e in case["edges"]}
-    log, first, t0 = [], None, _t.perf_counter()
+    log, first = [], None
     with scenarios.limits_for(case):
+        result = bench.B.evaluate(case, solution)
+        first = metrics(result) | {"vehicle_minutes": result["vehicle_minutes"]}
         for c in sorted(closures, key=lambda c: float(c["minute"])):
             street = c["street"]
             if type(street) is not int or not 0 <= street < len(lines):
                 raise ValueError("Unknown street")
             ids = lines[street]
             out = live.replan(case, solution, float(c["minute"]), ids)
-            first = first or out["before"]
             e = by_id[ids[0]]
             log.append({"t": round(float(c["minute"]) * 60, 2), "minute": float(c["minute"]), "street": street,
                         "name": e.get("name") or "Unnamed road", "edge_ids": ids,
@@ -445,7 +466,8 @@ def map_replan(body):
     ms = round((_t.perf_counter() - t0) * 1000)
     data = render(case, {"result": result, "greedy_result": result, "method": "replan", "runtime_ms": ms,
                          "solution": solution})
-    data["live"] = {"closures": log, "planned": first, "now": log[-1]["after"], "ms": ms}
+    data["live"] = {"closures": log, "planned": first, "now": log[-1]["after"] if log else first, "ms": ms,
+                    "period": case["period"]}
     return data
 
 

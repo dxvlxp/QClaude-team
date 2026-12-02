@@ -132,8 +132,16 @@ def build(preset):
     payload.update(city=city["city"], scenario={"name": title, "weather": weather})
     print(key, payload["metrics"])
     # the case and plan behind the map: the server re-plans from them when a street is closed on the map
-    (OUT / f"{key}.case.json").write_text(json.dumps({"case": case, "solution": out["solution"], "slug": slug,
-                                                      "scenario": payload["scenario"]}, ensure_ascii=False), encoding="utf-8")
+    # and our plans for the other times of day: switching traffic on the map shows a plan made for it
+    solutions = {period: out["solution"]}
+    for other in PERIODS:
+        if other != period:
+            alt = bench.solve(dict(case, period=other, deadline_minutes=bench.B.WINDOWS[other]))
+            print(f"  {other}: {alt['result']['distance_km']:.2f} km, makespan {alt['result']['makespan_minutes']:.1f} min")
+            solutions[other] = alt["solution"]
+    (OUT / f"{key}.case.json").write_text(json.dumps({"case": case, "solution": out["solution"], "solutions": solutions,
+                                                      "slug": slug, "scenario": payload["scenario"]}, ensure_ascii=False),
+                                          encoding="utf-8")
     return slug, {"id": key, "name": title, "file": f"cities/scenarios/{key}.json"}, payload
 
 
