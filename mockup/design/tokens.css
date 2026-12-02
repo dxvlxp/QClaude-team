@@ -1,33 +1,33 @@
-/* QClaude Liquid Glass — токены и компоненты.
-   Источник правды: mockup/index.html (стили :root / body.dark). Значения совпадают 1:1.
-   Подключение: <link rel="stylesheet" href="tokens.css">; тёмная тема — data-theme="dark" на <html>
-   или класс .dark на любом контейнере (как body.dark в приложении). Без атрибута тема берётся из системы. */
+/* QClaude Liquid Glass — tokens and components.
+   Source of truth: mockup/index.html (styles :root / body.dark). Values are the same 1:1.
+   Connection: <link rel="stylesheet" href="tokens.css">; dark theme — data-theme="dark" on <html>
+   or class .dark on any container (like body.dark in the appendix). Without an attribute, the topic is taken from the system. */
 
 :root {
-  /* семантика iOS */
+  /* semantics iOS */
   --blue: #007AFF; --green: #34C759; --orange: #FF9500; --red: #FF3B30; --yellow: #FFCC00;
   --surplus: var(--orange); --deficit: var(--blue); --ok: var(--green); --danger: var(--red);
-  /* фургоны: цвет по индексу i % 8 */
+  /* vans: color by index i % 8 */
   --v0: #5856D6; --v1: #30B0C7; --v2: #FF2D55; --v3: #AF52DE; --v4: #A2845E; --v5: #008080; --v6: #C75A96; --v7: #646E82;
-  /* погода */
+  /* weather */
   --rain: #0A84FF; --snow: #5AC8FA; --sleet: #9678FF;
-  /* текст, линии, заливки */
+  /* text, lines, fills */
   --label: #0b0b0f; --label2: rgba(40,40,48,.62); --sep: rgba(60,60,67,.16);
   --fill: rgba(118,118,128,.14); --fill2: rgba(118,118,128,.22);
   --bg: #F2F2F7;
-  /* стекло */
+  /* glass */
   --g-tint: rgba(255,255,255,.30); --g-tint2: rgba(255,255,255,.10);
   --g-rim: rgba(255,255,255,.95); --g-rim2: rgba(255,255,255,.35); --g-glow: rgba(255,255,255,.22);
   --g-hi: rgba(255,255,255,.28);
   --g-shadow: 0 12px 40px rgba(0,0,0,.12), 0 2px 6px rgba(0,0,0,.06);
   --card: rgba(255,255,255,.34); --card-rim: rgba(255,255,255,.7);
   --chip: rgba(255,255,255,.45); --thumb: rgba(255,255,255,.85);
-  /* шрифты */
+  /* fonts */
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   --font-num: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  /* радиусы */
+  /* radii */
   --r-panel: 30px; --r-card: 20px; --r-icon: 14px; --r-sq: 10px; --r-pill: 99px;
-  /* движение */
+  /* movement */
   --spring: cubic-bezier(.3,.7,.3,1.25); --ease-out: cubic-bezier(.2,.8,.2,1);
   color-scheme: light;
 }
@@ -70,12 +70,12 @@
   color-scheme: light;
 }
 
-/* ---------- основа ---------- */
+/* ---------- basis ---------- */
 .qc { font: 15px/1.35 var(--font); letter-spacing: -.01em; color: var(--label); -webkit-font-smoothing: antialiased; }
 .qc-num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .qc-ic { width: 1em; height: 1em; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
-/* ---------- стекло: лёгкий тинт + блик сверху-слева + яркий кант + внутреннее свечение ---------- */
+/* ---------- glass: light tint + highlight from top left + bright edging + internal glow ---------- */
 .qc-glass {
   border-radius: var(--r-panel); color: var(--label);
   background:
@@ -95,7 +95,7 @@
   background: var(--chip); box-shadow: inset 0 1px 0 var(--card-rim), inset 0 0 0 .5px var(--g-rim2); }
 .qc-appicon { width: 46px; height: 46px; border-radius: var(--r-icon); display: grid; place-items: center; font-size: 26px; flex: none; }
 
-/* ---------- текст ---------- */
+/* ---------- text ---------- */
 .qc-h1 { font-size: 20px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; margin: 0; }
 .qc-sub { font-size: 13px; color: var(--label2); }
 .qc-sect { font-size: 13px; font-weight: 600; color: var(--label2); }
@@ -106,7 +106,7 @@
 .qc-pill.is-deficit { background: color-mix(in srgb, var(--deficit) 16%, transparent); color: var(--deficit); }
 .qc-pill.is-surplus { background: color-mix(in srgb, var(--surplus) 18%, transparent); color: var(--surplus); }
 
-/* ---------- плитки метрик ---------- */
+/* ---------- metrics tiles ---------- */
 .qc-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .qc-tile { padding: 11px 13px 12px; }
 .qc-tile .k { display: flex; align-items: center; gap: 6px; color: var(--label2); font-size: 12px; font-weight: 600; }
@@ -114,7 +114,7 @@
 .qc-tile .v { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 22px; font-weight: 700; margin-top: 4px; line-height: 1.1; }
 .qc-tile .v small { font-size: 13px; color: var(--label2); font-weight: 600; }
 
-/* ---------- строки списка (группа в карточке) ---------- */
+/* ---------- list lines (group in card) ---------- */
 .qc-row { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 8px 12px; position: relative; }
 .qc-row + .qc-row::before { content: ""; position: absolute; top: 0; right: 14px; left: 54px; border-top: .5px solid var(--sep); }
 .qc-row .grow { flex: 1; min-width: 0; }
@@ -124,7 +124,7 @@
 .qc-bar { height: 5px; border-radius: 3px; background: var(--fill2); overflow: hidden; }
 .qc-bar i { display: block; height: 100%; border-radius: 3px; background: var(--c, var(--blue)); transition: width .3s var(--ease-out); }
 
-/* ---------- кнопки и переключатели ---------- */
+/* ---------- buttons and switches ---------- */
 .qc-round { width: 42px; height: 42px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; flex: none;
   color: var(--label); background: transparent; font-size: 18px; transition: transform .2s cubic-bezier(.3,.7,.3,1.4), background .2s; }
 .qc-round:hover { background: var(--fill); }
@@ -151,24 +151,24 @@
 .qc-switch input:checked + span::after { transform: translateX(16px); }
 .qc-switch input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
 
-/* ---------- легенда ---------- */
+/* ---------- legend ---------- */
 .qc-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; }
 .qc-legend span { display: flex; align-items: center; gap: 7px; }
 .qc-legend span::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
 .qc-legend.is-lines span::before { width: 14px; height: 4px; border-radius: 2px; }
 
-/* ---------- тост ---------- */
+/* ---------- toast ---------- */
 .qc-toast { display: flex; gap: 12px; align-items: center; padding: 12px 14px; }
 .qc-toast .qc-sq { width: 40px; height: 40px; border-radius: 13px; font-size: 22px; }
 .qc-toast .tt { font-weight: 600; font-size: 15px; display: flex; justify-content: space-between; gap: 12px; }
 .qc-toast .tt small { color: var(--label2); font-weight: 400; font-size: 13px; }
 .qc-toast .tb { font-size: 14px; }
 
-/* ---------- слайды 16:9: все размеры в cqw, слайд масштабируется по ширине ---------- */
+/* ---------- slides 16:9: all sizes in cqw, slide scales in width ---------- */
 .qc-slide { position: relative; aspect-ratio: 16 / 9; width: 100%; max-width: 100%; container-type: inline-size; overflow: hidden;
   border-radius: 14px; background: var(--bg); color: var(--label); font-family: var(--font); letter-spacing: -.01em; isolation: isolate; }
 .qc-slide-in { position: absolute; inset: 0; padding: 5cqw; display: flex; flex-direction: column; gap: 2cqw; }
-/* фон «карта»: мягкие пятна + сетка улиц (работает в обеих темах) */
+/* “map” background: soft spots + street grid (works in both themes) */
 .qc-mapbg { position: absolute; inset: 0; z-index: -1;
   background:
     radial-gradient(40% 55% at 82% 28%, color-mix(in srgb, var(--blue) 22%, transparent), transparent 70%),

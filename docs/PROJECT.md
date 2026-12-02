@@ -1,69 +1,69 @@
-# QClaude — ребалансировка электросамокатов в Казани
+# QClaude — rebalancing of electric scooters in Kazan
 
-Полная документация проекта: задача, как запустить, из чего состоит, какие алгоритмы, библиотеки, сервисы и чужие наработки используются, что проверено и что не сделано.
-Подключение и настройка окружения шаг за шагом — [SETUP.md](SETUP.md). План следующей задачи (генератор сценариев и кастомных бенчмарков) — [SCENARIO_GENERATOR.md](SCENARIO_GENERATOR.md).
-Состояние на 02.12.2026.
+Complete documentation of the project: the task, how to launch it, what it consists of, what algorithms, libraries, services and other people’s developments are used, what has been tested and what has not been done.
+Connecting and setting up your environment step by step — [SETUP.md](SETUP.md). Plan the next task (generator of scenarios and custom benchmark) — [SCENARIO_GENERATOR.md](SCENARIO_GENERATOR.md).
+Status on 02.12.2026.
 
-## Содержание
+## Contents
 
-1. [Задача](#1-задача)
-2. [Быстрый старт](#2-быстрый-старт)
-3. [Структура репозитория](#3-структура-репозитория)
-4. [Как всё связано](#4-как-всё-связано)
-5. [Алгоритмы](#5-алгоритмы)
-6. [Бенчмарк и результаты](#6-бенчмарк-и-результаты)
-7. [Сайт](#7-сайт)
-8. [Библиотеки, сервисы и данные](#8-библиотеки-сервисы-и-данные)
-9. [Чужая функциональность (для слайда)](#9-чужая-функциональность-для-слайда)
-10. [Тесты и проверка](#10-тесты-и-проверка)
-11. [Допущения и ограничения](#11-допущения-и-ограничения)
-12. [Инструменты разработки](#12-инструменты-разработки)
-13. [Что дальше](#13-что-дальше)
-
----
-
-## 1. Задача
-
-Хакатон курса Intro to AI (Иннополис). Ко следующему периоду суток (утро / день / вечер / ночь) нужно перевезти самокаты из зон с избытком в зоны с дефицитом. Фургонов 2–5, каждый вмещает 10 самокатов и выезжает пустым. Самокатов в городе 150–200.
-
-Прототип должен:
-
-1. назначить фургонам остановки и количество самокатов (погрузка / выгрузка), устранить весь дефицит в срок, соблюдать вместимость и **минимизировать общий пробег**;
-2. для каждого фургона выбрать порядок зон и путь по дорогам между остановками с учётом пробок;
-3. смоделировать перекрытие дороги во время рейса и пересчитать оставшийся маршрут.
-
-Метрики для презентации: **makespan** (когда заканчивает последний фургон) и **общий пробег**.
-
-Источники: [HACKATHON_RU.md](../HACKATHON_RU.md) (ТЗ на русском), [Week 14 Lecture Slides.pdf](../Week%2014%20Lecture%20Slides.pdf) (слайды 15–25), правила сравнения — [uniform_rules_for_everyone.txt](uniform_rules_for_everyone.txt).
-
-Сроки: 03.12 до 08:50 — `TeamName.pdf` в Moodle со ссылкой на GitLab; 03.12 с 11:00 — очная защита (10 минут + 5 на вопросы).
+1. [Task](#1-task)
+2. [Quick start](#2-quick-start)
+3. [Repository structure](#3-repository-structure)
+4. [How everything is connected](#4-how-everything-is-connected)
+5. [Algorithms](#5-algorithms)
+6. [benchmark and results](#6-benchmark-and-results)
+7. [Website](#7-website)
+8. [Libraries, services and data](#8-libraries-services-and-data)
+9. [Third-party functionality (for the presentation)](#9-third-party-functionality-for-the-presentation)
+10. [Tests and verification](#10-tests-and-verification)
+11. [Assumptions and Limitations](#11-assumptions-and-limitations)
+12. [Development Tools](#12-development-tools)
+13. [What's next](#13-whats-next)
 
 ---
 
-## 2. Быстрый старт
+## 1. Task
 
-Нужен **Python 3.10+** (проверено на 3.13) и интернет для подложки карты и библиотек с CDN. Для решателя и сервера сторонние пакеты не нужны.
+Hackathon course Intro to AI (Innopolis). By the next period of the day (morning / afternoon / evening / night), scooters need to be transported from areas with excess to areas with shortage. Vans 2–5, each one accommodates 10 scooters and leaves empty. Scooters in the city 150–200.
+
+The prototype should:
+
+1. assign vans stops and number of scooters (loading/unloading), eliminate all shortages on time, maintain capacity and **minimize total distance**;
+2. for each van, select the order of zones and the path along the roads between stops, taking into account traffic jams;
+3. simulate road closures during a trip and recalculate the remaining route.
+
+Metrics for presentation: **makespan** (when the last van finishes) and **total distance**.
+
+Sources: [HACKATHON.md](../HACKATHON.md) (hackathon requirements), [Week 14 Lecture Slides.pdf](../Week%2014%20Lecture%20Slides.pdf) (slides 15–25), comparison rules — [uniform_rules_for_everyone.txt](uniform_rules_for_everyone.txt).
+
+Deadlines: 03.12 up to 08:50 — `TeamName.pdf` in Moodle with reference to GitLab; 03.12 s 11:00 — in-person presentation (10 minutes + 5 to questions).
+
+---
+
+## 2. Quick start
+
+Needed **Python 3.10+** (tested for 3.13) and Internet for map tiles and libraries with CDN. No third-party packages are needed for the solver and server.
 
 ```bash
 python3 server.py
 ```
 
-- http://localhost:8765/bench.html — раздел **Бенчмарк**
-- http://localhost:8765 — раздел **Карта Казани**
+- http://localhost:8765/bench.html — section **benchmark**
+- http://localhost:8765 — section **Kazan map**
 
-Решить один сценарий из консоли:
+Solve one scenario from the console:
 
 ```bash
 python3 -m planner.bench solve benchmarks_v2/cases/hard_daytime_s100.json -o sol.json
 ```
 
-Проверить решение официальным оценщиком:
+Check the solution with an official evaluator:
 
 ```bash
 python3 benchmarks_v2/benchmark.py evaluate benchmarks_v2/cases/hard_daytime_s100.json sol.json
 ```
 
-Прогнать все сценарии (8 процессов, ~15 минут) и вывести таблицы:
+Run all scenarios (8 processes, ~15 minutes) and display tables:
 
 ```bash
 python3 -m planner.bench run --out results/ours.csv --solutions results/solutions_ours
@@ -73,7 +73,7 @@ python3 -m planner.bench run --out results/ours.csv --solutions results/solution
 python3 -m planner.bench summary results/ours.csv
 ```
 
-Пересобрать данные карты Казани (нужен `.venv` с OSMnx, см. [§8](#8-библиотеки-сервисы-и-данные)):
+Re-compile Kazan map data (need `.venv` s OSMnx, cm. [§8](#8-libraries-services-and-data)):
 
 ```bash
 .venv/bin/python mockup/build_data.py
@@ -85,255 +85,255 @@ python3 mockup/weather.py
 
 ---
 
-## 3. Структура репозитория
+## 3. Repository structure
 
-| Путь | Что это | Автор |
+| Path | What is this | Author |
 |---|---|---|
-| `server.py` | локальный сервер: раздаёт `mockup/`, решает сценарии, отдаёт API | наша команда |
-| `planner/bench.py` | **решатель бенчмарка**: отжиг + пути с учётом времени перекрытий, выдача Solution JSON, массовый прогон, сводка | наша команда |
-| `planner/test_bench.py` | тесты решателя (контрольные сценарии, выигрыш у greedy, перекрытия) | наша команда |
-| `planner/routing.py`, `optimizer.py`, `replan.py`, `demo.py`, `test_planner.py` | библиотека планировщика: A*, жадное распределение, SA, перепланирование после перекрытия, демо | участник LLIuLLIyJIuku |
-| `planner/README.md` | описание планировщика (англ.) | LLIuLLIyJIuku + раздел про `bench.py` |
-| `mockup/bench.html` | сайт: раздел **Бенчмарк** | наша команда |
-| `mockup/index.html` | сайт: раздел **Карта Казани** (весь интерактивный макет) | наша команда |
-| `mockup/build_data.py` | строит `data.json`: граф улиц Казани из OSM, 20 зон, 5 фургонов, пробки, демо-план и ДТП | наша команда |
-| `mockup/data.json` | готовые данные карты (чтобы смотреть без Python-зависимостей) | генерируется |
-| `mockup/build_city.py` | данные карты для города: парковки и районы из OSM, самокаты, фургоны → `mockup/cities/<город>.json` | наша команда |
-| `mockup/cities/` | собранные города и список для селекта (`index.json`) | генерируется |
-| `mockup/design/` | дизайн-система для презентации: `tokens.json`, `tokens.css`, `icons.js`, `DESIGN.md` (для ИИ), витрина `index.html` с компонентами и 6 макетами слайдов → http://localhost:8765/design/ | наша команда |
-| `mockup/weather.py`, `weather.json` | почасовой прогноз по сетке 7×5 точек над Казанью | наша команда |
-| `mockup/README.md` | описание сайта и макета | наша команда |
-| `benchmarks_v2/` | **общий бенчмарк курса**: 1000 сценариев, оценщик, greedy, генератор, эталоны | другая команда (общий бенчмарк) |
-| `visualizer/vizualizator.html`, `VIZUALIZATOR_GUIDE.md` | общий визуализатор решений | другая команда |
-| `docs/uniform_rules_for_everyone.txt` | единые правила сравнения результатов | общий документ курса |
-| `docs/benchmark_results.md` | наши таблицы результатов на всём наборе | генерируется из прогона |
-| `docs/PROJECT.md` | этот документ | |
-| `docs/SETUP.md` | как подключить и запустить: установка, сборка данных, сервисы, частые проблемы | |
-| `docs/SCENARIO_GENERATOR.md` | план генератора сценариев и своих (кастомных) бенчмарков — для следующего участника | |
-| `results/` | `ours.csv` и `summary.md` прогона (в репо, их читает «Весь набор» на `bench.html`); 1000 Solution JSON и лог — в `.gitignore` | генерируется |
-| `.claude/tasks/*.md` | рабочие планы: `scooter-rebalancing.md`, `cities.md`, `scenario-generator.md` | |
-| `.claude/launch.json` | запуск сервера для превью в Claude Code | |
+| `server.py` | local server: distributes `mockup/`, solves scenarios, gives API | our team |
+| `planner/bench.py` | **benchmark solver**: annealing + paths taking into account closures time, delivery Solution JSON, mass run, summary | our team |
+| `planner/test_bench.py` | solver tests (control scenarios, gains from greedy, closures) | our team |
+| `planner/routing.py`, `optimizer.py`, `replan.py`, `demo.py`, `test_planner.py` | scheduler library: A*, greedy distribution, SA, re-planning after closures, demo | participant LLIuLLIyJIuku |
+| `planner/README.md` | description of the scheduler.) | LLIuLLIyJIuku + section about `bench.py` |
+| `mockup/bench.html` | website: section **benchmark** | our team |
+| `mockup/index.html` | website: section **Kazan map** (entire interactive layout) | our team |
+| `mockup/build_data.py` | builds `data.json`: graph of Kazan streets from OSM, 20 zones, 5 vans, traffic, demo plan and accidents | our team |
+| `mockup/data.json` | ready-made map data (to view without Python-dependencies) | generated |
+| `mockup/build_city.py` | map data for the city: parking zones and areas from OSM, scooters, vans → `mockup/cities/<city>.json` | our team |
+| `mockup/cities/` | collected cities and list for selection (`index.json`) | generated |
+| `mockup/design/` | design system for presentation: `tokens.json`, `tokens.css`, `icons.js`, `DESIGN.md` (for AI), showcase `index.html` with components and 6 slide layouts → http://localhost:8765/design/ | our team |
+| `mockup/weather.py`, `weather.json` | hourly grid forecast 7×5 points over Kazan | our team |
+| `mockup/README.md` | description of the site and layout | our team |
+| `benchmarks_v2/` | **general course benchmark**: 1000 scenarios, evaluator, greedy, generator, standards | another team (general benchmark) |
+| `visualizer/vizualizator.html`, `VIZUALIZATOR_GUIDE.md` | general solution visualizer | another team |
+| `docs/uniform_rules_for_everyone.txt` | uniform rules for comparing results | general course document |
+| `docs/benchmark_results.md` | our results tables for the entire set | generated from run |
+| `docs/PROJECT.md` | this document | |
+| `docs/SETUP.md` | how to connect and run: installation, data collection, services, common problems | |
+| `docs/SCENARIO_GENERATOR.md` | plan for a scenario generator and your own (custom) benchmark - for the next participant | |
+| `results/` | `ours.csv` and `summary.md` runs (in the repo, they are read by "The whole set" on `bench.html`); 1000 Solution JSON and log - in `.gitignore` | generated |
+| `.claude/tasks/*.md` | work plans: `scooter-rebalancing.md`, `cities.md`, `scenario-generator.md` | |
+| `.claude/launch.json` | launching the server for preview in Claude Code | |
 
 ---
 
-## 4. Как всё связано
+## 4. How everything is connected
 
 ```
-                Case JSON (benchmarks_v2/cases или свой файл)
+                Case JSON (benchmarks_v2/cases or your file)
                                   │
                                   ▼
-  planner/bench.py ── solve(): greedy бенчмарка → отжиг ×4 (+ ruin & recreate) → пути с edge_ids
+  planner/bench.py ── solve(): greedy benchmark → annealing ×4 (+ ruin & recreate) → ways with edge_ids
                                   │
                                   ▼
-  benchmarks_v2/benchmark.py ── evaluate(): официальная проверка каждого варианта,
-                                  │          остаётся лучший (никогда не хуже greedy)
+  benchmarks_v2/benchmark.py ── evaluate(): official verification of each option,
+                                  │          remains the best (never worse greedy)
                  ┌────────────────┼──────────────────────────┐
                  ▼                ▼                          ▼
         Solution JSON     server.py /api/bench        server.py /api/solve
-   (для визуализатора     → mockup/bench.html         → mockup/index.html?case=<id>
-      и оценщика)           раздел «Бенчмарк»           сценарий поверх Казани
+   (for visualizer     → mockup/bench.html         → mockup/index.html?case=<id>
+      and evaluator) section “benchmark” scenario on top of Kazan
 
   mockup/build_data.py (OSMnx) ── data.json ──┐
-  mockup/weather.py (Open-Meteo) ── weather.json ──┴──► mockup/index.html  раздел «Карта Казани»
-  mockup/build_scenarios.py ── cities/scenarios/<id>.json (+ .case.json) ──┘  пресеты, решённые bench.py
+  mockup/weather.py (Open-Meteo) ── weather.json ──┴──► mockup/index.html  section “Map of Kazan”»
+  mockup/build_scenarios.py ── cities/scenarios/<id>.json (+ .case.json) ──┘  presets, solved bench.py
 
-  Перекрытие во время рейса (клик на странице или на карте):
-  план + минута + дорога ─► planner/live.py replan() ─► новый план от этой минуты ─► evaluate()
-                             (/api/replan — бенчмарк, /api/replan-map — карта)
+  Closures during a trip (click on the page or map):
+  plan + minute + road ─► planner/live.py replan() ─► new plan from now on ─► evaluate()
+                             (/api/replan — benchmark, /api/replan-map — map)
 ```
 
-API сервера (`server.py`, только стандартная библиотека Python, слушает 127.0.0.1):
+API servers (`server.py`, standard library only Python, listens 127.0.0.1):
 
-| Запрос | Ответ |
+| Request | Answer |
 |---|---|
-| `GET /api/cases` | список сценариев из `benchmarks_v2/cases` с уровнем сложности |
-| `GET /api/bench?case=<id>` / `POST /api/bench` (тело — Case JSON) | сценарий, координаты узлов, проигрыш нашего решения оценщиком (маршруты, проезды, остановки), метрики greedy, Solution JSON |
-| `GET /api/summary` | итог по всему набору из `results/ours.csv` |
-| `GET /api/solve?case=<id>` / `POST /api/solve` | то же решение, переведённое в формат `data.json` для карты Казани |
-| `POST /api/replan` `{case_id \| case, solution?, minute, edge_ids}` | перекрытие во время рейса: новый план от минуты `minute`, проигрыш оценщиком, метрики до/после, журнал ⟳ |
-| `POST /api/replan-map` `{source: {kind, id}, closures: [{minute, street}], period?}` | то же для карты города: все перекрытия по очереди от исходного плана (или от плана для другого времени суток `period`), ответ — данные карты и журнал |
+| `GET /api/cases` | list of scenario from `benchmarks_v2/cases` with difficulty level |
+| `GET /api/bench?case=<id>` / `POST /api/bench` (body — Case JSON) | scenario, coordinates of nodes, loss of our solution by the evaluator (routes, passages, stops), metrics greedy, Solution JSON |
+| `GET /api/summary` | total for the entire set of `results/ours.csv` |
+| `GET /api/solve?case=<id>` / `POST /api/solve` | the same solution translated into format `data.json` for Kazan map |
+| `POST /api/replan` `{case_id \| case, solution?, minute, edge_ids}` | closures during the trip: new plan from the minute `minute`, loss by evaluator, before/after metrics, log ⟳ |
+| `POST /api/replan-map` `{source: {kind, id}, closures: [{minute, street}], period?}` | the same for the city map: all closures in turn from the original plan (or from the plan for a different time of day `period`), answer - map data and log |
 
-Решения сценариев из набора кэшируются в памяти сервера (64 последних). Тело POST — до 8 МБ.
-
----
-
-## 5. Алгоритмы
-
-Все алгоритмы — из курса Intro to AI: поиск путей (Dijkstra / A*), жадная эвристика, имитация отжига (simulated annealing). **Полное описание по шагам — [ALGORITHM.md](ALGORITHM.md).**
-
-### 5.1. Решатель бенчмарка — `planner/bench.py`
-
-Работает прямо в единицах бенчмарка: км и минуты, время на погрузку 0.
-
-**Представление решения.** Для каждого фургона — последовательность остановок `(станция, q)`, где `q > 0` — забрать, `q < 0` — выгрузить. Пар «откуда → куда» нет: отжиг сам решает, кто кому везёт, склеивает мелкие рейсы до 10 самокатов и чередует погрузки и выгрузки. Соседние остановки на одной станции сливаются. Допустимость: загрузка на каждом шаге от 0 до 10, в конце 0. Забирают только на станциях с избытком, выгружают только на станциях с дефицитом, поэтому сток станции не уходит в минус при любом порядке.
-
-**Шаги:**
-
-1. **Старт** — решение greedy из `benchmarks_v2/benchmark.py` (на наборе всегда полное).
-2. **Отжиг**, ходы:
-   - перенос, обмен, разворот отрезка внутри маршрута;
-   - перенос отрезка с нулевым итогом загрузки (целый рейс) в другой фургон или в другое место;
-   - обмен такими отрезками между фургонами;
-   - перенос части самокатов между визитами одной станции;
-   - разбиение визита на два;
-   - перенос части пары «забрать → выгрузить» в другой фургон;
-   - **ruin & recreate** (на medium и hard, 2% ходов): вокруг 1–4 соседних станций убрать целые рейсы (от пустого фургона до пустого) или только пары «забрал → отвёз», которые их касаются; заново спарить погрузки и выгрузки по расстоянию и вставить каждую пару в самое дешёвое допустимое место любого фургона. Это ход внутри отжига (крупное соседство), а не отдельный алгоритм.
-
-   Стоимость: суммарный км по графу **после всех перекрытий** (это верхняя оценка настоящего пробега) + `1e-4 × makespan` (только разрешает ничьи) + штраф 100 км за минуту опоздания. Температура падает геометрически от 2,0 до 0,02 км. Итераций: easy 30 000, medium 150 000, hard 250 000; **4 перезапуска** с разными seed. Кратчайшие пути считаются только от станций и стартов фургонов (`Net(case, sources=…)`), поэтому решатель справляется и с графом города в несколько тысяч узлов.
-3. **Пути с `edge_ids`** (`Net.leg`). Для каждого участка ищется кратчайший **по км** путь, на котором каждая дорога въезжается строго раньше её минуты перекрытия. Поиск — по меткам «км, время прибытия» с отбрасыванием доминируемых меток; это точно, потому что перекрытия постоянные. После последнего перекрытия берётся заранее посчитанный путь по итоговому графу.
-4. **Выбор.** Каждый из 4 вариантов проигрывается официальным `evaluate`. Остаётся лучший по порядку: complete → км → makespan. Greedy (с его же путями, превращёнными в `edge_ids`) — нижняя граница, поэтому результат никогда не хуже greedy.
-
-Почему пути по км, а не по времени: цель ТЗ — пробег, а срок с большим запасом (не меньше 180 минут при makespan около часа). Оценщик без `edge_ids` выбирает самый быстрый путь, поэтому во второй таблице км чуть больше.
-
-### 5.2. Библиотека планировщика — `planner/` (LLIuLLIyJIuku)
-
-- `routing.py` — `Router`: A* по времени с эвристикой «евклидово расстояние × минимальные секунды на единицу длины», Dijkstra для проверки, запрет перекрытых рёбер.
-- `optimizer.py` — `greedy` (распределение перевозок по фургонам), `evaluate` (метры и makespan), `optimize` — SA, переставляющий целые перевозки.
-- `replan.py` — `replan_remaining`: пересчёт оставшегося плана после перекрытия.
-- `demo.py` — офлайн-пример (greedy 19,25 км → SA 16,73 км) и вариант на графе Казани (`--kazan`).
-
-Единицы — метры и секунды, `service = 90` с. Для бенчмарка не используется напрямую (там свои единицы и семантика перекрытий), но это основа для живого перепланирования на защите.
-
-### 5.3. Планы на карте города
-
-- **Пресеты** (`mockup/build_scenarios.py`) решаются нашим `bench.solve` на графе улиц города. Пресет Казани по умолчанию — `kazan-night` «Night rebalancing · 180 scooters, 4 vans»: 20 реальных зон из OSM, 180 самокатов, 103 перевезти, проходит проверку курса (`validate_case`). Граф пресета — кратчайшие пути между станциями **плюс второй путь в обход первого**, чтобы у перекрытия всегда был объезд. Рядом с картой лежит `<id>.case.json`: Case и наши планы на все 4 времени суток (ночь 173,3 км / 163 мин, утро 185,1 / 138, день 173,3 / 204, вечер 183,3 / 243). Пересобрать один пресет: `python3 -B -m mockup.build_scenarios kazan-night`.
-- **Сценарии редактора** решаются тем же решателем при сохранении (лимиты редактора — `scenarios.limits_for`).
-- **Иллюстративное демо** (`mockup/build_data.py`, `cities/<city>.json`) — моковый жадный план на Dijkstra из networkx, 500 самокатов, 8 фургонов. Оставлено как витрина масштаба, в списке подписано «mock plan».
-
-### 5.4. Перепланировка во время рейса — `planner/live.py`
-
-`replan(case, solution, minute, edge_ids)` — дорога закрывается в минуту `minute`, когда фургоны уже едут:
-
-1. Текущий план проигрывается официальным `evaluate`; для каждого фургона берётся состояние в эту минуту: какие остановки сделаны, сколько самокатов в кузове, где он. Фургон посреди дороги доезжает её до конца (развернуться нельзя).
-2. Перекрытие добавляется в Case событием в эту минуту (прошлые перекрытия остаются).
-3. Сделанное не меняется. Для оставшихся остановок ищется более короткий порядок (перестановки с учётом вместимости), у каждого участка — новый кратчайший по км путь, въезжающий на дорогу только до её закрытия (`Net.leg`). Строятся два варианта (новый порядок и прежний), остаётся лучший.
-4. Склеенный план (до минуты — как был, после — новый) проверяется официальным `evaluate` на Case с новым перекрытием. Ответ: новый Case и решение, метрики до/после, журнал ⟳ для визуализатора.
-
-Если перекрытие — единственный подъезд к зоне, план не меняется, ответ объясняет почему. На hard-сценарии пересчёт ~15 мс, на графе Казани ~0,3 с.
+Scenario solutions from the set are cached in server memory (64 the latter). Body POST — up to 8 MB.
 
 ---
 
-## 6. Бенчмарк и результаты
+## 5. Algorithms
 
-**Формат сценария** (`benchmarks_v2`, версия 2): узлы `{id, x_km, y_km}` (у контрольных сценариев координат нет), направленные дороги `{id, from, to, distance_km, travel_minutes{morning, daytime, evening, night}}`, станции `{id, node_id, kind, available, target}`, фургоны `{id, start_node_id, capacity: 10, initial_load: 0}`, перекрытия `{at_minute, edge_ids}`, `period`, `deadline_minutes`.
+All algorithms are from the course Intro to AI: finding ways (Dijkstra / A*), greedy heuristics, simulated annealing (simulated annealing). **Full description step by step — [ALGORITHM.md](ALGORITHM.md).**
 
-**Формат решения**: строго `{"routes": [{"truck_id", "stops": [{"station_id", "pickup", "drop", "edge_ids"}]}]}`. На остановке сначала выгрузка, потом погрузка. Подробно — [VIZUALIZATOR_GUIDE.md](../visualizer/VIZUALIZATOR_GUIDE.md).
+### 5.1. benchmark solver — `planner/bench.py`
 
-**Набор**: 1000 сценариев — 331 easy (8 узлов, 2 фургона), 330 medium (24 узла, 3 фургона), 330 hard (64 узла, 5 фургонов), 9 контрольных `edge_*`. Перекрытия в минуты 1–7.
+Works directly in benchmark units: km and minutes, loading time 0.
 
-**Правила сравнения** ([uniform_rules_for_everyone.txt](uniform_rules_for_everyone.txt)): основная таблица — с явными `edge_ids`, отдельная подписанная — без них (пути выбирает оценщик); таблицы не смешивать; сначала complete, затем `distance_km` и `makespan_minutes`.
+**Solution Presentation.** For each van - the sequence of stops `(station, q)`, where `q > 0` — pick up, `q < 0` — unload. There are no “from → where” pairs: annealing itself decides which sources supply which destinations, combines smaller trips into loads of up to 10 scooters and alternates between loading and unloading. Adjacent stops at the same station merge. Acceptability: loading at every step from 0 up to 10, at the end 0. They pick up only at stations with a surplus, unload only at stations with a deficit, so the station’s flow does not go into the minus in any order.
 
-**Результаты** (средние по полным решениям, подробно — [benchmark_results.md](benchmark_results.md)):
+**Steps:**
 
-| Сложность | complete | greedy, км | наш, км | Δ | greedy, мин | наш, мин |
+1. **Start** — greedy solution from `benchmarks_v2/benchmark.py` (the set is always full).
+2. **Annealing**, moves:
+   - transfer, exchange, reversal of a segment within a route;
+   - transferring a segment with a zero load total (an entire trip) to another van or to another location;
+   - exchange of such segments between vans;
+   - transferring some scooters between visits to one station;
+   - splitting the visit into two;
+   - transferring part of the “pick up → unload” pair to another van;
+   - **ruin & recreate** (on medium and hard, 2% moves): around 1–4 remove entire trips from neighboring stations (from empty van to empty) or only “pick up → drop off” pairs that concern them; re-pair the loads and unloads by distance and insert each pair into the cheapest allowable space on any van. This is a move within annealing (large neighborhood), not a separate algorithm.
+
+   Cost: total km according to the graph **after all the closures** (this is the upper estimate of the actual distance) + `1e-4 × makespan` (only resolves draws) + penalty 100 km per minute late. The temperature drops geometrically from 2,0 up to 0,02 km. Iterations: easy 30 000, medium 150 000, hard 250 000; **4 restart** with different seed. The shortest routes are calculated only from stations and van starts (`Net(case, sources=…)`), Therefore, the solver can cope with a city graph of several thousand nodes.
+3. **Ways with `edge_ids`** (`Net.leg`). For each section, the shortest one is found **by km** a path on which each road is entered strictly before its minute of closure. Search - by tags “km, time of arrival” with discarding dominated tags; this is accurate, because the closures are permanent. After the last closures, a pre-calculated path along the final graph is taken.
+4. **Choice.** Each of 4 options are lost to the official `evaluate`. The best one remains in order: complete → km → makespan. Greedy (with his own paths turned into `edge_ids`) — lower bound, so the result is never worse greedy.
+
+Why are the routes by km, and not by time: the purpose of the technical specification is distance, and the period is with a large margin (no less 180 minutes at makespan about an hour). evaluator without `edge_ids` chooses the fastest path, so the second table has a little more km.
+
+### 5.2. Scheduler library — `planner/` (LLIuLLIyJIuku)
+
+- `routing.py` — `Router`: A* by time with the heuristic “Euclidean distance × minimum seconds per unit length», Dijkstra for checking, prohibition of closuresped edges.
+- `optimizer.py` — `greedy` (distribution of transportation by vans), `evaluate` (meters and makespan), `optimize` — SA, rearranging entire shipments.
+- `replan.py` — `replan_remaining`: recalculation of the remaining plan after closures.
+- `demo.py` — offline example (greedy 19,25 km → SA 16,73 km) and an option on the Kazan graph (`--kazan`).
+
+Units are meters and seconds, `service = 90` s. It is not directly used for the benchmark (it has its own units and semantics of closures), but it is the basis for live replanning on defense.
+
+### 5.3. Plans on the city map
+
+- **Presets** (`mockup/build_scenarios.py`) are decided by our `bench.solve` on the city street graph. Kazan preset by default — `kazan-night` «Night rebalancing · 180 scooters, 4 vans»: 20 real zones from OSM, 180 scooters, 103 transport, undergoing course verification (`validate_case`). Preset graph - shortest paths between stations **plus a second path that bypasses the first**, so that the closures always has a detour. Next to the map is `<id>.case.json`: Case and our plans for everything 4 time of day (night 173,3 km / 163 min, morning 185,1 / 138, day 173,3 / 204, evening 183,3 / 243). Rebuild one preset: `python3 -B -m mockup.build_scenarios kazan-night`.
+- **Editor scenario** are solved by the same solver when saving (editor limits — `scenarios.limits_for`).
+- **Illustrative demo** (`mockup/build_data.py`, `cities/<city>.json`) — mock greedy plan on Dijkstra from networkx, 500 scooters, 8 vans. Left as a scale display, listed signed «mock plan».
+
+### 5.4. Rearrangement during the trip — `planner/live.py`
+
+`replan(case, solution, minute, edge_ids)` — the road closes in a minute `minute`, when the vans are already moving:
+
+1. The current plan is losing to the official `evaluate`; For each van, the state at this minute is taken: what stops have been made, how many scooters are in the back, where it is. A van in the middle of the road reaches the end (you can't turn around).
+2. The closures is added to Case event at this moment (past closures remain).
+3. What has been done does not change. For the remaining stops, a shorter order is sought (permutations taking into account capacity), for each section there is a new shortest route in km, entering the road only before it is closed (`Net.leg`). Two options are being built (new order and old), the best one remains.
+4. The glued plan (up to a minute - as it was, after - new) is checked by the official `evaluate` on Case with new closures. Answer: new Case and solution, before/after metrics, log ⟳ for visualizer.
+
+If the slab is the only access to the zone, the plan does not change, the answer explains why. On hard-scenarios recount ~15 MS, on graph Kazan ~0,3 s.
+
+---
+
+## 6. benchmark and results
+
+**scenario Format** (`benchmarks_v2`, version 2): nodes `{id, x_km, y_km}` (control scenarios have no coordinates), directed roads `{id, from, to, distance_km, travel_minutes{morning, daytime, evening, night}}`, stations `{id, node_id, kind, available, target}`, vans `{id, start_node_id, capacity: 10, initial_load: 0}`, closures `{at_minute, edge_ids}`, `period`, `deadline_minutes`.
+
+**Solution Format**: strictly `{"routes": [{"truck_id", "stops": [{"station_id", "pickup", "drop", "edge_ids"}]}]}`. At the stop, first unloading, then loading. Details — [VIZUALIZATOR_GUIDE.md](../visualizer/VIZUALIZATOR_GUIDE.md).
+
+**Set**: 1000 scenarios — 331 easy (8 nodes, 2 van), 330 medium (24 node, 3 van), 330 hard (64 node, 5 vans), 9 control `edge_*`. Closures in minutes 1–7.
+
+**Comparison rules** ([uniform_rules_for_everyone.txt](uniform_rules_for_everyone.txt)): main table - with explicit `edge_ids`, separate signed - without them (the evaluator chooses the path); do not mix tables; first complete, then `distance_km` and `makespan_minutes`.
+
+**Results** (averages for complete solutions, details — [benchmark_results.md](benchmark_results.md)):
+
+| Difficulty | complete | greedy, km | ours, km | Δ | greedy, min | ours, min |
 |---|---|---|---|---|---|---|
 | easy | 331/331 | 18,39 | **8,24** | −55% | 25,0 | **15,1** |
 | medium | 330/330 | 71,80 | **21,57** | −70% | 61,8 | **32,6** |
 | hard | 330/330 | 216,46 | **48,60** | −78% | 112,1 | **62,6** |
-| контрольные | 9/9 | 2,96 | **2,80** | −5% | 5,3 | 5,8 |
+| control | 9/9 | 2,96 | **2,80** | −5% | 5,3 | 5,8 |
 
-По сценариям: короче greedy в **992**, равно в 8, длиннее — **0** из 1000. Время решения одного сценария (8 процессов параллельно, медиана): easy ~0,4 с, medium ~4,2 с, hard ~11,6 с.
+By scenario: shorter than greedy in **992**, equals in 8, longer — **0** from 1000. Solution time for one scenario (8 processes in parallel, median): easy ~0,4 s, medium ~4,2 s, hard ~11,6 s.
 
-Формулировка для слайдов (по правилам): greedy — базовая эвристика; сравнение показывает улучшение относительно неё, но не доказывает оптимальность.
-
----
-
-## 7. Сайт
-
-### Раздел «Бенчмарк» — `mockup/bench.html`
-
-Только то, что нужно для бенчмарка:
-
-- выбор сценария из набора или загрузка своего Case JSON; адрес `bench.html?case=<id>`;
-- входные данные: граф, станции, сколько перевезти, фургоны, перекрытия, срок;
-- наш против greedy по метрикам оценщика (complete, пробег, makespan, время фургонов, недовоз, перестроения), кнопка **Solution JSON ↓**;
-- схема графа в км: станции «сейчас/цель» (цвет — избыток / дефицит / норма), маршруты фургонов, перекрытия с минутой; ползунок времени и проигрывание;
-- маршрутные листы: порядок остановок, забрать / выгрузить, прибытие, время и км участка, загрузка, путь `edge_ids`; наведение подсвечивает участок на схеме;
-- итог по всему набору: обе таблицы и счёт «короче / равно / длиннее greedy»;
-- **план распределения**: фургон → зоны по порядку с +забрал / −выгрузил, итоги, км, время окончания;
-- **перекрытие во время рейса**: пауза в любую минуту, клик по дороге на схеме — она закрывается с этой минуты, фургоны перепланируются (`/api/replan`), на схеме объезд и ⟳; карточка «Live re-planning»: «по плану → сейчас» (км, makespan), журнал по каждому перекрытию, сброс, выгрузка Case + Solution + журнала ⟳ для `vizualizator.html`. Перекрытия можно добавлять одно за другим.
-
-Без сторонних библиотек: чистый HTML, CSS, JS и SVG.
-
-### Раздел «Карта Казани» — `mockup/index.html`
-
-Интерактивный макет поверх реального города:
-
-- Казань по умолчанию открывает сценарий в рамках ТЗ, решённый нашим алгоритмом (`kazan-night`: 180 самокатов, 20 зон, 4 фургона); в списке «City scenario» — другие пресеты, сценарии редактора и «Illustrative demo · 500 scooters (mock plan)»;
-- **клик по улице** во время проигрывания закрывает этот квартал с текущей минуты: фургоны перепланируются (`/api/replan-map`), объезд на карте, тост с итогом и Undo, запись в журнале и «Происшествиях», плитки пробега и makespan обновляются;
-- **переключатель «утро / день / вечер / ночь»** на сценарии нашего решателя решает план заново со временами проезда этого периода (у пресетов планы посчитаны заранее, сценарий редактора — на лету); перекрытия, сделанные кликом, сохраняются;
-- выбор города в шапке (`?city=<slug>`): Казань (иллюстративное демо — 500 самокатов, 59 парковок из OSM по 7 районам, 8 фургонов), Йошкар-Ола (170 / 22 / 4), Нижнекамск (150 / 20 / 3), Альметьевск (110 / 15 / 3), Елабуга (70 / 10 / 2), Балтаси (30 / 5 / 2); у каждого свой граф дорог, парковки, ДТП и прогноз погоды;
-- проигрыватель плана наверху; нижняя панель: 2D / 3D, схема / спутник, тема, граф улиц, приблизить / отдалить, компас, масштаб текстом;
-- граф улиц всей Казани (7804 узла, 19 103 ребра из OSM), фургоны с анимацией, журнал событий, тост и объезд при ДТП;
-- каждый самокат отдельной точкой у зоны: номер, заряд (цвет значка), давность сигнала, поломки, модель, пробег; самокаты переезжают в фургон и обратно;
-- переключатели: 2D / 3D (наклон и объёмные здания), схема / спутник, светлая / тёмная тема, слой графа;
-- слой пробок по слотам «утро / день / вечер / ночь» (на сценариях нашего решателя слот ещё и пересчитывает план);
-- погода по зонам: прогноз по сетке, демо-фронты дождя и снега, частицы осадков;
-- правая панель: районы → зоны → самокаты, фургоны с грузом, происшествия, журнал; перелёт камеры к объекту, слежение за фургоном;
-- состояние страницы сохраняется в `localStorage` (сброс — `?reset`);
-- `index.html?case=<id>` показывает сценарий бенчмарка поверх Казани.
-
-Интерфейс в стиле iOS «Liquid Glass», значки — свои SVG.
+Formulation for slides (according to the rules): greedy — basic heuristics; comparison shows improvement relative to it, but does not prove optimality.
 
 ---
 
-## 8. Библиотеки, сервисы и данные
+## 7. Website
 
-### Python — решатель, сервер, тесты
+### Section "benchmark"» — `mockup/bench.html`
 
-Только стандартная библиотека: `heapq`, `multiprocessing`, `http.server`, `csv`, `json`, `random`, `math`, `unittest`, `argparse`, `urllib`. Устанавливать ничего не нужно.
+Just what you need for the benchmark:
 
-### Python — сборка данных карты (`.venv`, Python 3.12)
+- select a scenario from a set or upload your own Case JSON; address `bench.html?case=<id>`;
+- input data: graph, stations, how much to transport, vans, closures, deadline;
+- ours against greedy according to the evaluator's metrics (complete, distance, makespan, van time, under-delivery, lane changes), button **Solution JSON ↓**;
+- graph diagram in km: stations “now/target” (color - excess / deficit / norm), van routes, closures with a minute; time slider and playback;
+- route sheets: order of stops, pick up/unload, arrival, time and km of the section, loading, route `edge_ids`; hovering highlights an area on the diagram;
+- total for the entire set: both tables and the score “shorter / equal / longer greedy»;
+- **distribution plan**: van → zones in order from +picked up/−unloaded, totals, km, end time;
+- **closures during trip**: pause at any minute, click on the road on the map - it closes from that minute, the vans are rescheduled (`/api/replan`), on the diagram there is a detour and ⟳; card «Live re-planning»: «according to plan → now” (km, makespan), log for each closures, reset, unload Case + Solution + log ⟳ for `vizualizator.html`. Closures can be added one by one.
 
-| Пакет | Версия | Зачем |
+No third party libraries: pure HTML, CSS, JS and SVG.
+
+### Section “Map of Kazan”» — `mockup/index.html`
+
+Interactive layout on top of a real city:
+
+- Kazan by default opens a scenario within the technical specifications, solved by our algorithm (`kazan-night`: 180 scooters, 20 zones, 4 vans); on the list «City scenario» — other presets, editor scenario and «Illustrative demo · 500 scooters (mock plan)»;
+- **click on the street** during playback closes this block from the current minute: vans are re-planned (`/api/replan-map`), detour on the map, toast with the result and Undo, log entry and “Incidents”, distance tiles and makespan are updated;
+- **morning/afternoon/evening/night switch»** on the scenario of our solver, the plan is solved anew with the travel times of this period (for presets, the plans are calculated in advance, the editor’s scenario is calculated on the fly); closures made by clicking are saved;
+- select a city in the header (`?city=<slug>`): Kazan (illustrative demo — 500 scooters, 59 parking zones from OSM by 7 districts, 8 vans), Yoshkar-Ola (170 / 22 / 4), Nizhnekamsk (150 / 20 / 3), Almetyevsk (110 / 15 / 3), Yelabuga (70 / 10 / 2), Baltasi (30 / 5 / 2); each has its own graph of roads, parking, accidents and weather forecast;
+- plan player above; bottom panel: 2D / 3D, diagram / satellite, theme, street graph, zoom in / out, compass, text scale;
+- street graph of all Kazan (7804 node, 19 103 edges from OSM), vans with animation, event log, toast and detour in case of an accident;
+- each scooter is a separate point near the zone: number, charge (icon color), signal age, breakdowns, model, distance; scooters move to and from the van;
+- switches: 2D / 3D (tilt and volumetric buildings), diagram / satellite, light / dark theme, graph layer;
+- a layer of traffic jams for the slots “morning / afternoon / evening / night” (in the scenarios of our solver, the slot also recalculates the plan);
+- weather by zones: grid forecast, demo rain and snow fronts, precipitation particles;
+- right panel: areas → zones → scooters, vans with cargo, incidents, log; camera flight to the object, tracking the van;
+- the page state is saved in `localStorage` (reset — `?reset`);
+- `index.html?case=<id>` shows the benchmark scenario on top of Kazan.
+
+Interface in style iOS «Liquid Glass», icons - your own SVG.
+
+---
+
+## 8. Libraries, services and data
+
+### Python — solver, server, tests
+
+Standard library only: `heapq`, `multiprocessing`, `http.server`, `csv`, `json`, `random`, `math`, `unittest`, `argparse`, `urllib`. No need to install anything.
+
+### Python — map data collection (`.venv`, Python 3.12)
+
+| Package | Version | Why |
 |---|---|---|
-| OSMnx | 2.2.0 | граф дорог Казани из OpenStreetMap, скорости и время проезда |
-| NetworkX | 3.7 | граф и Dijkstra в демо-плане |
-| GeoPandas | 1.2.0 | зависимость OSMnx |
-| Shapely | 2.2.0 | геометрия улиц |
-| pyproj | 3.8.0 | проекции координат |
-| pandas | 3.1.2 | зависимость OSMnx |
-| NumPy | 2.5.5 | зависимость OSMnx |
-| requests | 2.34.2 | зависимость OSMnx |
+| OSMnx | 2.2.0 | graph of roads of Kazan from OpenStreetMap, speeds and travel times |
+| NetworkX | 3.7 | graph and Dijkstra in demo plan |
+| GeoPandas | 1.2.0 | addiction OSMnx |
+| Shapely | 2.2.0 | street geometry |
+| pyproj | 3.8.0 | coordinate projections |
+| pandas | 3.1.2 | addiction OSMnx |
+| NumPy | 2.5.5 | addiction OSMnx |
+| requests | 2.34.2 | addiction OSMnx |
 
-Установка: `python3 -m venv .venv && .venv/bin/pip install osmnx`. Кэш OSM — `mockup/.cache` (в `.gitignore`). `weather.py` использует только стандартную библиотеку.
+Installation: `python3 -m venv .venv && .venv/bin/pip install osmnx`. Cache OSM — `mockup/.cache` (in `.gitignore`). `weather.py` uses only the standard library.
 
-### Фронтенд (подключается с CDN unpkg, сборки нет)
+### Frontend (connects with CDN unpkg, no assembly)
 
-| Библиотека | Версия | Где | Зачем |
+| Library | Version | Where | Why |
 |---|---|---|---|
-| deck.gl | 9.1.4 | `index.html` | слои карты: улицы, пробки, маршруты (TripsLayer), зоны, самокаты, значки, подписи, растр погоды |
-| MapLibre GL JS | 4.7.1 | `index.html` | векторная подложка, камера, 3D-здания |
+| deck.gl | 9.1.4 | `index.html` | map layers: streets, traffic, routes (TripsLayer), zones, scooters, icons, captions, weather raster |
+| MapLibre GL JS | 4.7.1 | `index.html` | vector background, camera, 3D-buildings |
 
-`bench.html` и `vizualizator.html` — без внешних библиотек.
+`bench.html` and `vizualizator.html` — no external libraries.
 
-### Внешние сервисы и данные
+### External services and data
 
-| Сервис | Для чего | Где |
+| Service | Why | Where |
 |---|---|---|
-| OpenStreetMap (через OSMnx / Overpass) | граф дорог Казани | `build_data.py`, один раз при сборке |
-| Open-Meteo | почасовой прогноз на 3 дня по 35 точкам (7×5) | `weather.py`, один раз при сборке |
-| CARTO Basemaps (Positron, Dark Matter) | светлая и тёмная подложка | `index.html` |
-| OpenFreeMap | шрифты подписей, векторные здания для 3D | `index.html` |
-| Esri World Imagery | спутниковая подложка | `index.html` |
+| OpenStreetMap (through OSMnx / Overpass) | road graph of Kazan | `build_data.py`, once during assembly |
+| Open-Meteo | hourly forecast for 3 days to 35 points (7×5) | `weather.py`, once during assembly |
+| CARTO Basemaps (Positron, Dark Matter) | light and dark background | `index.html` |
+| OpenFreeMap | caption fonts, vector buildings for 3D | `index.html` |
+| Esri World Imagery | satellite substrate | `index.html` |
 
-Данные карты © участники OpenStreetMap; подложки © CARTO, OpenFreeMap, Esri. Ключи API не нужны.
-
----
-
-## 9. Чужая функциональность (для слайда)
-
-По ТЗ на отдельном слайде нужно указать, что взято у других команд:
-
-- **benchmarks_v2** — общий бенчмарк курса: сценарии, оценщик `evaluate`, базовый `greedy`, генератор, эталонные ответы. Мы используем оценщик для проверки всех решений и greedy как старт и нижнюю границу. Автора уточнить.
-- **vizualizator.html** и **VIZUALIZATOR_GUIDE.md** — общий визуализатор решений. Наши Solution JSON в него загружаются, а журнал перестроений `<решение>.reroutes.json` (пишет `planner/bench.py`) включает значки ⟳. Автора уточнить.
-- **uniform_rules_for_everyone.txt** — единые правила сравнения.
-
-Внутри команды: библиотека `planner/` (A*, greedy, SA, перепланирование) — участник LLIuLLIyJIuku; первые коммиты репозитория (README, слайды) — david.
+Map data © contributors to OpenStreetMap; substrates © CARTO, OpenFreeMap, Esri. Keys API not needed.
 
 ---
 
-## 10. Тесты и проверка
+## 9. Third-party functionality (for the presentation)
+
+According to the technical specifications, on a separate slide you need to indicate what was taken from other teams:
+
+- **benchmarks_v2** — general course benchmark: scenarios, evaluator `evaluate`, basic `greedy`, generator, reference answers. We use an evaluator to check all decisions and greedy both start and lower bound. Author to specify.
+- **vizualizator.html** and **VIZUALIZATOR_GUIDE.md** — general solution visualizer. Our Solution JSON are loaded into it, and the rebuild log `<solution>.reroutes.json` (writes `planner/bench.py`) includes icons ⟳. Author to specify.
+- **uniform_rules_for_everyone.txt** — uniform rules of comparison.
+
+Inside the team: library `planner/` (A*, greedy, SA, replanning) - participant LLIuLLIyJIuku; first commits of the repository (README, slides) — david.
+
+---
+
+## 10. Tests and verification
 
 ```bash
 python3 -m pytest planner/ scenarios/ -q
@@ -343,44 +343,44 @@ python3 -m pytest planner/ scenarios/ -q
 cd benchmarks_v2 && python3 -m unittest test_benchmark
 ```
 
-Что проверено 02.12:
+What's checked 02.12:
 
-- тесты планировщика, решателя, перепланировки и генератора сценариев: 23 passed (`pytest planner/ scenarios/`), тесты бенчмарка — OK;
-- перепланировка: 37 из 40 случайных medium/hard с перекрытием на пути фургона прошли полностью (3 — ошибка теста: минута ≈ 0), 12/12 перекрытий на пути фургонов в `kazan-night`;
-- все 1000 сохранённых решений прогнаны через `benchmark.py evaluate` из консоли, каждое отдельным процессом: 1000 complete, у всех остановок явные `edge_ids`;
-- в браузере: оба раздела сайта, сценарий из набора, загрузка своего файла, переходы между разделами — без ошибок в консоли.
-
----
-
-## 11. Допущения и ограничения
-
-- **Пробки на карте** влияют на план на сценариях нашего решателя (пресеты, сценарии редактора): слот «утро / день / вечер / ночь» решает план заново. На иллюстративном демо слот только перекрашивает слой. **Погода** меняет время проезда только в сценариях редактора (при сборке Case); на карте прогноз — визуал. Входы и таблицы бенчмарка это не затрагивает.
-- Перекрытие на карте закрывает один квартал (участок между перекрёстками), а не всю улицу.
-- В пресете `kazan-night` план неравномерный: ночью V1 едет ~163 мин, V2 и V3 — ~15 мин. Решатель минимизирует пробег (метрика ТЗ), makespan только разрешает ничьи.
-- Коэффициенты пробок по классам дорог и замедление в дождь / снег (−15% / −30%) — наши допущения.
-- В бенчмарке перекрытия известны заранее (так устроен оценщик), и таблицы считаются так. Живая реакция на новое перекрытие — функция демо (`planner/live.py`): её результат проверяется тем же оценщиком на Case с добавленным перекрытием, но в таблицы не входит.
-- Отжиг — эвристика: оптимальность не доказана, только выигрыш у greedy.
-- Граф сценария на карте Казани — условная проекция `x_km / y_km` от центра города, не реальные улицы.
-- Самокаты на карте (номера, заряд, поломки) сгенерированы детерминированно для витрины.
-- Масштаб городов — срез ради скорости страницы (не больше 500 самокатов): в Казани в 2025 у Whoosh ~4,9 тыс. самокатов и ~1,4 тыс. парковок. Малые города — не строго по населению (иначе в Балтасях было бы 3 самоката). Парковки — реальные точки OSM, число самокатов на них — наша модель (вечером у досуга и ТЦ, утром нужны у домов и транспорта).
+- tests of the scheduler, solver, replanning and scenario generator: 23 passed (`pytest planner/ scenarios/`), benchmark tests — OK;
+- replanning: 37 from 40 random medium/hard with the blockage in the van's path passed completely (3 — test error: minute ≈ 0), 12/12 blocking of van paths in `kazan-night`;
+- everything 1000 saved solutions are run through `benchmark.py evaluate` from the console, each as a separate process: 1000 complete, all stops have obvious `edge_ids`;
+- in the browser: both sections of the site, scenario from the set, uploading your file, transitions between sections - no errors in the console.
 
 ---
 
-## 12. Инструменты разработки
+## 11. Assumptions and Limitations
 
-- **Claude Code** (десктоп-приложение) — написание кода, прогоны, проверка страниц во встроенном браузере (снимки экрана, консоль, сетевые запросы, эмуляция размеров окна).
-- **Node.js** — только `node --check` для проверки синтаксиса скриптов страниц.
-- **git** + GitHub (`dxvlxp/QClaude-team`); для сдачи нужен GitLab.
-- Плагины и расширения в коде проекта не используются: всё, что подключается, перечислено в [§8](#8-библиотеки-сервисы-и-данные).
+- **traffic on the map** influence the plan on our solver scenarios (presets, editor scenarios): the “morning / afternoon / evening / night” slot solves the plan again. In the illustrative demo the slot only recolors the layer. **weather** changes travel time only in editor scenario (when building Case); the forecast is visual on the map. This does not affect benchmark inputs and tables..
+- The closure on the map covers one block (the area between intersections), and not the entire street.
+- In preset `kazan-night` uneven plan: at night V1 rides ~163 min, V2 and V3 — ~15 min. The solver minimizes the distance (requirements metric), makespan only resolves draws.
+- Congestion rates by road class and deceleration in rain/snow (−15% / −30%) — our assumptions.
+- In a benchmark, the closures are known in advance (that’s how the evaluator is designed), and the tables are calculated that way. Live reaction to a new closures - demo function (`planner/live.py`): its result is checked by the same evaluator for Case with added closures, but not included in tables.
+- Annealing is a heuristic: optimality has not been proven, only gain greedy.
+- Scenario graph on the map of Kazan - conditional projection `x_km / y_km` from the city center, not real streets.
+- Scooters on the map (numbers, charge, breakdowns) are generated deterministically for the storefront.
+- The scale of cities is a cut for the sake of page speed (no more 500 scooters): in Kazan in 2025 at Whoosh ~4,9 thousand scooters and ~1,4 thousand parking zones. Small towns - not strictly by population (otherwise in Baltasy there would be 3 scooter). parking zones - real points OSM, the number of scooters on them is our model (in the evening near leisure and shopping centers, in the morning they are needed near houses and transport).
 
 ---
 
-## 13. Что дальше
+## 12. Development Tools
 
-1. ~~Живое перепланирование при перекрытии~~ — сделано (§5.4): клик по дороге на странице бенчмарка и по улице на карте.
-2. Слайды: таблицы из [benchmark_results.md](benchmark_results.md), маршрутные листы с `bench.html`, слайд о чужой функциональности, Pros & Cons, Future Work, вклад каждого.
-3. Зеркало в GitLab для сдачи.
-4. **Генератор сценариев и своих бенчмарков** — следующая задача, план в [SCENARIO_GENERATOR.md](SCENARIO_GENERATOR.md): точки, самокаты, фургоны, период, пробки, погода, перекрытия → Case JSON и карта; кастомные бенчмарки помечаются `custom: true` / `custom_…` и в таблицы набора курса не попадают.
-5. ~~Пробки влияют на план~~ — сделано для сценариев нашего решателя; погода на карте — пока визуал.
-6. Состояние самокатов в плане: фургоны забирают сломанные и разряженные, чинят и заряжают в пути, оставляют исправные (план — `.claude/tasks/scooter-rebalancing.md`, «Отложено»).
-7. Баланс фургонов в пресете Казани (makespan).
+- **Claude Code** (desktop application) - writing code, runs, checking pages in the built-in browser (screenshots, console, network requests, window size emulation).
+- **Node.js** — only `node --check` to check the syntax of page scripts.
+- **git** + GitHub (`dxvlxp/QClaude-team`); needed for delivery GitLab.
+- Plugins and extensions are not used in the project code: everything that is connected is listed in [§8](#8-libraries-services-and-data).
+
+---
+
+## 13. What's next
+
+1. ~~Live replanning when closuresping~~ — done (§5.4): click on the road on the benchmark page and on the street on the map.
+2. Slides: tables from [benchmark_results.md](benchmark_results.md), route sheets with `bench.html`, slide about someone else's functionality, Pros & Cons, Future Work, everyone's contribution.
+3. Mirror in GitLab for delivery.
+4. **Generator of scenarios and your own benchmark** — next task, plan in [SCENARIO_GENERATOR.md](SCENARIO_GENERATOR.md): points, scooters, vans, period, traffic, weather, closures → Case JSON and map; custom benchmark are marked `custom: true` / `custom_…` and are not included in the course enrollment tables.
+5. ~~traffic affect the plan~~ — made for our solver scenario; weather on the map - visual for now.
+6. Condition of scooters in plan: vans that are broken and discharged are picked up, repaired and charged on the way, and serviceable ones are left behind (plan — `.claude/tasks/scooter-rebalancing.md`, «Postponed»).
+7. Van balance in the Kazan preset (makespan).

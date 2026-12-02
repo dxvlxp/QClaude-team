@@ -1,10 +1,10 @@
-/* QClaude — иконки интерфейса (те же, что в mockup/index.html). Линейные, 24×24, stroke 1.8, currentColor.
-   Использование:
+/* QClaude — interface icons (the same as in mockup/index.html). Linear, 24×24, stroke 1.8, currentColor.
+   Usage:
      <script src="icons.js"></script>
-     <i data-i="van"></i> … затем QCIcons.hydrate()            // заменит <i data-i> на <svg class="qc-ic">
-     el.innerHTML = QCIcons.ic("route")                        // строка <svg>
-   Размер иконки = font-size родителя (1em). Цвет = color родителя.
-   Сгенерировано из mockup/index.html (const ICONS); при изменении иконок там — перегенерировать. */
+     <i data-i="van"></i> … then QCIcons.hydrate()            // will replace <i data-i> on <svg class="qc-ic">
+     el.innerHTML = QCIcons.ic("route")                        // string <svg>
+   Icon size = font-size parent (1em). Color = color parent.
+   Generated from mockup/index.html (const ICONS); when changing icons there - regenerate. */
 (function () {
 const ICONS = {
   scooter: '<circle cx="5.5" cy="18" r="2.5"/><circle cx="18.5" cy="18" r="2.5"/><path d="M8 18h7.5l1.8-12.5"/><path d="M14.5 5.5h4.5"/>',

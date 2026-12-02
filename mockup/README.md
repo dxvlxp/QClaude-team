@@ -1,93 +1,93 @@
-# Макет: ребалансировка самокатов в Казани
+# Layout: rebalancing scooters in Kazan
 
-Интерактивная карта, на которой видно, как фургоны развозят самокаты по зонам.
+Interactive map showing how vans deliver scooters to zones.
 
-- **Сценарии нашего решателя.** Казань по умолчанию открывает пресет `kazan-night` (180 самокатов, 20 зон, 4 фургона), решённый `planner/bench.py`. Другие пресеты (`build_scenarios.py`) и сценарии редактора решает тот же решатель. На них работают перекрытие улицы кликом (фургоны перепланируются) и переключатель пробок «утро / день / вечер / ночь» (план решается заново). Нужен `python3 server.py`.
-- **Иллюстративное демо** («Illustrative demo · 500 scooters (mock plan)», `?scenario=demo`, `build_data.py` / `build_city.py`): масштаб города, план — простой жадный на Dijkstra из networkx, не наш решатель.
+- **Our solver scenario.** Kazan opens the preset by default `kazan-night` (180 scooters, 20 zones, 4 vans), solved by `planner/bench.py`. Other presets (`build_scenarios.py`) and editor scenario are solved by the same solver. They work by blocking the street with a click (the vans are rescheduled) and the traffic jam switch “morning / afternoon / evening / night” (the plan is recomputed). Needed `python3 server.py`.
+- **Illustrative demo** («Illustrative demo · 500 scooters (mock plan)», `?scenario=demo`, `build_data.py` / `build_city.py`): the scale of the city, the plan is simple greedy on Dijkstra from networkx, not our solver.
 
-Как устроен алгоритм — [docs/ALGORITHM.md](../docs/ALGORITHM.md).
+How the algorithm works — [docs/ALGORITHM.md](../docs/ALGORITHM.md).
 
-Состав папки:
+Folder Contents:
 
-| Файл | Что это |
+| File | What is this |
 |---|---|
-| `index.html` | вся страница: карта (deck.gl + MapLibre), панели, анимация. Сборки нет |
-| `data.json` | готовые данные для карты (граф улиц, зоны, маршруты фургонов, ДТП). Лежит в репо, поэтому смотреть макет можно без Python-зависимостей |
-| `build_data.py` | скрипт, который заново строит `data.json` из OpenStreetMap |
-| `weather.py` | скрипт, который скачивает почасовой прогноз по сетке точек над городом в `weather.json` |
-| `weather.json` | прогноз на 48 часов: 35 точек (7×5, шаг ~6–7 км), осадки, тип, температура, ветер |
+| `index.html` | full page: map (deck.gl + MapLibre), panels, animation. No assembly |
+| `data.json` | ready-made data for the map (street graph, zones, van routes, accidents). It's in the repo, so you can view the layout without Python-dependencies |
+| `build_data.py` | script that rebuilds `data.json` from OpenStreetMap |
+| `weather.py` | a script that downloads an hourly forecast using a grid of points over the city in `weather.json` |
+| `weather.json` | forecast for 48 hours: 35 points (7×5, step ~6–7 km), precipitation, type, temperature, wind |
 
-## Быстрый запуск (только посмотреть)
+## Quick launch (only view)
 
-Нужен Python 3 и интернет (подложка карты и библиотеки грузятся с CDN). Из корня репозитория:
+Needed Python 3 and the Internet (the map background and libraries are loaded from CDN). From the repository root:
 
 ```bash
 python3 server.py
 ```
 
-Открыть http://localhost:8765 в Chrome, Safari или Firefox. `server.py` раздаёт эту папку и решает сценарии бенчмарка.
-Только посмотреть демо-план без решателя можно и так: `python3 -m http.server 8765 --directory mockup`.
+Open http://localhost:8765 in Chrome, Safari or Firefox. `server.py` distributes this folder and solves benchmark scenarios.
+You can just look at the demo plan without a solver: `python3 -m http.server 8765 --directory mockup`.
 
-## Города
+## Cities
 
-Карта показывает город, выбранный в селекте в шапке (адрес `?city=<slug>`). Данные городов собирает `build_city.py` из OpenStreetMap:
+The map shows the city selected in the selection in the header (address `?city=<slug>`). Collects city data `build_city.py` from OpenStreetMap:
 
 ```bash
 .venv/bin/python mockup/build_city.py kazan
 ```
 
-- парковки — реальные точки OSM (станции и остановки, вузы, ТЦ и магазины, парки и театры, школы и кварталы как жилые), прореживаются по расстоянию;
-- районы — административные границы OSM, если есть, иначе стороны света от центра; границы районов (`district_shapes`) пишутся в JSON города: OSM-полигоны или сектора, обрезанные по границе города. Дописать в уже собранные города без пересборки: `.venv/bin/python mockup/build_city.py shapes all`;
-- масштаб ограничен ради скорости страницы: Казань 500 самокатов, ~60 зон, 8 фургонов; ориентир — Whoosh ~4,9 тыс. самокатов и ~1,4 тыс. парковок в Казани (2025), мы показываем срез;
-- результат — `cities/<slug>.json` и список `cities/index.json`; «Казань · масштаб ТЗ» — прежний `data.json` (155 самокатов, 5 фургонов);
-- погода города — `.venv/bin/python mockup/weather.py <slug>` (или `all`) → `cities/<slug>.weather.json`, рамка по зонам и маршрутам с запасом ~3 км; страница берёт рамку из файла прогноза.
+- parking - real points OSM (stations and stops, universities, shopping centers and shops, parks and theaters, schools and neighborhoods as residential), thinned out by distance;
+- districts - administrative boundaries OSM, if there is, otherwise cardinal directions from the center; district boundaries (`district_shapes`) are written in JSON cities: OSM-polygons or sectors cut along the city boundary. Add to already assembled cities without reassembly: `.venv/bin/python mockup/build_city.py shapes all`;
+- scale limited for page speed: Kazan 500 scooters, ~60 zones, 8 vans; landmark — Whoosh ~4,9 thousand scooters and ~1,4 thousand parking zones in Kazan (2025), we show a slice;
+- result — `cities/<slug>.json` and list `cities/index.json`; «Kazan · scale of technical specifications" - the same `data.json` (155 scooters, 5 vans);
+- city weather — `.venv/bin/python mockup/weather.py <slug>` (or `all`) → `cities/<slug>.weather.json`, frame by zones and routes with a margin ~3 km; the page takes the frame from the forecast file.
 
-| Город | slug | Самокатов | Зон | Фургонов |
+| City | slug | Scooters | Zone | Vans |
 |---|---|---|---|---|
-| Казань | `kazan` | 500 | 59 | 8 |
-| Йошкар-Ола | `yoshkar-ola` | 170 | 22 | 4 |
-| Нижнекамск | `nizhnekamsk` | 150 | 20 | 3 |
-| Альметьевск | `almetyevsk` | 110 | 15 | 3 |
-| Елабуга | `elabuga` | 70 | 10 | 2 |
-| Балтаси | `baltasi` | 30 | 5 | 2 |
+| Kazan | `kazan` | 500 | 59 | 8 |
+| Yoshkar-Ola | `yoshkar-ola` | 170 | 22 | 4 |
+| Nizhnekamsk | `nizhnekamsk` | 150 | 20 | 3 |
+| Almetyevsk | `almetyevsk` | 110 | 15 | 3 |
+| Yelabuga | `elabuga` | 70 | 10 | 2 |
+| Baltasi | `baltasi` | 30 | 5 | 2 |
 
-Малые города — не строго по населению (иначе в Балтасях было бы 3 самоката): масштаб — допущение для демо.
-Цифры «перевезти» после сборки: Казань 168, Йошкар-Ола 63, Нижнекамск 48, Альметьевск 34, Елабуга 21, Балтаси 7.
+Small towns - not strictly by population (otherwise in Baltasy there would be 3 scooter): scale - assumption for demo.
+“Transport” numbers after assembly: Kazan 168, Yoshkar-Ola 63, Nizhnekamsk 48, Almetyevsk 34, Yelabuga 21, Baltasi 7.
 
-**Панели карты.** Проигрыватель плана — сверху (пауза, ползунок, скорость, сначала). Снизу: 2D / 3D, схема / спутник, светлая / тёмная тема, граф улиц, затем − / +, компас (север вверх; повторный клик убирает наклон) и масштаб текстом.
-Фургон — одна метка: номер, машина, самокаты в кузове; ножка с точкой показывает, где фургон на дороге.
-Клик по району (в списке или по кучке на карте) или по зоне перелетает к ней и обводит границу **только этого района** (линия + лёгкая заливка); выбор фургона обводку убирает.
-Зоны осадков — тонкая синяя (дождь) или голубая (снег) линия по границе и прозрачная заливка. Масштаб — отдельная плашка справа от панели кнопок. Кнопка 2D/3D следит за наклоном карты (наклон тачпадом → 3D, наклон к нулю → 2D) и показывает текущий режим: в 3D на ней «3D» и она подсвечена как нажатая, нажатие возвращает 2D.
+**Map panels.** Plan player - on top (pause, slider, speed, first). From below: 2D / 3D, diagram / satellite, light / dark theme, street graph, then − / +, compass (north up; repeated click removes the slope) and scale with text.
+Van - one label: license plate, car, scooters in the back; a leg with a dot shows where the van is on the road.
+Clicking on an area (in the list or on a group on the map) or on a zone flies to it and draws a border **only this area** (line + light fill); choosing a van removes the outline.
+Precipitation zones - a thin blue (rain) or light blue (snow) line along the border and a transparent fill. Scale is a separate bar to the right of the button panel. Button 2D/3D monitors the tilt of the map (tilt with the touchpad → 3D, slope to zero → 2D) and shows the current mode: in 3D on it «3D» and it is highlighted as pressed, pressing returns 2D.
 
-## Два раздела сайта
+## Two sections of the site
 
-**Бенчмарк — http://localhost:8765/bench.html** (`bench.html`). Только то, что нужно для бенчмарка:
+**benchmark — http://localhost:8765/bench.html** (`bench.html`). Just what you need for the benchmark:
 
-- выбор сценария из `benchmarks_v2/cases` или загрузка своего Case JSON; адрес `bench.html?case=<id>` открывается сразу;
-- входные данные сценария (граф, станции, фургоны, перекрытия, срок);
-- наш результат против greedy по метрикам оценщика: complete, пробег, makespan, время фургонов, перестроения; кнопка **Solution JSON ↓**;
-- схема графа: станции (сейчас/цель, цвет — избыток/дефицит/норма), маршруты фургонов, перекрытия с минутой; ползунок времени и проигрывание;
-- маршрутные листы каждого фургона: порядок остановок, забрать/выгрузить, прибытие, время и км участка, загрузка, путь `edge_ids` (наведение подсвечивает участок на схеме);
-- итог по всему набору из `results/ours.csv`: обе таблицы (с `edge_ids` и маршрутизатор оценщика) и счёт «короче / равно / длиннее greedy»;
-- **план распределения**: фургон → зоны по порядку с +/− самокатами;
-- **перекрытие во время рейса**: пауза, клик по дороге на схеме — она закрывается с текущей минуты, фургоны перепланируются; карточка «Live re-planning» (было → стало, журнал, сброс, выгрузка для визуализатора).
+- selecting a scenario from `benchmarks_v2/cases` or upload your Case JSON; address `bench.html?case=<id>` opens immediately;
+- scenario input data (graph, stations, vans, closures, deadline);
+- our result against greedy according to the evaluator's metrics: complete, distance, makespan, time of vans, changing lanes; button **Solution JSON ↓**;
+- graph diagram: stations (now/target, color - excess/deficit/normal), van routes, closures by minute; time slider and playback;
+- route sheets for each van: order of stops, pick up/unload, arrival, time and km of the section, loading, route `edge_ids` (hovering highlights an area on the diagram);
+- total for the entire set of `results/ours.csv`: both tables (with `edge_ids` and evaluator router) and the score “shorter / equal / longer greedy»;
+- **distribution plan**: van → zones in order with +/− scooters;
+- **closures during trip**: pause, click on the road on the diagram - it is closed from now on, the vans are re-planned; card «Live re-planning» (was → became, log, reset, unload for visualizer).
 
-API сервера: `GET /api/bench?case=<id>`, `POST /api/bench` (Case JSON), `GET /api/summary`, `POST /api/replan`, `POST /api/replan-map`.
+API servers: `GET /api/bench?case=<id>`, `POST /api/bench` (Case JSON), `GET /api/summary`, `POST /api/replan`, `POST /api/replan-map`.
 
-**Карта Казани — http://localhost:8765** (`index.html`). Весь макет: город, пробки, погода, самокаты, слежение за фургонами.
-Ссылка «Бенчмарк» ведёт на `bench.html`; со страницы бенчмарка можно открыть тот же сценарий на карте Казани (`index.html?case=<id>`): граф рисуется поверх города, станции — зоны по типу.
+**Kazan map — http://localhost:8765** (`index.html`). Whole layout: city, traffic, weather, scooters, van tracking.
+The benchmark link leads to `bench.html`; from the benchmark page you can open the same scenario on the map of Kazan (`index.html?case=<id>`): the graph is drawn over the city, stations - zones by type.
 
-## Пресеты городов (наш решатель)
+## City presets (our solver)
 
 ```bash
 python3 -B -m mockup.build_scenarios kazan-night
 ```
 
-Пересобирает один пресет (без аргументов — все): граф из улиц `cities/<city>.json` (кратчайшие и запасные пути между станциями), план `bench.solve` на все 4 времени суток → `cities/scenarios/<id>.json` (карта) и `<id>.case.json` (Case и планы, от них сервер перепланирует). Пресет Казани по умолчанию отмечен `"default": true` в `cities/scenarios/index.json`. Около минуты на `kazan-night`.
+Rebuilds one preset (without arguments - all): street graph `cities/<city>.json` (shortest and alternate routes between stations), plan `bench.solve` for everything 4 time of day → `cities/scenarios/<id>.json` (map) and `<id>.case.json` (Case and plans, the server will reschedule from them). Kazan preset is checked by default `"default": true` in `cities/scenarios/index.json`. About a minute per `kazan-night`.
 
-## Пересобрать данные
+## Reassemble data
 
-Нужно, если меняете зоны, фургоны, пробки или сам план в `build_data.py`.
+Necessary if you change zones, vans, traffic or the plan itself in `build_data.py`.
 
 ```bash
 python3 -m venv .venv
@@ -101,57 +101,57 @@ python3 -m venv .venv
 .venv/bin/python mockup/build_data.py
 ```
 
-- Первый запуск скачивает граф дорог всей Казани из OSM, это 1–3 минуты. Дальше граф берётся из кэша `mockup/.cache/` (в git не попадает).
-- В конце скрипт печатает размер графа и метрики. Ориентир на текущих данных: примерно `nodes=7804 edges=19103`, makespan около 2436 с, пробег около 90,6 км, 155 самокатов, перевезено 51.
-- После пересборки обновите страницу в браузере.
+- The first launch downloads the road graph for the entire Kazan from OSM, this is 1–3 minutes. Then the graph is taken from the cache `mockup/.cache/` (in git misses).
+- At the end, the script prints the size of the graph and metrics. Guideline based on current data: approx. `nodes=7804 edges=19103`, makespan about 2436 s, distance approx. 90,6 km, 155 scooters, transported 51.
+- After rebuilding, refresh the page in your browser.
 
-## Обновить погоду
+## Update weather
 
-Прогноз берётся по сетке 7×5 точек над Казанью (шаг ~6–7 км) на 48 часов вперёд. Из неё страница рисует зоны дождя и снега.
+The forecast is taken according to the grid 7×5 points over Kazan (step ~6–7 km) per 48 hours ahead. From it, the page draws rain and snow zones.
 
 ```bash
 .venv/bin/python mockup/weather.py
 ```
 
-- Данные из [Open-Meteo](https://open-meteo.com): бесплатно, без ключа и регистрации, все точки одним запросом.
-- Прогноз начинается с текущего часа. Перезапускайте скрипт перед демо, иначе ночь плана может выйти за его пределы.
+- Data from [Open-Meteo](https://open-meteo.com): free, without a key or registration, all points in one request.
+- The forecast starts from the current hour. Restart the script before the demo, otherwise the night of the plan may go beyond its limits.
 
-## Как проверить, что всё работает
+## How to check that everything is working
 
-Пройдитесь по списку после запуска.
+Go through the list after launch.
 
-1. **Загрузка.** Видна карта Казани со сценарием «Night rebalancing · 180 scooters, 4 vans», слева панель, справа журнал, сверху плеер (сценарий стартует на паузе, часы 23:00).
-2. **Консоль браузера** (F12 → Console): нет красных ошибок.
-3. **Фургоны.** Четыре фургона V1–V4 разных цветов, у каждого значок на карте. В левой панели растут загрузка и пробег, в журнале появляются «забрал» и «выгрузил».
-4. **Плитки.** «Пробег» растёт до 173,3 км, «Перевезено» до 103, «Дефицит» падает до 0 к концу.
-5. **Перекрытие кликом.** Наведите на улицу на пути фургона — подсказка «click to close this block from now». Клик: тост «… closed · V1 detours …» с Undo, красный участок со значком на карте, план обходит его, плитки пробега и makespan обновились, запись в журнале и «Происшествиях». Undo возвращает план. Иллюстративное демо (500 самокатов) — в списке «City scenario»: там Кремлёвская дамба перекрывается около 23:13 сама.
-6. **Плеер.** Пауза и воспроизведение, перемотка ползунком, скорость ×20 / ×45 / ×90, кнопка «сначала».
-7. **Переключатели карты:** 2D / 3D, Схема / Спутник, Светлая / Тёмная, «Граф улиц» (узлы и рёбра, по которым ищется путь).
-8. **Пробки.** Переключить Утро / День / Вечер / Ночь: улицы окрашиваются от зелёного до красного, и на сценарии нашего решателя план решается заново — тост «Plan for morning traffic: 173.3 → 185.1 km, makespan 163 → 138 min», часы с начала периода. Наведение на улицу показывает множители по времени суток.
-9. **Погода по зонам.**
-   - «Прогноз» рисует на карте зоны осадков из `weather.json`: дождь — синие зоны с каплями, снег и мокрый снег — падающие вращающиеся снежинки поверх лёгкой голубой подложки. Частицы есть только внутри зон.
-   - В карточке: время прогноза, температура, доля города под осадками, источник и время обновления.
-   - «По часам плана» включено: прогноз идёт вместе с часами плеера. Если сдвинуть ползунок погоды, синхронизация выключится и можно листать 48 часов вручную.
-   - «Дождь» и «Снег» — демо-фронт, который проходит через город с юго-запада. «Ясно» убирает осадки.
-   - У фургона, который сейчас в зоне осадков, в строке статуса появляется «дождь −15%» или «снег −30%».
-10. **Кучки зон и правая панель.**
-   - На общем плане соседние зоны одного района, чьи подписи налезают друг на друга, склеиваются в один пин-метку местоположения с числом зон и подписью «Вахитовский · 9 зон 65/65». При приближении они распадаются на отдельные зоны.
-   - Клик по кучке приближает карту к району и раскрывает его справа. Клик по зоне или фургону на карте подсвечивает его в списке.
-   - Справа сворачиваемые разделы: «Районы и зоны» (у каждого района сколько есть, сколько нужно и сколько не хватает), «Фургоны», «Происшествия», «Журнал». Клик по строке перелетает к объекту, раскрытие района показывает его на карте.
-11. **Самокаты в списке.** Раскройте район, затем улицу (каждая зона сворачивается отдельно и при раскрытии показывается на карте), или фургон: внутри список самокатов. Все строки панели выровнены по одним колонкам: название, статус или заряд, сигнал, количество. Сразу видны номер, состояние (в строю / разряжен / сломан / нет связи), заряд и давность последнего сигнала. Клик по строке раскрывает модель, запас хода, простой, поездки за день, пробег, обслуживание и координаты; «Показать на карте» обводит самокат. Клик по самокату на карте открывает его карточку. Когда фургон забирает самокаты, они переезжают из списка зоны в список фургона.
-12. **Самокаты.** При приближении (зум от 14.5) точки превращаются в значки самокатов. Цвет самоката — заряд: зелёный от 40%, оранжевый 20–39%, красный меньше 20% (состояние зоны видно по цвету её круга и пина; у пина зоны знак парковки «P», у самоката — силуэт самоката). При выборе улицы карта приближается до зума 17, к самокату — до 18, чтобы были видны места.
-13. **Фургоны.** Фургон на карте — один компактный значок: сверху номер (V1), в середине машина, снизу пиктограмма самоката и сколько их в кузове (пустой кузов — блёкло); клик по значку — слежение. Сами самокаты — в списке фургона справа. Клик по фургону (на карте или справа) включает слежение: камера держит фургон в центре, сверху плашка «Следим за фургоном V1 ✕». Слежение снимается крестиком, перетаскиванием карты или выбором зоны.
-14. **Перезагрузка.** Время, скорость, пауза, вид карты (тема, 2D/3D, слои, погода), камера, раскрытые разделы справа, выбранная зона и самокат, слежение за фургоном сохраняются в `localStorage` раз в секунду и при уходе со страницы. Сбросить: открыть страницу с `?reset` в адресе (например `http://localhost:8765/?reset`).
+1. **Loading.** Visible map of Kazan with scenario «Night rebalancing · 180 scooters, 4 vans», panel on the left, log on the right, player on top (the scenario starts on pause, clock 23:00).
+2. **Browser Console** (F12 → Console): no red errors.
+3. **Vans.** Four vans V1–V4 different colors, each with an icon on the map. Loading and distance increase in the left panel, “picked up” and “unloaded” appear in the log».
+4. **Tiles.** «distance increases to 173,3 km, "Transported" to 103, «The deficit drops to 0 towards the end.
+5. **Closures by click.** Point at the street in the van's path - hint «click to close this block from now». Click: toast «… closed · V1 detours …» s Undo, red area with an icon on the map, the plan goes around it, distance tiles and makespan updated, log entry and “Incidents”». Undo returns the plan. Illustrative demo (500 scooters) - on the list «City scenario»: there the Kremlin dam closures about 23:13 herself.
+6. **Player.** Pause and play, rewind slider, speed ×20 / ×45 / ×90, "first" button».
+7. **Map switches:** 2D / 3D, Scheme / Satellite, Light / Dark, “Street Graph” (nodes and edges along which the path is searched).
+8. **traffic.** Switch Morning / Afternoon / Evening / Night: the streets are colored from green to red, and in our solver's scenario the plan is solved again - toast «Plan for morning traffic: 173.3 → 185.1 km, makespan 163 → 138 min», hours from the beginning of the period. Pointing outside shows multipliers by time of day.
+9. **Weather by zone.**
+   - «Forecast" draws precipitation zones from `weather.json`: rain - blue areas with drops, snow and sleet - falling rotating snowflakes on top of a light blue base. Particles exist only inside zones.
+   - In the card: forecast time, temperature, share of the city under precipitation, source and update time.
+   - «By plan clock" is turned on: the forecast goes along with the player's clock. If you move the weather slider, synchronization will turn off and you can scroll through 48 clock manually.
+   - «Rain" and "Snow" - a demo front that passes through the city from the southwest. “Clear” removes precipitation.
+   - A van that is currently in a rain zone will have “rain” appear in the status bar −15%» or "snow −30%».
+10. **Groups of zones and the right panel.**
+   - In the general plan, neighboring zones of the same district, whose signatures overlap each other, are glued together into one location pin with the number of zones and the signature “Vakhitovsky · 9 zones 65/65». When approaching, they break up into separate zones.
+   - Clicking on a pile brings the map closer to the area and reveals it on the right. Clicking on a zone or van on the map highlights it in the list.
+   - On the right are collapsible sections: “Districts and zones” (each district has how much it has, how much it needs and how much is missing), “Vans”, “Incidents”, “log”. Clicking on a line flies to the object, expanding the area shows it on the map.
+11. **Scooters on the list.** Expand the area, then the street (each zone is collapsed separately and when expanded is shown on the map), or van: inside is a list of scooters. All lines of the panel are aligned to the same columns: name, status or charge, signal, quantity. The number, status (in service / discharged / broken / no connection), charge and age of the last signal are immediately visible. Clicking on a line reveals the model, power reserve, idle time, trips per day, distance, service and coordinates; “Show on map” circles the scooter. Clicking on a scooter on the map opens its card. When the van picks up the scooters, they move from the zone's list to the van's list.
+12. **Scooters.** When approaching (zoom from 14.5) the dots turn into scooter icons. Scooter color - charge: green from 40%, orange 20–39%, red less 20% (the state of the zone is visible by the color of its circle and pin; there is a parking sign at the pin zone «P», the scooter has the silhouette of a scooter). When you select a street, the map zooms in 17, to the scooter - up to 18, so that places are visible.
+13. **Vans.** Van on the map - one compact icon: number on top (V1), in the middle there is a car, at the bottom there is a pictogram of a scooter and how many there are in the back (the empty body is faded); click on the icon - tracking. The scooters themselves are in the van list on the right. Clicking on a van (on the map or on the right) turns on tracking: the camera keeps the van in the center, on top there is a sign “Follow the van” V1 ✕». Tracking can be removed by using a cross, dragging the map or selecting a zone.
+14. **Reboot.** Time, speed, pause, map type (theme, 2D/3D, layers, weather), camera, expanded sections on the right, selected zone and scooter, van tracking are saved in `localStorage` once per second and when leaving the page. Reset: open page from `?reset` in the address (for example `http://localhost:8765/?reset`).
 
-## Что здесь допущения, а не данные
+## What are assumptions here, not data?
 
-- **Пробки** — модель: время проезда по OSM × множитель по времени суток и типу дороги. Реальных данных о пробках нет.
-- **Погода**: зоны настоящие (прогноз по сетке), но замедление −15% / −30% — оценка. Маршруты по погоде пока не пересчитываются. Между точками сетки значения интерполируются, мелкие ливни меньше ~6 км сетка может не увидеть.
-- **Районы** зонам назначены вручную по названию в `index.html` (`DISTRICTS`), границы районов не используются.
-- **Параметры самокатов** (номер, заряд, сигнал, поломки, модель, пробег и т. д.) сгенерированы случайно, но одинаково при каждом запуске. Реальной телеметрии нет.
-- **Зоны и число самокатов** заданы вручную в `build_data.py` (координаты приблизительные).
-- **План** иллюстративного демо — жадный моковый; пресеты и сценарии редактора решает наш решатель.
+- **traffic** — model: travel time OSM × multiplier by time of day and type of road. No real data on traffic.
+- **weather**: zones are real (grid forecast), but slowdown −15% / −30% — assessment. Weather routes have not yet been recalculated. Between grid points values are interpolated, small showers are smaller ~6 km grid may not see.
+- **Districts** zones are assigned manually by name in `index.html` (`DISTRICTS`), district boundaries are not used.
+- **Scooter parameters** (number, charge, signal, breakdowns, model, distance, etc.) are generated randomly, but the same way every time you start. No real telemetry.
+- **Zones and number of scooters** set manually in `build_data.py` (approximate coordinates).
+- **Plan** illustrative demo - greedy mock; editor presets and scenario are solved by our solver.
 
-## Производительность
+## Productivity
 
-На паузе страница почти не нагружает процессор: карта перерисовывается только при изменениях. Во время воспроизведения анимация идёт с частотой 30 кадров в секунду, а размытие стеклянных панелей плавно (~0,4 с) заменяется плотным фоном того же тона — вид стекла почти не меняется. Если ноутбук всё равно греется, поставьте на паузу или выключите слой пробок.
+When paused, the page hardly loads the processor: the map is redrawn only when changes occur. During playback, the animation runs at a frequency 30 frames per second, and the blur of glass panels is smooth (~0,4 c) is replaced by a dense background of the same tone - the appearance of the glass remains almost unchanged. If the laptop still gets warm, pause it or turn off the plug layer.

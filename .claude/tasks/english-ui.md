@@ -1,46 +1,46 @@
-# Перевод проекта на английский
+# Translation of the project into English
 
-## Цель
-Весь репозиторий — на английском: интерфейс, данные, документация, комментарии в коде (пользователь: «все данные все нужно на англ все репо»). Плюс смена города без перезагрузки страницы.
+## Goal
+The entire repository is in English: interface, data, documentation, comments in the code (user: “all data is needed in English, all repo”). Plus changing the city without reloading the page.
 
-## Объём (замер 2026-12-02, строки с кириллицей)
-- Страницы: `mockup/index.html` 207, `mockup/design/index.html` 140, `mockup/bench.html` 65, `mockup/design/tokens.css` 22 (комментарии).
-- Сборщики данных: `build_data.py` 58, `build_city.py` 52, `weather.py` 16, `server.py` 9, `planner/bench.py` 5.
-- Данные: `mockup/cities/*.json` — названия городов, районов, улиц, зон из OSM (Казань ~24 тыс. слов), `mockup/data.json`, `cities/scenarios/*.json`.
-- Документы: `docs/PROJECT.md` 192, `SCENARIO_GENERATOR.md` 113, `mockup/README.md` 88, `DESIGN.md` 85, `SETUP.md` 65, `README.md`, `benchmark_results.md`.
+## Volume (measured 2026-12-02, lines with Cyrillic alphabet)
+- Pages: `mockup/index.html` 207, `mockup/design/index.html` 140, `mockup/bench.html` 65, `mockup/design/tokens.css` 22 (comments).
+- Data collectors: `build_data.py` 58, `build_city.py` 52, `weather.py` 16, `server.py` 9, `planner/bench.py` 5.
+- Data: `mockup/cities/*.json` — names of cities, districts, streets, zones from OSM (Kazan ~24 thousand words), `mockup/data.json`, `cities/scenarios/*.json`.
+- Documents: `docs/PROJECT.md` 192, `SCENARIO_GENERATOR.md` 113, `mockup/README.md` 88, `DESIGN.md` 85, `SETUP.md` 65, `README.md`, `benchmark_results.md`.
 
-## Фазы
-1. ✅ **Интерфейс карты** (`mockup/index.html`): все строки UI, aria-label, тосты, журнал, подсказки, форматы (км → km, «ч мин» → h min, десятичная точка), дни/слоты, погода. Готово: на странице нет кириллицы, кроме названий из данных; ошибок в консоли нет.
-2. ✅ **Бенчмарк, редактор, сервер, Python**: `bench.html` (scenario.html уже был англ.), `server.py` (`KIND_RU` → `KIND_NAME`: Residential/Business/Transit/Leisure/Stations), `planner/bench.py` (summary), `mockup/weather.py`. Сборщики данных (`build_city.py`, `build_data.py`, `build_scenarios.py`, `planner/demo.py`) перенесены в фазу 3 — их строки и есть данные. Готово: три страницы без кириллицы, тесты проходят.
-3. ✅ **Данные городов + сборщики**: `mockup/translit.py` — `en()`: EXACT (города, районы Казани, стороны света, типы зон, известные места) → тип улицы в конец («улица Кирова» → «Kirova Street», «м. X» → «X Metro») → словарь слов → транслит (BGN-подобный + татарские буквы, «2-й» → «2nd»). Идемпотентна на латинице. `python3 mockup/translit.py apply` переписал data.json, weather.json, cities/*.json, cities/scenarios/*.json — кириллицы нет. Сборщики: англ. константы (SECTORS, TYPE_NAME, Center/Other/Unnamed Street, демо-ZONES, названия городов), имена из OSM переводятся при записи (`en_tree` в `build_data.build`, `add_shapes`), районы — `en()` сразу, сравнение границ OSM по `en(name)`. Запросы к геокодеру OSM оставлены по-русски (ключи кэша). `planner/demo.py`, `build_scenarios.py`, таблица `DISTRICTS` в index.html — на англ. именах.
-4. ⏳ **Дизайн-система и документация**: `mockup/design/*`, `docs/*.md`, README. Готово: документы на английском, ссылки целы.
+## Phases
+1. ✅ **Map interface** (`mockup/index.html`): all lines UI, aria-label, toasts, log, tips, formats (km → km, «h min» → h min, decimal point), days/slots, weather. Done: there is no Cyrillic alphabet on the page, except for the names from the data; no errors in the console.
+2. ✅ **benchmark, editor, server, Python**: `bench.html` (scenario.html was already English.), `server.py` (`KIND_RU` → `KIND_NAME`: Residential/Business/Transit/Leisure/Stations), `planner/bench.py` (summary), `mockup/weather.py`. Data collectors (`build_city.py`, `build_data.py`, `build_scenarios.py`, `planner/demo.py`) moved into phase 3 — their strings are the data. Done: three pages without Cyrillic, tests pass.
+3. ✅ **City data + collectors**: `mockup/translit.py` — `en()`: EXACT (cities, districts of Kazan, cardinal directions, types of zones, famous places) → type of street to the end (“Kirova Street» → «Kirova Street», «m. X» → «X Metro») → dictionary of words → transliteration (BGN-similar + Tatar letters, «2-th» → «2nd»). Idempotent in Latin. `python3 mockup/translit.py apply` rewrote data.json, weather.json, cities/*.json, cities/scenarios/*.json — There is no Cyrillic alphabet. Collectors: English constants (SECTORS, TYPE_NAME, Center/Other/Unnamed Street, demo-ZONES, names of cities), names from OSM translated upon recording (`en_tree` in `build_data.build`, `add_shapes`), districts — `en()` immediately, comparison of boundaries OSM by `en(name)`. Queries to the geocoder OSM left in Russian (cache keys). `planner/demo.py`, `build_scenarios.py`, table `DISTRICTS` in index.html — in English names.
+4. ⏳ **Design system and documentation**: `mockup/design/*`, `docs/*.md`, README. Done: documents in English, links intact.
 
-## Решения
-- Перевод — замена строк в коде, без i18n-механизма и переключателя языков (не просили; проще и быстрее).
-- Пользователь (2026-12-02): переводим всё — сайт, данные, документацию, комментарии в коде; названия улиц/районов — OSM `name:en`, иначе транслитерация.
+## Solutions
+- Translation - replacing lines in code, without i18n-mechanism and language switch (not asked for; simpler and faster).
+- User (2026-12-02): we translate everything - website, data, documentation, comments in the code; names of streets/districts — OSM `name:en`, otherwise transliteration.
 
-## Состояние (после фазы 1)
-- `mockup/index.html`: весь UI, aria-label, подсказки, журнал, форматы (точка, km/min/h, дни Sun…, месяцы) и комментарии — на английском, `lang="en"`. Кириллица осталась только в `DISTRICTS` (фаза 3).
-- Смена города **без перезагрузки** (`switchCity`): слои deck.gl и списки гаснут (`body.switching`), данные подменяются (`prepData`), камера летит `flyToData` (zoom out → move → zoom in, 1.7 с, наклон/поворот сохраняются), слои проявляются на 60% полёта. Весь `view` (2D/3D, тема, подложка, пробки, погода) сохраняется. URL через `history.pushState`, «назад» работает (`popstate`). Состояние города (время, раскрытые списки) — из его `localStorage`.
-- `init` разделён: `prepData()` (данные) + `makeMap()` (карта). Погода — `loadWeather()` (перезапускается при смене города, игнорирует устаревший ответ).
-- Со страницы бенчмарка (`?case=`) выбор города по-прежнему перезагружает страницу, но несёт вид и камеру через `sessionStorage` (`HOP`/`takeHop`) и перелетает.
-- Проверено в браузере: Казань → Альметьевск (3D, тёмная, спутник) без перезагрузки, «назад», быстрая двойная смена, ошибок в консоли нет.
-- Фаза 1 + смена города + слияние — запушены (e331d5f).
+## State (after phase 1)
+- `mockup/index.html`: all UI, aria-label, tips, log, formats (dot, km/min/h, days Sun…, months) and comments - in English, `lang="en"`. The Cyrillic alphabet remains only in `DISTRICTS` (phase 3).
+- Change city **without reboot** (`switchCity`): layers deck.gl and the lists go dark (`body.switching`), data is replaced (`prepData`), camera flies `flyToData` (zoom out → move → zoom in, 1.7 s, tilt/rotation is preserved), layers appear on 60% flight. All `view` (2D/3D, theme, background, traffic, weather) is saved. URL through `history.pushState`, «back" works (`popstate`). State of the city (time, opened lists) - from its `localStorage`.
+- `init` divided: `prepData()` (data) + `makeMap()` (map). weather — `loadWeather()` (restarts when changing city, ignores outdated answer).
+- From the benchmark page (`?case=`) selecting a city still reloads the page, but brings the view and camera through `sessionStorage` (`HOP`/`takeHop`) and flies over.
+- Tested in browser: Kazan → Almetyevsk (3D, dark, satellite) without reboot, “back”, quick double change, no errors in the console.
+- Phase 1 + change of city + merger - launched (e331d5f).
 
-## Состояние (после фазы 2)
-- Переведены `bench.html`, `server.py`, `planner/bench.py`, `mockup/weather.py`; тесты проходят, bench.html без кириллицы (hard_daytime_s100: 50.54 km, −73% vs greedy).
-- Мобильная вёрстка (по просьбе пользователя): в компактном режиме (≤1180 px) полоса времени (`#scrub`) скрыта, плеер (пауза, ×20/×45/×90, сброс) — в правом верхнем углу; ≤600 px — вертикальной колонкой, панели (`#side/#right`) поверх него (z 8). `PAD()` учитывает колонку. Проверено 375×812 и 768×1024.
-- Запушено (6bcd042).
+## State (after phase 2)
+- Translated `bench.html`, `server.py`, `planner/bench.py`, `mockup/weather.py`; tests pass, bench.html without Cyrillic (hard_daytime_s100: 50.54 km, −73% vs greedy).
+- Mobile layout (at the user's request): in compact mode (≤1180 px) time strip (`#scrub`) hidden, player (pause, ×20/×45/×90, reset) - in the upper right corner; ≤600 px — vertical column, panels (`#side/#right`) on top of it (z 8). `PAD()` takes into account the column. Verified 375×812 and 768×1024.
+- Launched (6bcd042).
 
-## Состояние (после фазы 3)
-- Данные и сборщики — англ. (см. фазу 3). Тесты проходят, `planner.demo` работает.
-- По просьбе пользователя: при смене сценария (сценарий города и «Custom scenarios») сохраняются 2D/3D, тема, подложка (`carryView()` → sessionStorage `HOP` → `takeHop`, теперь и для `?case=`), камера перелетает и показывает весь сценарий (`flyToData`).
-- Телефон (≤600 px): плеер — одна строка справа сверху: пауза, кнопка скорости `#spdBtn` (показывает ×N, открывает меню ×20/×45/×90), сброс; «Scenario & metrics» → «Scenario». Цифры в кнопках скорости по центру (tabular-nums). Проверено 375×812.
-- Сценарии города меняются **без перезагрузки**: `switchCity` обобщена в `switchData(city, scenario)`. Переносятся `KEEP` = 2D/3D, тема, подложка, пробки, граф; остальной `view` — из сценария (`prepData`), сохранённого состояния города или `VIEW0`; подписи слота/пробок возвращаются к `LABEL0`. Сценарий всегда стартует с начала. URL и «назад» — через history. Проверено: Kazan → Munir Concert → демо → назад.
-- Блок «Custom scenarios» убран с карты (пользователь): один селект «City scenario» + стеклянная кнопка «Editor» (`.lg.edbtn`). Синтетические кейсы остались в bench.html. Дальше — редактор сценариев: `.claude/tasks/scenario-editor.md`.
-- Подписи на подложке CARTO частично на местном языке (чужие тайлы) — можно сменить стиль на подписи `name:en`, не делалось.
-- `results/summary.md` — старый русский вывод `bench summary`: перегенерировать в фазе 4.
-- Не закоммичено.
+## State (after phase 3)
+- Data and collectors - English. (see phase 3). Tests pass, `planner.demo` works.
+- At the user's request: when changing the scenario (city scenario and «Custom scenarios») are saved 2D/3D, theme, background (`carryView()` → sessionStorage `HOP` → `takeHop`, now for `?case=`), the camera flies over and shows the whole scenario (`flyToData`).
+- Phone (≤600 px): player - one line at the top right: pause, speed button `#spdBtn` (shows ×N, opens menu ×20/×45/×90), reset; «Scenario & metrics» → «Scenario». Numbers in the speed buttons in the center (tabular-nums). Verified 375×812.
+- City scenarios are changing **without reboot**: `switchCity` summarized in `switchData(city, scenario)`. Transferred `KEEP` = 2D/3D, theme, background, plugs, graph; the rest `view` — from the scenario (`prepData`), saved state of the city or `VIEW0`; slot/plug signatures revert to `LABEL0`. The scenario always starts from the beginning. URL and “back” - through history. Verified: Kazan → Munir Concert → demo → back.
+- Block «Custom scenarios» removed from the map (user): one select «City scenario» + glass button «Editor» (`.lg.edbtn`). Synthetic cases remained in bench.html. Next is the scenario editor: `.claude/tasks/scenario-editor.md`.
+- Signatures on the backing CARTO partially in the local language (other people's tiles) - you can change the style of the signature `name:en`, wasn't done.
+- `results/summary.md` — old Russian conclusion `bench summary`: regenerate in phase 4.
+- Not committed.
 
-## Следующий шаг
-Фаза 4.
+## Next step
+Phase 4.

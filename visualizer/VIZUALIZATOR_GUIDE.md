@@ -195,7 +195,7 @@ Fields:
 - `old_edge_ids` — the remaining path before re-planning;
 - `new_edge_ids` — the new path after re-planning.
 
-The visualizer does **not** validate the log — it just draws the ⟳ markers and counts them. So the log must be produced by your solver. The reference solver [`solver_v2.cpp`](solver_v2.cpp) writes it next to the solution as `<solution>.reroutes.json`.
+The visualizer does **not** validate the log — it just draws the ⟳ markers and counts them. So the log must be produced by your solver. The reference solver `solver_v2.cpp` (not included in this repository) writes it next to the solution as `<solution>.reroutes.json`.
 
 **Important:** the reroute log is a separate file because the official evaluator requires the solution to contain **only** the `"routes"` key (`benchmarks_v2/benchmark.py` rejects any extra key). Do not feed the reroute log to `benchmark.py`.
 

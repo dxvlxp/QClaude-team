@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8" />
 <title>QClaude Liquid Glass</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <link rel="stylesheet" href="tokens.css" />
 <style>
-  /* витрина: одна колонка 1120px; слева навигация по разделам на широком экране */
+  /* showcase: one column 1120px; on the left is navigation through sections on a wide screen */
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
   @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
@@ -30,7 +30,7 @@
   h3 { font-size: 15px; margin: 22px 0 10px; }
   code, pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
   code { font-size: .9em; }
-  /* палитра */
+  /* palette */
   .sw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
   .sw { padding: 8px; display: grid; gap: 8px; }
   .sw .chip2 { height: 58px; border-radius: 12px; display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; box-shadow: inset 0 0 0 .5px var(--sep); }
@@ -40,12 +40,12 @@
   .vans { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
   .vans div { aspect-ratio: 1.3; border-radius: 12px; background: var(--c); color: #fff; font-weight: 700; display: grid; place-items: center; font-size: 13px; }
   .scale { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); height: 14px; border-radius: 7px; overflow: hidden; margin-top: 6px; }
-  /* типографика */
+  /* typography */
   .type { display: grid; gap: 2px; }
   .type .r { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 14px; align-items: baseline; padding: 10px 14px; }
   .type .r + .r { border-top: .5px solid var(--sep); }
   .type .r span:first-child { font-size: 12px; color: var(--label2); font-weight: 600; }
-  /* сцена со «стеклом» */
+  /* glass scene» */
   .stage { position: relative; border-radius: 22px; overflow: hidden; padding: 22px; isolation: isolate; }
   .stage > .qc-mapbg { border-radius: inherit; }
   .demo-grid { display: grid; grid-template-columns: minmax(0, 352px) minmax(0, 1fr); gap: 22px; align-items: start; }
@@ -57,13 +57,13 @@
   .markers figcaption { font-size: 12px; color: var(--label2); font-weight: 600; }
   .maplabel { font: 600 13px/1 var(--font); padding: 6px 9px; border-radius: 6px; background: #fff; color: #000; }
   .dark .maplabel { background: #2C2C2E; color: #fff; }
-  /* иконки */
+  /* icons */
   .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
   .icons button { all: unset; cursor: pointer; display: grid; justify-items: center; gap: 8px; padding: 14px 6px 10px; border-radius: 14px; font-size: 12px; color: var(--label2); }
   .icons button .qc-ic { font-size: 24px; color: var(--label); }
   .icons button:hover { background: var(--fill); }
   .icons button:focus-visible { outline: 2px solid var(--blue); }
-  /* слайды */
+  /* slides */
   .slides { display: grid; gap: 34px; }
   .sl-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
   .sl-head h3 { margin: 0; }
@@ -75,7 +75,7 @@
   .codebox pre { margin: 0; padding: 14px 16px; border-radius: 14px; background: var(--fill); font-size: 12px; line-height: 1.5; overflow-x: auto; max-height: 360px; white-space: pre; }
   .codebox .qc-btn { position: absolute; top: 8px; right: 8px; }
   .prompt pre { white-space: pre-wrap; }
-  /* слайдовые блоки */
+  /* slide blocks */
   .s-step { padding: 1.6cqw; display: grid; gap: .9cqw; align-content: start; }
   .s-step .qc-sq { width: 3.6cqw; height: 3.6cqw; border-radius: 1cqw; font-size: 2cqw; }
   .s-step b { font-size: 1.7cqw; } .s-step span { font-size: 1.3cqw; color: var(--label2); line-height: 1.35; }
@@ -110,122 +110,122 @@
   <div class="in qc-glass">
     <div class="brand"><div class="qc-appicon qc-glass" style="width:36px;height:36px;border-radius:11px;font-size:20px"><i data-i="scooter"></i></div>
       <b style="font-size:15px">QClaude Liquid Glass</b><span class="qc-pill">v1</span></div>
-    <nav aria-label="Разделы">
-      <a href="#colors">Цвета</a><a href="#type">Шрифт</a><a href="#glass">Стекло</a><a href="#components">Компоненты</a>
-      <a href="#markers">Карта</a><a href="#icons">Иконки</a><a href="#slides">Слайды</a><a href="#ai">Для ИИ</a>
+    <nav aria-label="Sections">
+      <a href="#colors">Colors</a><a href="#type">Typography</a><a href="#glass">Glass</a><a href="#components">Components</a>
+      <a href="#markers">Map</a><a href="#icons">Icons</a><a href="#slides">Slides</a><a href="#ai">For AI</a>
     </nav>
-    <div class="qc-seg" id="themeSeg" role="group" aria-label="Тема">
-      <button data-t="auto" class="on">Авто</button><button data-t="light">Светлая</button><button data-t="dark">Тёмная</button>
+    <div class="qc-seg" id="themeSeg" role="group" aria-label="Theme">
+      <button data-t="auto" class="on">Auto</button><button data-t="light">Light</button><button data-t="dark">Dark</button>
     </div>
   </div>
 </header>
 
 <div class="hero">
-  <span class="qc-kicker" style="font-size:12px">Дизайн-система приложения QClaude</span>
-  <h1>Стекло над картой, цвет — только по смыслу</h1>
-  <p>Токены, компоненты и шаблоны слайдов из карты ребалансировки самокатов. Всё на этой странице собрано теми же классами, что лежат в <code>tokens.css</code>: скопируйте код блока и получите такой же вид в презентации или новой странице.</p>
+  <span class="qc-kicker" style="font-size:12px">QClaude application design system</span>
+  <h1>Glass over the map. Color with a purpose.</h1>
+  <p>Tokens, components and slide templates from the scooter rebalancing map. This page uses the component classes defined in <code>tokens.css</code>: copy a component to use the same style in a presentation or a new page.</p>
   <div class="files">
-    <div class="qc-card"><code>tokens.css</code><span class="qc-sub">CSS-переменные + классы <code>qc-*</code>, две темы</span></div>
-    <div class="qc-card"><code>tokens.json</code><span class="qc-sub">все значения для ИИ и генераторов</span></div>
-    <div class="qc-card"><code>icons.js</code><span class="qc-sub">31 иконка, <code>QCIcons.ic("van")</code></span></div>
-    <div class="qc-card"><code>DESIGN.md</code><span class="qc-sub">правила, рецепты, факты для слайдов</span></div>
+    <div class="qc-card"><code>tokens.css</code><span class="qc-sub">CSS-variables + classes <code>qc-*</code>, two themes</span></div>
+    <div class="qc-card"><code>tokens.json</code><span class="qc-sub">all values for AI and generators</span></div>
+    <div class="qc-card"><code>icons.js</code><span class="qc-sub">31 icons, <code>QCIcons.ic("van")</code></span></div>
+    <div class="qc-card"><code>DESIGN.md</code><span class="qc-sub">rules, recipes, facts for slides</span></div>
   </div>
 </div>
 
-<!-- ============ ЦВЕТА ============ -->
+<!-- ============ COLORS ============ -->
 <section id="colors">
-  <h2>Цвета</h2>
-  <p class="lead">Слева в образце — светлая тема, справа — тёмная. Синий и оранжевый зарезервированы за дефицитом и избытком самокатов, красный — за перекрытиями и ошибками.</p>
+  <h2>Colors</h2>
+  <p class="lead">Each sample shows the light theme on the left and the dark theme on the right. Blue and orange are reserved for scooter shortages and surpluses, red for closures and errors.</p>
   <div class="sw-grid" id="semantic"></div>
-  <h3>Фургоны — <code>--v0 … --v7</code>, фургон i получает <code>--v{i % 8}</code></h3>
+  <h3>Vans — <code>--v0 … --v7</code>, van i receives <code>--v{i % 8}</code></h3>
   <div class="vans" id="vans"></div>
-  <h3>Пробки и погода</h3>
+  <h3>Traffic and weather</h3>
   <div class="qc-cols" style="--n:2;gap:12px">
     <div class="qc-card" style="padding:14px">
-      <div class="qc-legend is-lines" style="font-size:12px;color:var(--label2)"><span style="--c:var(--green)">свободно</span><span style="--c:var(--yellow)">×1.1</span><span style="--c:var(--orange)">×1.35</span><span style="--c:var(--red)">×1.7+</span></div>
+      <div class="qc-legend is-lines" style="font-size:12px;color:var(--label2)"><span style="--c:var(--green)">free flow</span><span style="--c:var(--yellow)">×1.1</span><span style="--c:var(--orange)">×1.35</span><span style="--c:var(--red)">×1.7+</span></div>
       <div class="scale"><i style="background:var(--green)"></i><i style="background:var(--yellow)"></i><i style="background:var(--orange)"></i><i style="background:var(--red)"></i></div>
     </div>
     <div class="qc-card" style="padding:14px;display:flex;gap:14px;flex-wrap:wrap">
-      <div style="flex:1;min-width:120px;height:48px;border-radius:10px;border:1.5px solid var(--rain);background:color-mix(in srgb,var(--rain) 16%,transparent);display:grid;place-items:center;font-size:12px;font-weight:600">дождь</div>
-      <div style="flex:1;min-width:120px;height:48px;border-radius:10px;border:1.5px solid var(--snow);background:color-mix(in srgb,var(--snow) 18%,transparent);display:grid;place-items:center;font-size:12px;font-weight:600">снег</div>
+      <div style="flex:1;min-width:120px;height:48px;border-radius:10px;border:1.5px solid var(--rain);background:color-mix(in srgb,var(--rain) 16%,transparent);display:grid;place-items:center;font-size:12px;font-weight:600">rain</div>
+      <div style="flex:1;min-width:120px;height:48px;border-radius:10px;border:1.5px solid var(--snow);background:color-mix(in srgb,var(--snow) 18%,transparent);display:grid;place-items:center;font-size:12px;font-weight:600">snow</div>
     </div>
   </div>
-  <h3>Текст и поверхности</h3>
+  <h3>Text and surfaces</h3>
   <div class="sw-grid" id="neutrals"></div>
 </section>
 
-<!-- ============ ТИПОГРАФИКА ============ -->
+<!-- ============ TYPOGRAPHY ============ -->
 <section id="type">
-  <h2>Шрифт</h2>
-  <p class="lead">Системный SF Pro (на Windows — Segoe UI, на Android — Roboto). Числа — SF Pro Rounded с табличными цифрами, чтобы столбцы не прыгали.</p>
+  <h2>Typography</h2>
+  <p class="lead">System SF Pro (on Windows — Segoe UI, on Android — Roboto). Numbers — SF Pro Rounded with tabular figures so that the columns don't jump around.</p>
   <div class="qc-card type">
-    <div class="r"><span>Время · 46/700 rounded</span><span class="qc-clock">23:41</span></div>
-    <div class="r"><span>Метрика · 22/700 rounded</span><span class="qc-num" style="font-size:22px;font-weight:700">142 <small style="font-size:13px;color:var(--label2)">мин</small> 14 <small style="font-size:13px;color:var(--label2)">с</small></span></div>
-    <div class="r"><span>Заголовок · 20/700</span><span class="qc-h1">Ребалансировка</span></div>
-    <div class="r"><span>Раздел · 17/700</span><span style="font-size:17px;font-weight:700">Районы и зоны</span></div>
-    <div class="r"><span>Текст · 15/400</span><span>Фургон V2 перестроил маршрут: объезд +369 с, +6,4 км</span></div>
-    <div class="r"><span>Строка · 14/600</span><span style="font-size:14px;font-weight:600">Приволжский</span></div>
-    <div class="r"><span>Подпись · 13/500</span><span class="qc-sub">едет → Казанская школа-интернат №1</span></div>
-    <div class="r"><span>Ключ · 12/600</span><span style="font-size:12px;font-weight:600;color:var(--label2)">Перевезено</span></div>
-    <div class="r"><span>Бейдж · 11/600</span><span><span class="qc-pill">макет</span> <span class="qc-pill is-ok">норма</span> <span class="qc-pill is-danger">ДТП</span></span></div>
+    <div class="r"><span>Time · 46/700 rounded</span><span class="qc-clock">23:41</span></div>
+    <div class="r"><span>Metric · 22/700 rounded</span><span class="qc-num" style="font-size:22px;font-weight:700">142 <small style="font-size:13px;color:var(--label2)">min</small> 14 <small style="font-size:13px;color:var(--label2)">s</small></span></div>
+    <div class="r"><span>Heading · 20/700</span><span class="qc-h1">Rebalancing</span></div>
+    <div class="r"><span>Section · 17/700</span><span style="font-size:17px;font-weight:700">Districts and zones</span></div>
+    <div class="r"><span>Text · 15/400</span><span>Van V2 rerouted: detour +369 s, +6.4 km</span></div>
+    <div class="r"><span>Row · 14/600</span><span style="font-size:14px;font-weight:600">Privolzhsky</span></div>
+    <div class="r"><span>Caption · 13/500</span><span class="qc-sub">travels → Kazan boarding school №1</span></div>
+    <div class="r"><span>Key · 12/600</span><span style="font-size:12px;font-weight:600;color:var(--label2)">Transported</span></div>
+    <div class="r"><span>Badge · 11/600</span><span><span class="qc-pill">mockup</span> <span class="qc-pill is-ok">balanced</span> <span class="qc-pill is-danger">Road accident</span></span></div>
   </div>
 </section>
 
-<!-- ============ СТЕКЛО ============ -->
+<!-- ============ GLASS ============ -->
 <section id="glass">
-  <h2>Стекло и поверхности</h2>
-  <p class="lead">Стекло <code>qc-glass</code> — только поверх карты или фото. Внутри стекла — карточки <code>qc-card</code> и квадраты-иконки <code>qc-sq</code>. Стекло в стекло не кладём.</p>
+  <h2>Glass and surfaces</h2>
+  <p class="lead">Glass <code>qc-glass</code> — only on top of a map or photo. Inside the glass are cards <code>qc-card</code> and square icons <code>qc-sq</code>. We don’t put glass on glass.</p>
   <div class="stage">
     <div class="qc-mapbg"></div>
     <div class="rowline" style="gap:18px;align-items:stretch">
-      <div class="qc-glass" style="padding:18px;min-width:200px;flex:1"><b>qc-glass</b><div class="qc-sub">панель поверх карты, радиус 30</div>
-        <div class="qc-card" style="padding:12px;margin-top:12px"><b style="font-size:14px">qc-card</b><div class="qc-sub">карточка внутри, радиус 20</div>
+      <div class="qc-glass" style="padding:18px;min-width:200px;flex:1"><b>qc-glass</b><div class="qc-sub">panel on top of map, radius 30</div>
+        <div class="qc-card" style="padding:12px;margin-top:12px"><b style="font-size:14px">qc-card</b><div class="qc-sub">card inside, radius 20</div>
           <div class="rowline" style="margin-top:10px"><div class="qc-sq"><i data-i="van"></i></div><div class="qc-sq"><i data-i="route"></i></div><div class="qc-sq" style="color:var(--red)"><i data-i="alert"></i></div><span class="qc-sub">qc-sq</span></div></div>
       </div>
-      <div class="qc-glass qc-bar-pill" style="align-self:center"><button class="qc-round is-on" aria-label="3D"><b style="font-size:12px">3D</b></button><button class="qc-round" aria-label="Карта"><i data-i="map"></i></button><button class="qc-round" aria-label="Тема"><i data-i="moon"></i></button><span class="qc-vsep"></span><button class="qc-round" aria-label="Отдалить"><i data-i="minus"></i></button><button class="qc-round" aria-label="Приблизить"><i data-i="plus"></i></button></div>
+      <div class="qc-glass qc-bar-pill" style="align-self:center"><button class="qc-round is-on" aria-label="3D"><b style="font-size:12px">3D</b></button><button class="qc-round" aria-label="Map"><i data-i="map"></i></button><button class="qc-round" aria-label="Theme"><i data-i="moon"></i></button><span class="qc-vsep"></span><button class="qc-round" aria-label="Zoom out"><i data-i="minus"></i></button><button class="qc-round" aria-label="Zoom in"><i data-i="plus"></i></button></div>
     </div>
   </div>
 </section>
 
-<!-- ============ КОМПОНЕНТЫ ============ -->
+<!-- ============ COMPONENTS ============ -->
 <section id="components">
-  <h2>Компоненты</h2>
-  <p class="lead">Левая панель приложения в миниатюре и все контролы. Каждый блок — готовый HTML на классах из <code>tokens.css</code>.</p>
+  <h2>Components</h2>
+  <p class="lead">The left panel of the application in miniature and all the controls. Each block is ready HTML in classes from <code>tokens.css</code>.</p>
   <div class="stage">
     <div class="qc-mapbg"></div>
     <div class="demo-grid">
       <div class="qc-glass panel" id="demoPanel">
         <div style="display:flex;gap:12px;align-items:center">
           <div class="qc-appicon qc-glass" style="border-radius:14px"><i data-i="scooter"></i></div>
-          <div><h3 class="qc-h1" style="margin:0">Ребалансировка <span class="qc-pill">макет</span></h3><div class="qc-sub">QClaude · Казань · 500 самокатов · 59 зон</div></div>
+          <div><h3 class="qc-h1" style="margin:0">Rebalancing <span class="qc-pill">mockup</span></h3><div class="qc-sub">QClaude · Kazan · 500 scooters · 59 zones</div></div>
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:flex-end;padding:0 4px"><span class="qc-clock">23:50</span><span class="qc-sub" style="display:flex;gap:6px;align-items:center;font-weight:500"><i data-i="moon"></i>Ночь · к 07:00</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;padding:0 4px"><span class="qc-clock">23:50</span><span class="qc-sub" style="display:flex;gap:6px;align-items:center;font-weight:500"><i data-i="moon"></i>Night · by 07:00</span></div>
         <div class="qc-tiles">
-          <div class="qc-card qc-tile"><div class="k"><i data-i="timer"></i>Makespan</div><div class="v">142 <small>мин</small> 14 <small>с</small></div></div>
-          <div class="qc-card qc-tile"><div class="k"><i data-i="route"></i>Пробег</div><div class="v">278,9 <small>/ 487,9 км</small></div></div>
-          <div class="qc-card qc-tile"><div class="k"><i data-i="box"></i>Перевезено</div><div class="v">125 <small>/ 168</small></div></div>
-          <div class="qc-card qc-tile"><div class="k"><i data-i="target"></i>Дефицит</div><div class="v">43</div></div>
+          <div class="qc-card qc-tile"><div class="k"><i data-i="timer"></i>Makespan</div><div class="v">142 <small>min</small> 14 <small>s</small></div></div>
+          <div class="qc-card qc-tile"><div class="k"><i data-i="route"></i>Distance</div><div class="v">278.9 <small>/ 487.9 km</small></div></div>
+          <div class="qc-card qc-tile"><div class="k"><i data-i="box"></i>Transported</div><div class="v">125 <small>/ 168</small></div></div>
+          <div class="qc-card qc-tile"><div class="k"><i data-i="target"></i>Shortage</div><div class="v">43</div></div>
         </div>
-        <div class="qc-sect" style="margin:6px 4px -4px">Фургоны · вместимость 10</div>
+        <div class="qc-sect" style="margin:6px 4px -4px">Vans · capacity 10</div>
         <div class="qc-card">
-          <div class="qc-row"><div class="qc-sq"><i data-i="van"></i></div><div class="grow"><div class="t1"><span class="qc-dot" style="--c:var(--v0)"></span>Фургон V1</div><div class="t2">едет → Татваленка</div></div><div style="width:64px;text-align:right"><div class="qc-sub qc-num" style="font-weight:600">5/10</div><div class="qc-bar" style="margin-top:5px"><i style="width:50%;--c:var(--v0)"></i></div></div></div>
-          <div class="qc-row"><div class="qc-sq"><i data-i="van"></i></div><div class="grow"><div class="t1"><span class="qc-dot" style="--c:var(--v1)"></span>Фургон V2</div><div class="t2">забирает 7 · Новостройка</div></div><div style="width:64px;text-align:right"><div class="qc-sub qc-num" style="font-weight:600">8/10</div><div class="qc-bar" style="margin-top:5px"><i style="width:80%;--c:var(--v1)"></i></div></div></div>
-          <div class="qc-row"><div class="qc-sq"><i data-i="van"></i></div><div class="grow"><div class="t1"><span class="qc-dot" style="--c:var(--v2)"></span>Фургон V3</div><div class="t2">едет → Лебяжье</div></div><div style="width:64px;text-align:right"><div class="qc-sub qc-num" style="font-weight:600">3/10</div><div class="qc-bar" style="margin-top:5px"><i style="width:30%;--c:var(--v2)"></i></div></div></div>
+          <div class="qc-row"><div class="qc-sq"><i data-i="van"></i></div><div class="grow"><div class="t1"><span class="qc-dot" style="--c:var(--v0)"></span>Van V1</div><div class="t2">rides → Tatvalenka</div></div><div style="width:64px;text-align:right"><div class="qc-sub qc-num" style="font-weight:600">5/10</div><div class="qc-bar" style="margin-top:5px"><i style="width:50%;--c:var(--v0)"></i></div></div></div>
+          <div class="qc-row"><div class="qc-sq"><i data-i="van"></i></div><div class="grow"><div class="t1"><span class="qc-dot" style="--c:var(--v1)"></span>Van V2</div><div class="t2">picks up 7 · New building</div></div><div style="width:64px;text-align:right"><div class="qc-sub qc-num" style="font-weight:600">8/10</div><div class="qc-bar" style="margin-top:5px"><i style="width:80%;--c:var(--v1)"></i></div></div></div>
+          <div class="qc-row"><div class="qc-sq"><i data-i="van"></i></div><div class="grow"><div class="t1"><span class="qc-dot" style="--c:var(--v2)"></span>Van V3</div><div class="t2">goes → Lebyazhye</div></div><div style="width:64px;text-align:right"><div class="qc-sub qc-num" style="font-weight:600">3/10</div><div class="qc-bar" style="margin-top:5px"><i style="width:30%;--c:var(--v2)"></i></div></div></div>
         </div>
       </div>
       <div class="stack">
         <div class="qc-glass qc-toast" style="max-width:420px">
           <div class="qc-sq" style="color:var(--red)"><i data-i="alert"></i></div>
-          <div class="grow" style="flex:1;min-width:0"><div class="tt">Перекрытие дороги <small>сейчас</small></div><div class="tb">Заречная улица перекрыта. V2 перестроил маршрут, объезд +369 с, +6,4 км</div></div>
+          <div class="grow" style="flex:1;min-width:0"><div class="tt">Road closure <small>now</small></div><div class="tb">Zarechnaya Street is blocked. V2 rebuilt route, detour +369 s, +6.4 km</div></div>
         </div>
         <div class="qc-glass" style="padding:14px;display:grid;gap:12px;max-width:420px">
-          <div class="rowline"><div class="qc-seg"><button>Утро</button><button>День</button><button>Вечер</button><button class="on">Ночь</button></div></div>
-          <div class="rowline"><div class="qc-sq"><i data-i="traffic"></i></div><div style="flex:1;min-width:0"><b style="font-size:15px;font-weight:400">Слой пробок</b><div class="qc-sub">план считается по ночным</div></div><label class="qc-switch"><input type="checkbox" id="swDemo" checked aria-label="Слой пробок"><span></span></label></div>
-          <div class="qc-legend"><span style="--c:var(--surplus)">избыток</span><span style="--c:var(--deficit)">дефицит</span><span style="--c:var(--ok)">норма</span></div>
-          <div class="rowline"><span class="qc-pill is-deficit">не хватает 13</span><span class="qc-pill is-surplus">лишних 5</span><span class="qc-pill is-ok">норма</span><span class="qc-pill is-danger">перекрыто</span><button class="qc-btn">Показать на карте</button></div>
+          <div class="rowline"><div class="qc-seg"><button>Morning</button><button>Daytime</button><button>Evening</button><button class="on">Night</button></div></div>
+          <div class="rowline"><div class="qc-sq"><i data-i="traffic"></i></div><div style="flex:1;min-width:0"><b style="font-size:15px;font-weight:400">Layer of plugs</b><div class="qc-sub">the plan is calculated at night</div></div><label class="qc-switch"><input type="checkbox" id="swDemo" checked aria-label="Layer of plugs"><span></span></label></div>
+          <div class="qc-legend"><span style="--c:var(--surplus)">surplus</span><span style="--c:var(--deficit)">deficit</span><span style="--c:var(--ok)">balanced</span></div>
+          <div class="rowline"><span class="qc-pill is-deficit">not enough 13</span><span class="qc-pill is-surplus">extra 5</span><span class="qc-pill is-ok">balanced</span><span class="qc-pill is-danger">blocked</span><button class="qc-btn">Show on map</button></div>
         </div>
         <div class="qc-glass" style="padding:7px 8px;display:flex;gap:12px;align-items:center;border-radius:99px;max-width:420px">
-          <button class="qc-round qc-glass" style="border-radius:50%" aria-label="Пауза"><i data-i="pause"></i></button>
+          <button class="qc-round qc-glass" style="border-radius:50%" aria-label="Pause"><i data-i="pause"></i></button>
           <div class="qc-bar" style="flex:1;height:6px"><i style="width:62%;background:var(--label)"></i></div>
           <div class="qc-seg"><button>×20</button><button class="on">×45</button><button>×90</button></div>
         </div>
@@ -234,135 +234,135 @@
   </div>
 </section>
 
-<!-- ============ МАРКЕРЫ ============ -->
+<!-- ============ MARKERS ============ -->
 <section id="markers">
-  <h2>Маркеры карты</h2>
-  <p class="lead">Рисуются SVG-картинками тем же кодом, что в приложении (<code>pinIcon</code>, <code>clusterIcon</code>, <code>vanBadge</code> в <code>mockup/index.html</code>). Цвет пина зоны — состояние, у фургона — его цвет.</p>
+  <h2>Map markers</h2>
+  <p class="lead">Drawing SVG-pictures using the same code as in the application (<code>pinIcon</code>, <code>clusterIcon</code>, <code>vanBadge</code> in <code>mockup/index.html</code>). The color of the zone pin is the state, the color of the van is its color.</p>
   <div class="stage" style="padding:0">
     <div class="qc-mapbg"></div>
     <div class="markers" id="markersBox"></div>
   </div>
 </section>
 
-<!-- ============ ИКОНКИ ============ -->
+<!-- ============ ICONS ============ -->
 <section id="icons">
-  <h2>Иконки</h2>
-  <p class="lead">Линейные 24×24, толщина 1,8, цвет и размер — от родителя. Нажмите на иконку, чтобы скопировать <code>&lt;i data-i="…"&gt;</code>.</p>
+  <h2>Icons</h2>
+  <p class="lead">Linear 24×24, thickness 1.8, color and size - from the parent. Click on the icon to copy <code>&lt;i data-i="…"&gt;</code>.</p>
   <div class="qc-card icons" id="iconGrid" style="padding:8px"></div>
   <p class="qc-sub" id="copied" aria-live="polite" style="min-height:18px;margin-top:8px"></p>
 </section>
 
-<!-- ============ СЛАЙДЫ ============ -->
+<!-- ============ SLIDES ============ -->
 <section id="slides">
-  <h2>Макеты слайдов 16:9</h2>
-  <p class="lead">Шесть шаблонов для защиты. Внутри слайда всё в <code>cqw</code>, поэтому он одинаков в превью и на весь экран. Цифры на примерах — настоящие результаты проекта. Под каждым слайдом — кнопка «Код».</p>
+  <h2>Slide Layouts 16:9</h2>
+  <p class="lead">Six templates for the presentation. All slide dimensions use <code>cqw</code>, so the layout scales consistently from preview to full screen. Examples use recorded project results. Expand “Slide code” below a slide to copy its HTML.</p>
   <div class="slides">
 
-    <div class="sl"><div class="sl-head"><h3>1 · Титул</h3><small>название, суть, команда; справа живое превью приложения</small></div>
+    <div class="sl"><div class="sl-head"><h3>1 · Title</h3><small>project name, purpose, and team, with an app preview on the right</small></div>
     <section class="qc-slide">
       <div class="qc-mapbg"></div>
       <div class="qc-slide-in" style="flex-direction:row;align-items:center;gap:4cqw">
         <div style="flex:1;min-width:0;display:grid;gap:1.6cqw">
-          <div class="qc-kicker">Intro to AI · хакатон · Казань</div>
-          <h2 class="qc-title" style="font-size:5.6cqw">Ночная ребалансировка самокатов</h2>
-          <p class="qc-subtitle">Фургоны развозят самокаты из зон с избытком в зоны с дефицитом к утру — с минимальным пробегом и объездом перекрытий</p>
-          <div class="qc-caption" style="margin-top:2cqw">Команда QClaude</div>
+          <div class="qc-kicker">Intro to AI · hackathon · Kazan</div>
+          <h2 class="qc-title" style="font-size:5.6cqw">Overnight rebalancing of scooters</h2>
+          <p class="qc-subtitle">Vans transport scooters from areas with a surplus to areas with a shortage by the morning - with minimal distance and avoiding roadblocks</p>
+          <div class="qc-caption" style="margin-top:2cqw">Team QClaude</div>
         </div>
         <div class="qc-glass mini-app">
-          <div style="display:flex;justify-content:space-between;align-items:flex-end"><span class="qc-clock" style="font-size:4.6cqw">23:50</span><span class="qc-caption">Ночь · к 07:00</span></div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-end"><span class="qc-clock" style="font-size:4.6cqw">23:50</span><span class="qc-caption">Night · by 07:00</span></div>
           <div class="qc-tiles">
-            <div class="qc-card qc-tile"><div class="k">Фургонов</div><div class="v">8</div></div>
-            <div class="qc-card qc-tile"><div class="k">Самокатов</div><div class="v">500</div></div>
-            <div class="qc-card qc-tile"><div class="k">Зон</div><div class="v">59</div></div>
-            <div class="qc-card qc-tile"><div class="k">Перевезти</div><div class="v">168</div></div>
+            <div class="qc-card qc-tile"><div class="k">Vans</div><div class="v">8</div></div>
+            <div class="qc-card qc-tile"><div class="k">Scooters</div><div class="v">500</div></div>
+            <div class="qc-card qc-tile"><div class="k">Zones</div><div class="v">59</div></div>
+            <div class="qc-card qc-tile"><div class="k">To move</div><div class="v">168</div></div>
           </div>
         </div>
       </div>
     </section></div>
 
-    <div class="sl"><div class="sl-head"><h3>2 · Одна цифра</h3><small>главный результат крупно, 2–3 строки пояснения</small></div>
+    <div class="sl"><div class="sl-head"><h3>2 · Key result</h3><small>one large result with a short explanation</small></div>
     <section class="qc-slide dark">
       <div class="qc-mapbg"></div>
       <div class="qc-slide-in">
-        <div class="qc-kicker">Бенчмарк курса · 1000 сценариев</div>
+        <div class="qc-kicker">Course benchmark · 1000 scenarios</div>
         <div style="flex:1;display:flex;align-items:center;gap:5cqw">
           <div class="qc-hero" style="font-size:16cqw;color:var(--green)">992</div>
           <div style="display:grid;gap:1.4cqw;min-width:0">
-            <h2 class="qc-title">сценария решены короче greedy</h2>
-            <ul class="s-list"><li style="--c:var(--label2)">8 — так же, 0 — длиннее</li><li style="--c:var(--green)">1000 из 1000 решены полностью</li><li style="--c:var(--blue)">каждое решение проверено официальным оценщиком</li></ul>
+            <h2 class="qc-title">scenarios with shorter routes than greedy</h2>
+            <ul class="s-list"><li style="--c:var(--label2)">8 tied, 0 longer</li><li style="--c:var(--green)">1.000 of 1.000 cases completed</li><li style="--c:var(--blue)">Each solution is verified by an official evaluator</li></ul>
           </div>
         </div>
         <div class="qc-foot"><span>QClaude · results/ours.csv</span><span>2</span></div>
       </div>
     </section></div>
 
-    <div class="sl"><div class="sl-head"><h3>3 · Сравнение</h3><small>таблица по уровням + столбики, вывод в заголовке</small></div>
+    <div class="sl"><div class="sl-head"><h3>3 · Comparison</h3><small>results by difficulty, with a comparison chart</small></div>
     <section class="qc-slide">
       <div class="qc-mapbg"></div>
       <div class="qc-slide-in">
-        <div class="qc-kicker">Средний пробег, км · с edge_ids</div>
-        <h2 class="qc-title">Пробег в 2–4 раза короче greedy</h2>
+        <div class="qc-kicker">Average distance, km · with edge_ids</div>
+        <h2 class="qc-title">Routes are 2–4 times shorter than greedy</h2>
         <div class="qc-glass" style="padding:2cqw 2.4cqw;margin-top:1cqw">
           <table class="s-table">
-            <thead><tr><th>Уровень</th><th class="n">greedy</th><th class="n">наш</th><th class="n">короче</th><th style="width:34%">greedy ↔ наш</th></tr></thead>
+            <thead><tr><th>Level</th><th class="n">greedy</th><th class="n">ours</th><th class="n">improvement</th><th style="width:34%">greedy ↔ ours</th></tr></thead>
             <tbody>
-              <tr><td>easy</td><td class="n">18,39</td><td class="n">8,27</td><td class="n" style="color:var(--green)">×2,2</td><td><div class="s-bars"><div class="qc-bar"><i style="width:8.5%;--c:var(--label2)"></i></div><div class="qc-bar"><i style="width:3.8%;--c:var(--green)"></i></div></div></td></tr>
-              <tr><td>medium</td><td class="n">71,80</td><td class="n">22,26</td><td class="n" style="color:var(--green)">×3,2</td><td><div class="s-bars"><div class="qc-bar"><i style="width:33.2%;--c:var(--label2)"></i></div><div class="qc-bar"><i style="width:10.3%;--c:var(--green)"></i></div></div></td></tr>
-              <tr><td>hard</td><td class="n">216,46</td><td class="n">52,64</td><td class="n" style="color:var(--green)">×4,1</td><td><div class="s-bars"><div class="qc-bar"><i style="width:100%;--c:var(--label2)"></i></div><div class="qc-bar"><i style="width:24.3%;--c:var(--green)"></i></div></div></td></tr>
+              <tr><td>easy</td><td class="n">18.39</td><td class="n">8.27</td><td class="n" style="color:var(--green)">×2.2</td><td><div class="s-bars"><div class="qc-bar"><i style="width:8.5%;--c:var(--label2)"></i></div><div class="qc-bar"><i style="width:3.8%;--c:var(--green)"></i></div></div></td></tr>
+              <tr><td>medium</td><td class="n">71.80</td><td class="n">22.26</td><td class="n" style="color:var(--green)">×3.2</td><td><div class="s-bars"><div class="qc-bar"><i style="width:33.2%;--c:var(--label2)"></i></div><div class="qc-bar"><i style="width:10.3%;--c:var(--green)"></i></div></div></td></tr>
+              <tr><td>hard</td><td class="n">216.46</td><td class="n">52.64</td><td class="n" style="color:var(--green)">×4.1</td><td><div class="s-bars"><div class="qc-bar"><i style="width:100%;--c:var(--label2)"></i></div><div class="qc-bar"><i style="width:24.3%;--c:var(--green)"></i></div></div></td></tr>
             </tbody>
           </table>
         </div>
-        <div class="qc-foot"><span>серый — greedy, зелёный — наш</span><span>3</span></div>
+        <div class="qc-foot"><span>gray: greedy; green: ours</span><span>3</span></div>
       </div>
     </section></div>
 
-    <div class="sl"><div class="sl-head"><h3>4 · Как работает</h3><small>3–4 шага слева направо, каждый — карточка с иконкой</small></div>
+    <div class="sl"><div class="sl-head"><h3>4 · How it works</h3><small>3–4 steps from left to right, each is a card with an icon</small></div>
     <section class="qc-slide">
       <div class="qc-mapbg"></div>
       <div class="qc-slide-in">
-        <div class="qc-kicker">Конвейер решения</div>
-        <h2 class="qc-title">Никогда не хуже greedy: лучший вариант выбирает оценщик</h2>
+        <div class="qc-kicker">Solution pipeline</div>
+        <h2 class="qc-title">The evaluator selects a plan at least as good as greedy</h2>
         <div style="flex:1;display:grid;grid-template-columns:1fr 3cqw 1fr 3cqw 1fr 3cqw 1fr;align-items:center;margin-top:1cqw">
-          <div class="qc-glass s-step"><div class="qc-sq"><i data-i="box"></i></div><b>Case JSON</b><span>граф, станции, фургоны по 10 мест, перекрытия, срок</span></div>
+          <div class="qc-glass s-step"><div class="qc-sq"><i data-i="box"></i></div><b>Case JSON</b><span>graph, stations, 10-scooter vans, closures, deadline</span></div>
           <div class="s-arrow">→</div>
-          <div class="qc-glass s-step"><div class="qc-sq"><i data-i="route"></i></div><b>Отжиг ×4</b><span>старт от greedy, пути с учётом времени перекрытий</span></div>
+          <div class="qc-glass s-step"><div class="qc-sq"><i data-i="route"></i></div><b>Annealing ×4</b><span>greedy initialization and closure-aware paths</span></div>
           <div class="s-arrow">→</div>
-          <div class="qc-glass s-step"><div class="qc-sq" style="color:var(--green)"><i data-i="target"></i></div><b>Оценщик</b><span>evaluate курса проверяет каждый вариант, остаётся лучший</span></div>
+          <div class="qc-glass s-step"><div class="qc-sq" style="color:var(--green)"><i data-i="target"></i></div><b>evaluator</b><span>the course evaluator checks every candidate and keeps the best</span></div>
           <div class="s-arrow">→</div>
-          <div class="qc-glass s-step"><div class="qc-sq"><i data-i="map"></i></div><b>Сайт</b><span>маршрутные листы, проигрывание, карта 6 городов</span></div>
+          <div class="qc-glass s-step"><div class="qc-sq"><i data-i="map"></i></div><b>Website</b><span>route sheets, playback, and maps of 6 cities</span></div>
         </div>
         <div class="qc-foot"><span>planner/bench.py · benchmarks_v2/benchmark.py · server.py</span><span>4</span></div>
       </div>
     </section></div>
 
-    <div class="sl"><div class="sl-head"><h3>5 · Карта</h3><small>снимок карты на весь слайд, поверх — стекло с подписью</small></div>
+    <div class="sl"><div class="sl-head"><h3>5 · Map</h3><small>a full-slide map with a glass caption panel</small></div>
     <section class="qc-slide dark">
       <div class="qc-mapbg"></div>
       <div class="qc-slide-in" style="justify-content:flex-end">
         <div style="display:flex;gap:1.6cqw;align-items:flex-end;flex-wrap:wrap">
           <div class="qc-glass" style="padding:2cqw 2.4cqw;max-width:46cqw;display:grid;gap:1cqw">
-            <div class="qc-kicker">Казань · OpenStreetMap</div>
-            <h2 class="qc-title" style="font-size:3.4cqw">8 фургонов перевозят 168 самокатов за ночь</h2>
-            <div class="qc-legend" style="font-size:1.3cqw"><span style="--c:var(--surplus)">избыток</span><span style="--c:var(--deficit)">дефицит</span><span style="--c:var(--ok)">норма</span></div>
+            <div class="qc-kicker">Kazan · OpenStreetMap</div>
+            <h2 class="qc-title" style="font-size:3.4cqw">8 vans move 168 scooters overnight</h2>
+            <div class="qc-legend" style="font-size:1.3cqw"><span style="--c:var(--surplus)">surplus</span><span style="--c:var(--deficit)">deficit</span><span style="--c:var(--ok)">balanced</span></div>
           </div>
           <div class="qc-glass qc-toast" style="max-width:34cqw;padding:1.4cqw 1.6cqw;gap:1.2cqw">
             <div class="qc-sq" style="color:var(--red);width:3.4cqw;height:3.4cqw;font-size:1.9cqw"><i data-i="alert"></i></div>
-            <div style="min-width:0"><div class="tt" style="font-size:1.5cqw">Перекрытие дороги</div><div class="tb" style="font-size:1.3cqw">Маршрут пересчитан от текущих позиций фургонов</div></div>
+            <div style="min-width:0"><div class="tt" style="font-size:1.5cqw">Road closure</div><div class="tb" style="font-size:1.3cqw">The route has been recalculated from the current positions of the vans</div></div>
           </div>
         </div>
       </div>
     </section></div>
 
-    <div class="sl"><div class="sl-head"><h3>6 · Итоги и дальше</h3><small>плюсы и минусы двумя колонками, план, вклад</small></div>
+    <div class="sl"><div class="sl-head"><h3>6 · Results and beyond</h3><small>pros and cons in two columns, plan, contribution</small></div>
     <section class="qc-slide">
       <div class="qc-mapbg"></div>
       <div class="qc-slide-in">
-        <div class="qc-kicker">Итоги</div>
-        <h2 class="qc-title">Работает на всём наборе, дальше — живые перекрытия</h2>
+        <div class="qc-kicker">Results</div>
+        <h2 class="qc-title">Complete solutions across the benchmark suite</h2>
         <div class="qc-cols" style="--n:3;flex:1;align-items:start;margin-top:1cqw">
-          <div class="qc-glass s-step"><b style="color:var(--green)">Сильные стороны</b><ul class="s-list" style="font-size:1.35cqw"><li style="--c:var(--green)">1000/1000 complete</li><li style="--c:var(--green)">короче greedy в 992</li><li style="--c:var(--green)">карта 6 реальных городов</li></ul></div>
-          <div class="qc-glass s-step"><b style="color:var(--orange)">Ограничения</b><ul class="s-list" style="font-size:1.35cqw"><li style="--c:var(--orange)">отжиг — эвристика</li><li style="--c:var(--orange)">погода и пробки на карте пока визуал</li><li style="--c:var(--orange)">масштаб городов — срез</li></ul></div>
-          <div class="qc-glass s-step"><b style="color:var(--blue)">Дальше</b><ul class="s-list" style="font-size:1.35cqw"><li style="--c:var(--blue)">перекрытие кликом во время показа</li><li style="--c:var(--blue)">генератор сценариев</li><li style="--c:var(--blue)">свои бенчмарки</li></ul></div>
+          <div class="qc-glass s-step"><b style="color:var(--green)">Strengths</b><ul class="s-list" style="font-size:1.35cqw"><li style="--c:var(--green)">1000/1000 complete</li><li style="--c:var(--green)">shorter than greedy in 992 cases</li><li style="--c:var(--green)">maps of 6 real cities</li></ul></div>
+          <div class="qc-glass s-step"><b style="color:var(--orange)">Limitations</b><ul class="s-list" style="font-size:1.35cqw"><li style="--c:var(--orange)">annealing - heuristic</li><li style="--c:var(--orange)">traffic and weather are modeled inputs</li><li style="--c:var(--orange)">city graphs use a limited road subset</li></ul></div>
+          <div class="qc-glass s-step"><b style="color:var(--blue)">Next</b><ul class="s-list" style="font-size:1.35cqw"><li style="--c:var(--blue)">reassign remaining work between vans</li><li style="--c:var(--blue)">scenario generator</li><li style="--c:var(--blue)">custom benchmarks</li></ul></div>
         </div>
         <div class="qc-foot"><span>QClaude · docs/PROJECT.md</span><span>6</span></div>
       </div>
@@ -371,20 +371,20 @@
   </div>
 </section>
 
-<!-- ============ ДЛЯ ИИ ============ -->
+<!-- ============ FOR AI ============ -->
 <section id="ai">
-  <h2>Для другой ИИ</h2>
-  <p class="lead">Дайте ей этот текст и файлы <code>mockup/design/</code>. Правила и факты подробно — в <code>DESIGN.md</code>, все значения — в <code>tokens.json</code>.</p>
+  <h2>For AI assistants</h2>
+  <p class="lead">Provide this prompt and the files in <code>mockup/design/</code>. Rules and facts in detail - in <code>DESIGN.md</code>, all values are in <code>tokens.json</code>.</p>
   <div class="codebox prompt">
-    <pre id="aiPrompt">Сделай слайды в стиле QClaude Liquid Glass.
-Прочитай mockup/design/DESIGN.md (правила, рецепты, факты) и mockup/design/tokens.json (значения).
-Подключи mockup/design/tokens.css и icons.js; каждый слайд — <section class="qc-slide"> с <div class="qc-mapbg"> и <div class="qc-slide-in">.
-Используй только классы qc-* и переменные var(--…); новые цвета и шрифты не вводи.
-Цвет по смыслу: синий — дефицит, оранжевый — избыток, зелёный — норма/лучше, красный — перекрытие/ошибка; фургоны — --v0…--v7.
-Один слайд — одна мысль, заголовок — вывод; одно крупное число (qc-hero); поверх карты — только qc-glass.
-Цифры бери только из раздела «Факты для слайдов» в DESIGN.md.
-Образцы шести макетов — mockup/design/index.html#slides.</pre>
-    <button class="qc-btn" data-copy="aiPrompt">Копировать</button>
+    <pre id="aiPrompt">Make slides in style QClaude Liquid Glass.
+Read mockup/design/DESIGN.md (rules, recipes, facts) and mockup/design/tokens.json (values).
+Connect mockup/design/tokens.css and icons.js; every slide — <section class="qc-slide"> s <div class="qc-mapbg"> and <div class="qc-slide-in">.
+Use only classes qc-* and variables var(--…); do not introduce new colors and fonts.
+Color meaning: blue - deficit, orange - excess, green - normal/better, red - closures/error; vans — --v0…--v7.
+One slide - one thought, title - conclusion; one large number (qc-hero); on top of the map - only qc-glass.
+Take numbers only from the “Facts for Slides” section in DESIGN.md.
+Samples of six layouts — mockup/design/index.html#slides.</pre>
+    <button class="qc-btn" data-copy="aiPrompt">Copy</button>
   </div>
 </section>
 
@@ -392,20 +392,20 @@
 
 <script src="icons.js"></script>
 <script>
-// ---------- образцы цветов: читаем значения прямо из tokens.css в обеих темах ----------
+// ---------- color samples: read the values directly from tokens.css in both theme ----------
 const probe = (cls, v) => { const d = document.createElement("div"); d.className = cls; d.style.display = "none"; document.body.append(d);
   const r = getComputedStyle(d).getPropertyValue(v).trim(); d.remove(); return r; };
-const SEM = [["--blue", "Дефицит · синий", "не хватает самокатов, ссылки, фокус"], ["--orange", "Избыток · оранжевый", "лишние самокаты, предупреждение"],
-  ["--green", "Норма · зелёный", "баланс, успех, «наш лучше»"], ["--red", "Опасность · красный", "ДТП, перекрытие, ошибка"], ["--yellow", "Жёлтый", "лёгкие пробки"]];
-const NEU = [["--label", "Текст", "основной"], ["--label2", "Подпись", "вторичный текст"], ["--sep", "Разделитель", "линии 0,5 px"],
-  ["--fill", "Заливка", "фон контролов"], ["--fill2", "Заливка 2", "выбранное, дорожка"], ["--bg", "Холст", "фон страницы и слайда"]];
+const SEM = [["--blue", "Deficit · blue", "not enough scooters, links, focus"], ["--orange", "Surplus · orange", "extra scooters, warning"],
+  ["--green", "Balanced · green", "balance, success, improved result"], ["--red", "Danger · red", "Accident, road closure, error"], ["--yellow", "Yellow", "light traffic"]];
+const NEU = [["--label", "Text", "main"], ["--label2", "Caption", "secondary text"], ["--sep", "Separator", "lines 0,5 px"],
+  ["--fill", "Fill", "controls background"], ["--fill2", "Fill 2", "selected, track"], ["--bg", "Canvas", "page and slide background"]];
 const swatch = ([v, name, use]) => { const l = probe("light", v), d = probe("dark", v);
   return `<div class="qc-card sw"><div class="chip2" style="--lc:${l};--dc:${d}"><i></i><i></i></div><div><b>${name}</b><small>${use}</small></div><div class="hex">${v}<br>${l} · ${d}</div></div>`; };
 document.getElementById("semantic").innerHTML = SEM.map(swatch).join("");
 document.getElementById("neutrals").innerHTML = NEU.map(swatch).join("");
 document.getElementById("vans").innerHTML = [...Array(8)].map((_, i) => `<div style="--c:var(--v${i})">V${i + 1}</div>`).join("");
 
-// ---------- маркеры карты: тот же код, что в mockup/index.html ----------
+// ---------- map markers: same code as in mockup/index.html ----------
 const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`, svgUrl = s => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(s);
 const FONT = "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif";
 const SHADOW = `<filter id="s" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="2.2" flood-color="#000" flood-opacity=".28"/></filter>`;
@@ -420,33 +420,33 @@ const vanBadge = (c, id, n) => { const col = rgb(c), idW = 22 + 14 * String(id).
   return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="164" viewBox="0 0 96 164"><defs>${SHADOW}</defs><g filter="url(#s)"><path d="M48 136v17" stroke="${col}" stroke-width="4" stroke-linecap="round"/><circle cx="48" cy="157" r="5.5" fill="${col}" stroke="#fff" stroke-width="2.5"/><rect x="${48 - idW / 2}" y="3" width="${idW}" height="32" rx="16" fill="${col}" stroke="#fff" stroke-width="3"/><rect x="20" y="42" width="56" height="56" rx="17" fill="${col}" stroke="#fff" stroke-width="3.5"/><rect x="${48 - nW / 2}" y="105" width="${nW}" height="32" rx="16" fill="#fff" stroke="${col}" stroke-width="3"/></g><text x="48" y="26" text-anchor="middle" font-family="${FONT}" font-size="21" font-weight="700" fill="#fff">${id}</text><g transform="translate(27 49) scale(1.75)">${GLYPH.van(col)}</g><g transform="translate(${48 - nW / 2 + 9} 110) scale(.92)" opacity="${e ? .45 : 1}"><g fill="none" stroke="${col}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.2 4.2h3.6M16 4.2l2.6 12.6M5.6 17.2h11.4"/></g><circle cx="5.4" cy="17.4" r="2.5" fill="${col}"/><circle cx="18.6" cy="17.4" r="2.5" fill="${col}"/></g><text x="${48 + nW / 2 - 12}" y="128.5" text-anchor="end" font-family="${FONT}" font-size="21" font-weight="700" fill="${col}" opacity="${e ? .45 : 1}">${n}</text></svg>`); };
 const IOS = { surplus: [255, 149, 0], deficit: [0, 122, 255], ok: [52, 199, 89], danger: [255, 59, 48], v: [[88, 86, 214], [48, 176, 199], [255, 45, 85]] };
 const M = [
-  [pin(IOS.deficit, GLYPH.parking, true), 36, "зона · дефицит"], [pin(IOS.surplus, GLYPH.parking, true), 36, "зона · избыток"], [pin(IOS.ok, GLYPH.parking, true), 36, "зона · норма"],
-  [cluster(IOS.surplus, 13), 32, "кучка зон района"], [vanBadge(IOS.v[0], "V1", 4), 48, "фургон, 4 в кузове"], [vanBadge(IOS.v[1], "V2", 0), 48, "фургон, пустой"],
-  [pin(IOS.danger, GLYPH.crash, false), 36, "ДТП / перекрытие"],
+  [pin(IOS.deficit, GLYPH.parking, true), 36, "zone · deficit"], [pin(IOS.surplus, GLYPH.parking, true), 36, "zone · surplus"], [pin(IOS.ok, GLYPH.parking, true), 36, "zone · balanced"],
+  [cluster(IOS.surplus, 13), 32, "district zone cluster"], [vanBadge(IOS.v[0], "V1", 4), 48, "van carrying 4 scooters"], [vanBadge(IOS.v[1], "V2", 0), 48, "van, empty"],
+  [pin(IOS.danger, GLYPH.crash, false), 36, "Accident / road closure"],
 ];
 document.getElementById("markersBox").innerHTML = M.map(([u, w, c]) => `<figure><img src="${u}" width="${w}" alt="${c}"><figcaption>${c}</figcaption></figure>`).join("")
-  + `<figure><span class="maplabel">Вахитовский · 13 зон 92/70</span><figcaption>подпись зоны</figcaption></figure>`;
+  + `<figure><span class="maplabel">Vakhitovsky · 13 zones 92/70</span><figcaption>zone label</figcaption></figure>`;
 
-// ---------- иконки ----------
+// ---------- icons ----------
 document.getElementById("iconGrid").innerHTML = QCIcons.names.map(n => `<button data-n="${n}" title="&lt;i data-i=&quot;${n}&quot;&gt;">${QCIcons.ic(n)}<span>${n}</span></button>`).join("");
 const say = t => { const el = document.getElementById("copied"); el.textContent = t; clearTimeout(say.t); say.t = setTimeout(() => el.textContent = "", 2200); };
-const copy = (text, done) => { const ok = () => say(done); try { navigator.clipboard.writeText(text).then(ok, () => say("Скопируйте вручную: " + text)); } catch (e) { say("Скопируйте вручную: " + text); } };
-document.getElementById("iconGrid").addEventListener("click", e => { const b = e.target.closest("button"); if (b) copy(`<i data-i="${b.dataset.n}"></i>`, `Скопировано: <i data-i="${b.dataset.n}">`); });
+const copy = (text, done) => { const ok = () => say(done); try { navigator.clipboard.writeText(text).then(ok, () => say("Copy manually: " + text)); } catch (e) { say("Copy manually: " + text); } };
+document.getElementById("iconGrid").addEventListener("click", e => { const b = e.target.closest("button"); if (b) copy(`<i data-i="${b.dataset.n}"></i>`, `Copied: <i data-i="${b.dataset.n}">`); });
 
-// ---------- код под каждым слайдом: берём разметку самого слайда ----------
+// ---------- code under each slide: take the markup of the slide itself ----------
 const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 document.querySelectorAll(".sl").forEach((box, i) => {
   const html = box.querySelector(".qc-slide").outerHTML.replace(/\n {4,}/g, "\n  ").trim();
   const d = document.createElement("details"); d.className = "code";
-  d.innerHTML = `<summary>Код слайда</summary><div class="codebox"><pre id="code${i}">${esc(html)}</pre><button class="qc-btn" data-copy="code${i}">Копировать</button></div>`;
+  d.innerHTML = `<summary>Slide code</summary><div class="codebox"><pre id="code${i}">${esc(html)}</pre><button class="qc-btn" data-copy="code${i}">Copy</button></div>`;
   box.append(d);
 });
 document.addEventListener("click", e => { const b = e.target.closest("[data-copy]"); if (!b) return;
   const el = document.getElementById(b.dataset.copy);
-  copy(el.textContent, "Скопировано"); b.textContent = "Скопировано"; setTimeout(() => b.textContent = "Копировать", 1600);
+  copy(el.textContent, "Copied"); b.textContent = "Copied"; setTimeout(() => b.textContent = "Copy", 1600);
   const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); });
 
-// ---------- тема: авто / светлая / тёмная ----------
+// ---------- theme: auto / light / dark ----------
 const seg = document.getElementById("themeSeg");
 const setTheme = t => { if (t === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.dataset.theme = t;
   seg.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.t === t)); try { localStorage.setItem("qc-design-theme", t); } catch (e) {} };

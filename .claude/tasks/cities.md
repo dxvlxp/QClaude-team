@@ -1,41 +1,41 @@
-# Города: реальный масштаб самокатов, фургонов и парковок
+# Cities: real-life scale of scooters, vans and parking
 
-## Цель
-Карта (раздел «Карта Казани», `mockup/index.html`) показывает ребалансировку в масштабе, близком к реальности, и для нескольких городов по отдельности, с выбором города на странице:
-Казань, Йошкар-Ола, Балтаси, Елабуга, Нижнекамск, Альметьевск.
-Бенчмарк (`bench.html`, `planner/bench.py`) не трогаем — там масштаб задан ТЗ (150–200 самокатов, 2–5 фургонов).
+## Goal
+Map (section “Map of Kazan”», `mockup/index.html`) shows rebalancing on a scale close to reality, and for several cities separately, with a city selection on the page:
+Kazan, Yoshkar-Ola, Baltasi, Elabuga, Nizhnekamsk, Almetyevsk.
+benchmark (`bench.html`, `planner/bench.py`) don’t touch it - the scale is set there in the technical specifications (150–200 scooters, 2–5 vans).
 
-## Фазы
-| # | Фаза | Готово, когда | Статус |
+## Phases
+| # | Phase | Done when | Status |
 |---|---|---|---|
-| 1 | Универсальная сборка города + Казань в реальном масштабе + выбор города на странице | `mockup/build_city.py kazan` строит `cities/kazan.json`; страница с `?city=kazan` показывает 500 самокатов, 60 зон, 8 фургонов; селект города; ошибок в консоли нет | ✅ |
-| 2 | Остальные 5 городов | у каждого свой `cities/<город>.json` (граф OSM, парковки, самокаты, фургоны, ДТП), погода по рамке города; каждый проверен в браузере | ✅ |
-| 3 | Документация | `docs/PROJECT.md`, `mockup/README.md` — города, цифры, допущения, как собрать | ⏳ |
+| 1 | Universal city assembly + Kazan in real scale + city selection on the page | `mockup/build_city.py kazan` builds `cities/kazan.json`; page with `?city=kazan` shows 500 scooters, 60 zones, 8 vans; city select; no errors in the console | ✅ |
+| 2 | The rest 5 cities | everyone has their own `cities/<city>.json` (graph OSM, parking, scooters, vans, accidents), weather by city frame; each one is verified in the browser | ✅ |
+| 3 | Documentation | `docs/PROJECT.md`, `mockup/README.md` — cities, numbers, assumptions, how to collect | ⏳ |
 
-## Решения
-- 02.12 — реальные ориентиры по Казани: Whoosh завёз ~4,9 тыс. самокатов; парковок ~1,4 тыс. (предлагали сократить до 772), ёмкость 8–13 тыс. мест (business-gazeta.ru, kommersant.ru/doc/7674908). Для остальных городов — пропорционально населению (допущение, на защите говорим прямо).
-- 02.12 — новый скрипт `mockup/build_city.py`, а не правка `build_data.py`: `planner/demo.py` напарника использует `build_data.load_graph/nearest/ZONES/VANS`. Старый `data.json` остаётся как «Казань · масштаб ТЗ».
-- 02.12 — парковки берём из точек OSM (остановки и станции, вузы, ТЦ и офисы, парки и места отдыха, школы и кварталы как жилые), прореживаем по минимальному расстоянию; район — из административных границ OSM, если есть, иначе по сторонам света от центра.
-- 02.12 — **по просьбе пользователя: не больше 500 самокатов и меньше остановок**, чтобы страница не тормозила. Казань 500 / 60 зон / 8 фургонов; Йошкар-Ола 170/22/4; Нижнекамск 150/20/3; Альметьевск 110/15/3; Елабуга 70/10/2; Балтаси 30/5/2. Остальные города — от Казани по населению (допущение).
-- 02.12 — `build_data.py` обобщаем (зоны, фургоны, место — параметры, по умолчанию старые константы), роутер хранит предшественников вместо всех путей (меньше памяти). API для `planner/demo.py` (`load_graph`, `nearest`, `ZONES`, `VANS`) сохраняем.
+## Solutions
+- 02.12 — real landmarks in Kazan: Whoosh delivered ~4,9 thousand scooters; parking ~1,4 thousand (it was proposed to reduce to 772), capacity 8–13 thousand places (business-gazeta.ru, kommersant.ru/doc/7674908). For other cities - in proportion to the population (assumption, in defense we speak directly).
+- 02.12 — new script `mockup/build_city.py`, not an edit `build_data.py`: `planner/demo.py` uses his partner `build_data.load_graph/nearest/ZONES/VANS`. Old `data.json` remains as Kazan · scale of technical specifications».
+- 02.12 — we take parking from points OSM (stops and stations, universities, shopping centers and offices, parks and recreational areas, schools and residential areas), we thin out according to the minimum distance; district - from administrative boundaries OSM, if there is, otherwise on the cardinal points from the center.
+- 02.12 — **at the user's request: no more 500 scooters and fewer stops**, so that the page does not slow down. Kazan 500 / 60 zones / 8 vans; Yoshkar-Ola 170/22/4; Nizhnekamsk 150/20/3; Almetyevsk 110/15/3; Yelabuga 70/10/2; Baltasi 30/5/2. The remaining cities are from Kazan by population (assumption).
+- 02.12 — `build_data.py` generalize (zones, vans, place - parameters, old constants by default), the router stores predecessors instead of all paths (less memory). API for `planner/demo.py` (`load_graph`, `nearest`, `ZONES`, `VANS`) save.
 
-## Текущее состояние (02.12, ~03:50)
-- Фаза 2 готова, не закоммичено. Собраны все 6 городов (`mockup/cities/*.json` + `*.weather.json`, список `index.json`):
+## Current Status (02.12, ~03:50)
+- Phase 2 ready, not committed. All collected 6 cities (`mockup/cities/*.json` + `*.weather.json`, list `index.json`):
 
-  | Город | Самок. | Зон | Фург. | Перевезти | Районы | ДТП |
+  | City | Females. | Zone | Furg. | Transport | Districts | Road accident |
   |---|---|---|---|---|---|---|
-  | Казань | 500 | 59 | 8 | 168 | 7 районов OSM | Фермское шоссе |
-  | Йошкар-Ола | 170 | 22 | 4 | 63 | стороны света | ул. Строителей |
-  | Нижнекамск | 150 | 20 | 3 | 48 | стороны света | Соболековский тракт |
-  | Альметьевск | 110 | 15 | 3 | 34 | стороны света | Заречная ул. |
-  | Елабуга | 70 | 10 | 2 | 21 | Центр / Запад | ул. Строителей |
-  | Балтаси | 30 | 5 | 2 | 7 | Центр / Запад | ул. Г. Баруди |
-- «Казань · масштаб ТЗ» (`data.json`) убрана из списка городов по просьбе пользователя; файл остаётся (сервер берёт из него пробки, запасной вариант). Отдельные сценарии — потом своим селектом.
-- Грабли сборки: у детальных границ Overpass отвечает 413 → запросы по упрощённой границе (`area()`: simplify → грубый buffer → simplify), точки отсеиваются по настоящей; граница самого города («городское поселение») не считается районами (нужно ≥2 разных); ошибка одного города не останавливает остальные; фургон без заданий получает маршрут из одной точки (старт). Сборка города ~5–6 мин из-за очереди Overpass, повторная — из кэша.
-- Страница: значок фургона — одна метка (номер / машина / самокаты в кузове) с ножкой и точкой на земле; `posAt` отдаёт только [lon, lat] (раньше время уходило в высоту — фургоны «парили» в 3D). Проигрыватель наверху; тост ДТП и «Следим» под ним, скрытые — прозрачные. Нижняя панель: 2D/3D, схема/спутник, тема, граф улиц | − / + / компас (север, повторно — без наклона) / масштаб текстом; блок «Карта» слева убран. Погода по рамке города из файла прогноза; зоны осадков — обводка + прозрачная заливка (дождь синий, снег голубой), частиц ~130 вместо 500. Сервер: `Cache-Control: no-cache` для статики, 404 больше не рвёт соединение.
-- Доработки UI: масштаб — отдельная стеклянная плашка справа от нижней таблетки (тот же стиль `.lg`, кнопки не сдвигаются); контур осадков — тонкая линия 1,5 px (marching squares по сетке 240×140, `LineLayer wx-edge`), заливка — растр без канта; селект в шапке — только названия городов (сценарии — отдельно), своя стрелка с отступами; при проигрывании размытие стекла плавно заменяется плотным тинтом (`@property --g-tint`, переход 0,4 с) — вид не прыгает.
-- Границы районов: `district_shapes` в `cities/<slug>.json` (Казань — 7 полигонов OSM admin_level 9, остальные — сектора сторон света ∩ граница города), `build_city.py shapes <slug|all>` дописывает без пересборки. На карте обводится только выбранный район (клик по району или зоне), фургон снимает выбор.
-- Проверено в браузере: все 6 городов, светлая и тёмная тема, все кнопки панели; ошибок нет.
+  | Kazan | 500 | 59 | 8 | 168 | 7 districts OSM | Fermskoye Highway |
+  | Yoshkar-Ola | 170 | 22 | 4 | 63 | cardinal directions | st. Builders |
+  | Nizhnekamsk | 150 | 20 | 3 | 48 | cardinal directions | Sobolekovsky tract |
+  | Almetyevsk | 110 | 15 | 3 | 34 | cardinal directions | Zarechnaya st.. |
+  | Yelabuga | 70 | 10 | 2 | 21 | Center/West | st. Builders |
+  | Baltasi | 30 | 5 | 2 | 7 | Center/West | st. G. Baroudi |
+- «Kazan · scale of technical specifications» (`data.json`) removed from the list of cities at the request of the user; the file remains (the server takes plugs from it, a backup option). Individual scenarios - then with your select.
+- Assembly rake: at detailed boundaries Overpass answers 413 → simplified border requests (`area()`: simplify → rude buffer → simplify), points are filtered out according to the present; the border of the city itself (“urban settlement”) is not considered districts (need ≥2 different); The mistake of one city does not stop the rest; a van without tasks receives a route from one point (start). City Assembly ~5–6 min due to queue Overpass, repeated - from cache.
+- Page: van icon - one label (number / car / scooters in the back) with a leg and a dot on the ground; `posAt` only gives away [lon, lat] (Previously, time went up in height - vans “floated” in 3D). The record player is at the top; traffic accident toast and “Follow” under it, hidden ones are transparent. Bottom panel: 2D/3D, scheme/satellite, theme, street graph | − / + / compass (north, again - without tilt) / scale in text; The “Map” block on the left has been removed. Weather by city frame from the forecast file; precipitation zones - stroke + transparent fill (rain blue, snow blue), particles ~130 instead of 500. Server: `Cache-Control: no-cache` for statics, 404 no longer disconnects.
+- Improvements UI: scale - a separate glass plate to the right of the lower tablet (same style `.lg`, buttons do not move); precipitation contour - thin line 1,5 px (marching squares on the grid 240×140, `LineLayer wx-edge`), fill - raster without edging; select in the header - only city names (scenarios - separately), its own indented arrow; when playing, the blur of glass is smoothly replaced by a dense tint (`@property --g-tint`, transition 0,4 c) - the view does not jump.
+- District boundaries: `district_shapes` in `cities/<slug>.json` (Kazan — 7 polygons OSM admin_level 9, the rest are cardinal sectors ∩ city border), `build_city.py shapes <slug|all>` adds without reassembly. Only the selected area is circled on the map (click on the area or zone), the van removes the selection.
+- Tested in browser: all 6 cities, light and dark theme, all panel buttons; no errors.
 
-## Следующий шаг
-Фаза 3: документация (`docs/PROJECT.md`, `mockup/README.md` — города, панели, допущения). Потом — селект отдельных сценариев (по словам пользователя). Коммит — когда скажет пользователь.
+## Next step
+Phase 3: documentation (`docs/PROJECT.md`, `mockup/README.md` — cities, panels, assumptions). Then - select individual scenarios (according to the user). Commit - when the user says.

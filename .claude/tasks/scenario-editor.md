@@ -1,78 +1,78 @@
-# Редактор сценариев (создание сценариев на карте)
+# Scenario editor (creating scenarios on the map)
 
-## Цель
-Создавать сценарии города прямо на карте, в стиле приложения (Liquid Glass): точки-зоны, самокаты сейчас/цель, фургоны и их старты, время суток и время старта, погода, пробки, перекрытия улиц. Сценарий решается нашим планировщиком, сохраняется и сразу появляется в селекте «City scenario» на главной карте (переключение без перезагрузки).
+## Goal
+Create city scenarios directly on the map, app-style (Liquid Glass): point-zones, scooters now/target, vans and their starts, time of day and start time, weather, traffic, street closures. The scenario is solved by our scheduler, saved and immediately appears in the selector «City scenario» on the main map (switching without rebooting).
 
-## Что уже есть (ветка feature/scenario-generator, слита 435743d)
-- `scenarios/generate.py` — `create(spec)` → Case JSON (`benchmarks_v2`): город (OSM-кэш) или сетка, `zones.source` grid/osm/manual/mixed, `scooters.total/imbalance`, `vans.count/capacity/starts`, `traffic` off/model/custom, `weather` clear/preset/forecast, `closures` (edge_ids / название улицы / random), режим `benchmark` → `custom_*` в `scenarios/benchmarks/`.
-- `server.py`: `POST /api/scenario` (создать + решить + сохранить в `scenarios/saved/`, gitignored), `GET /api/scenario?id=`, `GET /api/scenarios`.
-- `mockup/scenario.html` — простая форма + поле JSON + мини-карта (клик добавляет точку). Стиль — `scenario-tokens.css`, не Liquid Glass.
-- Главная карта: селект «City scenario» берёт только `cities/scenarios/index.json` (пресеты LoLiTop); `switchData(city, scenario)` переключает без перезагрузки.
+## What already exists (thread feature/scenario-generator, drained 435743d)
+- `scenarios/generate.py` — `create(spec)` → Case JSON (`benchmarks_v2`): city (OSM-cache) or grid, `zones.source` grid/osm/manual/mixed, `scooters.total/imbalance`, `vans.count/capacity/starts`, `traffic` off/model/custom, `weather` clear/preset/forecast, `closures` (edge_ids / street name / random), mode `benchmark` → `custom_*` in `scenarios/benchmarks/`.
+- `server.py`: `POST /api/scenario` (create + solve + save in `scenarios/saved/`, gitignored), `GET /api/scenario?id=`, `GET /api/scenarios`.
+- `mockup/scenario.html` — simple form + field JSON + mini-map (click adds a point). Style — `scenario-tokens.css`, not Liquid Glass.
+- Main card: select «City scenario» only takes `cities/scenarios/index.json` (presets LoLiTop); `switchData(city, scenario)` switches without reboot.
 
-## Фазы
-1. ✅ **Каркас редактора в Liquid Glass**: `scenario.html` переписать — полноэкранная карта (те же подложка/тема/2D-3D, что на главной, токены из `mockup/design/tokens.css`), левая стеклянная панель: город, название, время суток + время старта, погода, пробки, фургоны (кол-во, вместимость). Готово: страница открывается, смена города перелетает, настройки собирают spec.
-2. ✅ **Зоны и перекрытия на карте**: клик — новая зона (пин как на главной), перетаскивание, в списке/попапе — тип, самокатов сейчас, цель; старт фургона — клик в режиме «фургон»; перекрытие — клик по улице (+ минута). Готово: spec с manual-точками, стартами и перекрытиями собирается с карты.
-3. ✅ **Сгенерировать и посмотреть**: `POST /api/scenario`, на карте редактора — маршруты фургонов и метрики (пробег, makespan, против greedy); ошибки (недостижимо, не успели) понятным текстом; «Сохранить» / «Открыть на карте».
-4. ✅ **Связка с главной картой**: созданные сценарии города в селекте «City scenario» (вместе с пресетами), `switchData` грузит их без перезагрузки; кнопка Editor открывает редактор с текущим городом; редактирование и удаление сохранённых.
-5. ⏳ **Тесты и документация**: тесты генератора для manual-точек/стартов/перекрытий, `docs/SCENARIO_GENERATOR.md`, README.
+## Phases
+1. ✅ **Editor framework in Liquid Glass**: `scenario.html` rewrite - full screen map (same background/theme/2D-3D, what's on the main page, tokens from `mockup/design/tokens.css`), left glass panel: city, name, time of day + start time, weather, traffic, vans (number, capacity). Done: the page opens, the city changes, the settings are collected spec.
+2. ✅ **Zones and closures on the map**: click - new zone (pin as on the main one), drag, in the list/popup - type, scooters now, target; van start - click in “van” mode; closures - click on the street (+ minute). Done: spec s manual-points, starts and closures are collected from the map.
+3. ✅ **Generate and view**: `POST /api/scenario`, on the editor's map - van routes and metrics (distance, makespan, against greedy); errors (unattainable, did not have time) in clear text; “Save” / “Open on map”».
+4. ✅ **Link to the main map**: created city scenarios in select «City scenario» (along with presets), `switchData` loads them without rebooting; button Editor opens the editor with the current city; editing and deleting saved files.
+5. ⏳ **Tests and documentation**: generator tests for manual-points/starts/closures, `docs/SCENARIO_GENERATOR.md`, README.
 
-## Предлагаемые решения (ждут «ок»)
-- Редактор только для реальных городов (6 городов). Синтетическая сетка и кастомные бенчмарки остаются в CLI и на `bench.html` — на карте города сетка выглядит странно (пользователь скрыл их с карты 02.12).
-- Сохранённые сценарии — в `scenarios/saved/` (локально, gitignored); пресеты для репо — по-прежнему `mockup/build_scenarios.py`. Позже можно добавить «экспорт в пресеты».
-- Решение и проверка — тем же `planner.bench.solve` и оценщиком; несохраняемый результат, если план не полный.
+## Suggested solutions (wait for "ok"»)
+- Editor only for real cities (6 cities). Synthetic mesh and custom benchmark remain in CLI and on `bench.html` — on the city map the grid looks strange (the user hid them from the map 02.12).
+- Saved scenarios - in `scenarios/saved/` (locally, gitignored); presets for repo - still `mockup/build_scenarios.py`. Later you can add “export to presets”».
+- Solution and verification - the same `planner.bench.solve` and evaluator; unsaved result if the plan is not complete.
 
-## Решения (добавлено)
-- 02.12 пользователь: самокатов до **1000**, фургонов до **15** («смотри сам как лучше»). В редакторе: самокаты 20–1000 (шаг 10, можно ввести число), фургоны 2–15, зоны 3–40. **Генератор пока требует 2–5 фургонов** (`fleet()` в `scenarios/generate.py`) — поднять до 15 в фазе 3 и проверить скорость `planner.bench.solve` на 15 фургонах / 1000 самокатах; на главной карте >500 самокатов может тормозить (рисуется каждый самокат) — проверить.
-- Граф города для редактора: `city_graph()` генератора тянет OSMnx и полный граф OSM — под `python3 server.py` (без OSMnx) не работает и слишком большой. В фазе 3 брать граф из `mockup/cities/<slug>.json` → `streets` (как `build_scenarios.graph_from_map`), обрезать до путей между зонами/стартами; имена улиц там уже английские (перекрытия по имени).
+## Solutions (added)
+- 02.12 user: scooters up **1000**, vans up to **15** («see for yourself what is best"). In the editor: scooters 20–1000 (step 10, you can enter a number), vans 2–15, zones 3–40. **The generator still requires 2–5 vans** (`fleet()` in `scenarios/generate.py`) — raise to 15 in phase 3 and check the speed `planner.bench.solve` on 15 vans / 1000 scooters; on the main map >500 scooters may slow down (each scooter is drawn) - check.
+- City graph for editor: `city_graph()` generator pulls OSMnx and complete graph OSM — under `python3 server.py` (without OSMnx) doesn't work and is too big. In phase 3 take the count from `mockup/cities/<slug>.json` → `streets` (how `build_scenarios.graph_from_map`), cut to paths between zones/starts; the names of the streets there are already in English (the closures are named).
 
-## Состояние (после фазы 1)
-- `mockup/scenario.html` переписан (старая версия — в git до ddb015c): полноэкранная карта (те же STYLES, 2D/3D, спутник, тема, зум, компас), левая панель `qc-glass` на `design/tokens.css` + `design/icons.js`: City, Name, Time (сегмент периода + время старта, подпись про окно бенчмарка), Conditions (погода Clear/Rain/Snow, переключатель Traffic model), Fleet (фургоны, Spread out / One depot), Scooters (total, imbalance), Zones (кол-во, пока из парковок города), Advanced → Settings JSON (живой spec). Кнопка «Generate and solve» пока выключена.
-- `spec()` собирает настройки в формат генератора (`mode: "map"`, `zones.source: "osm"`, `start_clock`, `weather.preset`…). Черновик хранится по городу в localStorage (`qclaude-editor-draft:<city>`).
-- Вид и камера: главная → Editor (`carryView` + `?city=`) → редактор читает `qclaude-city-hop`; «Map» возвращает вид и камеру обратно. Смена города в редакторе — перелёт.
-- Телефон (≤760 px): панель — лист снизу над кнопками карты.
-- Кнопки карты — как на главной (просьба пользователя): 2D/3D, подложка, тема, **граф улиц** (рёбра `streets` + узлы `nodes` из файла города, слои MapLibre, перерисовка после смены стиля по флагу `styleReady`) | −, +, компас (крутится за bearing) + плашка масштаба справа. На телефоне — одна строка на всю ширину, без масштаба. Граф переносится между главной и редактором (HOP `view.graph`).
-- Проверено в браузере (1200×760 и 375×812), ошибок нет. Не закоммичено.
+## State (after phase 1)
+- `mockup/scenario.html` rewritten (old version - in git up to ddb015c): full screen map (same STYLES, 2D/3D, satellite, theme, zoom, compass), left panel `qc-glass` on `design/tokens.css` + `design/icons.js`: City, Name, Time (period segment + start time, caption about the benchmark window), Conditions (weather Clear/Rain/Snow, switch Traffic model), Fleet (vans, Spread out / One depot), Scooters (total, imbalance), Zones (quantity so far from city parking zones), Advanced → Settings JSON (alive spec). Button «Generate and solve» off for now.
+- `spec()` collects settings into generator format (`mode: "map"`, `zones.source: "osm"`, `start_clock`, `weather.preset`…). The draft is stored around the city in localStorage (`qclaude-editor-draft:<city>`).
+- View and camera: main → Editor (`carryView` + `?city=`) → editor reads `qclaude-city-hop`; «Map» returns the view and camera back. Changing the city in the editor - flight.
+- Phone (≤760 px): panel - sheet below above the map buttons.
+- Map buttons - as on the main one (user request): 2D/3D, background, theme, **street graph** (edges `streets` + nodes `nodes` from city file, layers MapLibre, redrawing after changing style by flag `styleReady`) | −, +, compass (rotates by bearing) + scale bar on the right. On the phone - one line across the entire width, without scale. The graph is transferred between the main page and the editor (HOP `view.graph`).
+- Tested in browser (1200×760 and 375×812), no errors. Not committed.
 
-## Состояние (после фазы 2)
-- Вид карты (2D/3D, подложка, тема, граф) общий для главной и редактора: localStorage `qclaude-view`, пишется при каждом `setView`, читается при загрузке (HOP важнее). Тёмная тема ставится inline-скриптом до первой отрисовки — без вспышки при входе/выходе/перезагрузке. Наклон камеры при загрузке подстраивается под 2D/3D (3D → не меньше 45°).
-- Инструменты над картой (`#tools`): Zone / Van start / Closure, подсказка `#hint`, Esc — выкл.
-  - Zone: клик → зона (имя — ближайшая улица в 80 px, тип Residential, 5/5), `zoneMode` → "map"; пин `P` + «сейчас/цель», перетаскивается. В панели: строка зоны (имя, тип, Now, Goal, разница, ×), «Copy city zones» (15 зон города с их числами), «Balance goals» (цели = сумма «сейчас»), «Clear». Самокаты = сумма «сейчас», imbalance скрыт.
-  - Van start: клик → старт, `starts` → "map", число фургонов = число стартов (2–15), чипы с ×.
-  - Closure: клик по именованной улице (24 px) → `{street, at}`; красная линия по всем отрезкам улицы; минута начала 0…окно−5, шаг 5.
-- `spec()`: `zones.source: "manual"` + points (lat/lon/name/type/current/target), `vans.starts` списком lat/lon, `closures: [{street, at_minute}]`. `problems()` — что мешает решить (≥2 зоны, сумма целей = сумме самокатов, ≥2 старта) → строка статуса.
-- Черновик по городу хранит всё это (`structuredClone(DEFAULTS)` — списки не общие).
-- Проверено в браузере 1200×760 и 375×812. Генератором spec ещё не прогонялся (фаза 3). Не закоммичено.
+## State (after phase 2)
+- Map type (2D/3D, background, topic, graph) common for main and editor: localStorage `qclaude-view`, written every time `setView`, read on boot (HOP more important). Dark theme is installed inline-script before the first rendering - no flash when entering/exiting/rebooting. The tilt of the camera when loading is adjusted to 2D/3D (3D → no less 45°).
+- Tools above the map (`#tools`): Zone / Van start / Closure, hint `#hint`, Esc — off.
+  - Zone: click → zone (name - nearest street in 80 px, type Residential, 5/5), `zoneMode` → "map"; pin `P` + «now/target", is dragged. In the panel: zone line (name, type, Now, Goal, difference, ×), «Copy city zones» (15 city zones with their numbers), «Balance goals» (goals = amount "now»), «Clear». Scooters = amount "now», imbalance hidden.
+  - Van start: click → start, `starts` → "map", number of vans = number of starts (2–15), chips with ×.
+  - Closure: click on a named street (24 px) → `{street, at}`; red line along all sections of the street; start minute 0…window−5, step 5.
+- `spec()`: `zones.source: "manual"` + points (lat/lon/name/type/current/target), `vans.starts` list lat/lon, `closures: [{street, at_minute}]`. `problems()` — what's stopping you from solving (≥2 zones, sum of goals = the amount of scooters, ≥2 start) → status line.
+- A draft around the city stores all this (`structuredClone(DEFAULTS)` — lists are not general).
+- Tested in browser 1200×760 and 375×812. Generator spec haven’t run it yet (phase 3). Not committed.
 
-## Состояние (после фазы 3)
-- Фаза 2 запушена (623ab8b).
-- **Граф города без OSMnx:** `scenarios/generate.py` → `city_graph(city)` строит граф из `mockup/cities/<city>.json` → `streets`. Концы кусков улиц — узлы (перекрёстки), каждый кусок — дорога в обе стороны, скорость по классу (48/34/24 км/ч). Берётся только самая большая связная часть. Форма каждой дороги (`report["shape"]`) идёт в `server.view(..., shape=)`, поэтому маршруты на карте идут по улицам (`along()` раскладывает время и метры по точкам). Старый загрузчик OSM удалён.
-- **Лимиты:** курс (`benchmarks_v2`, не трогаем) разрешает 150–200 самокатов и 2–5 фургонов. Режим "map" (редактор) — 1–1000 самокатов и 2–15 фургонов: `validate_editor()` (проверки курса на «урезанной» копии + свои лимиты). `generate.solve(case)` на время решения подменяет `validate_case` у оценщика и greedy через ContextVar — только для этого потока и только для не-"custom" кейсов; курс и бенчмарки проверяются как раньше. Режим "benchmark" — по-прежнему правила курса.
-- **Перекрытия:** минута 0 — дороги просто удаляются из кейса (курс требует минуту > 0); повторное перекрытие той же улицы пропускается. Ошибки текстом: «Closures cut off <зона / van N start>. Reopen a street next to them», «No road named 'X' on the map», «The vans cannot finish within N minutes. Add vans, …» (сервер ловит `deadline exceeded` оценщика).
-- **Сервер** `POST /api/scenario`: `scenarios.solve`, при неполном плане 422 с текстом.
-- **Редактор:** кнопка «Generate and solve» активна, когда `problems()` пусто; во время решения — анимированная кнопка и статус. Итог: км, время всех фургонов / окно, против greedy (−N%), фургоны с км и числом остановок, «Saved as <id> · N scooters moved · solved in X s». На карте — цветные маршруты по фургонам (цвет по номеру), точки зон и стартов, выбранных генератором. После изменения настроек итог бледнеет: «Settings changed — generate again». Окна времени теперь настоящие (180/420/300/540 мин), `start_clock` уходит строкой "HH:MM".
-- **Замеры:** Альметьевск 8 зон / 3 фургона — 0.4 с; Казань 15 / 7 / 300 — ~3 с; Казань 40 зон / 15 фургонов / 1000 самокатов — ~14 с локально, ~25 с через сервер, план полный, −19% к greedy.
-- Тесты: `scenarios.test_generate` (+2: лимиты редактора и граф из улиц; ручные точки / старты / перекрытия) — OK; planner и benchmarks_v2 — OK.
-- Не закоммичено.
+## State (after phase 3)
+- Phase 2 launched (623ab8b).
+- **City graph without OSMnx:** `scenarios/generate.py` → `city_graph(city)` builds a graph from `mockup/cities/<city>.json` → `streets`. The ends of street pieces are nodes (intersections), each piece is a road in both directions, speed according to class (48/34/24 km/h). Only the largest connected part is taken. Shape of every road (`report["shape"]`) goes to `server.view(..., shape=)`, so the routes on the map follow the streets (`along()` displays time and meters by points). Old bootloader OSM deleted.
+- **Limits:** course (`benchmarks_v2`, don't touch) allows 150–200 scooters and 2–5 vans. Mode "map" (editor) — 1–1000 scooters and 2–15 vans: `validate_editor()` (checking the course on a “cut down” copy + your limits). `generate.solve(case)` substitutes for the duration of the decision `validate_case` from the evaluator and greedy through ContextVar — only for this thread and only for not-"custom" cases; the course and benchmark are checked as before. Mode "benchmark" — still course rules.
+- **Closures:** minute 0 — roads are simply removed from the case (the course takes a minute > 0); re-closure of the same street is skipped. Errors in text: «Closures cut off <zone / van N start>. Reopen a street next to them», «No road named 'X' on the map», «The vans cannot finish within N minutes. Add vans, …» (server catches `deadline exceeded` evaluator).
+- **Server** `POST /api/scenario`: `scenarios.solve`, with an incomplete plan 422 with text.
+- **Editor:** button «Generate and solve» active when `problems()` empty; during the decision - an animated button and status. Summary: km, time of all vans/window, vs greedy (−N%), vans with km and number of stops, «Saved as <id> · N scooters moved · solved in X s». On the map there are colored routes along the vans (color by number), points of zones and starts selected by the generator. After changing the settings, the result turns pale: «Settings changed — generate again». The windows of time are now real (180/420/300/540 min), `start_clock` goes away in a row "HH:MM".
+- **Measurements:** Almetyevsk 8 zones / 3 van — 0.4 s; Kazan 15 / 7 / 300 — ~3 s; Kazan 40 zones / 15 vans / 1000 scooters — ~14 from locally, ~25 with via server, full plan, −19% to greedy.
+- Tests: `scenarios.test_generate` (+2: editor limits and street graph; manual points / starts / closures) — OK; planner and benchmarks_v2 — OK.
+- Not committed.
 
-## Понятные ошибки + сохранение сценария пользователя (после фазы 3)
-- Сценарий пользователя «Works on roads» (Казань, 18 зон, 10 фургонов, 30 перекрытий) скопирован в `scenarios/library/` (отслеживается git; `scenarios/saved/` — нет). Тест `test_saved_library_scenarios_still_build` проверяет, что всё из library собирается и решается. Черновик в localStorage (`qclaude-editor-draft:kazan`) не трогать.
-- `ScenarioError(title, detail, hint, focus)` в генераторе (наследник ValueError): focus = {points: [[lon,lat]], streets: [имена]}. Сервер отдаёт `{"error", "problem": payload}`.
-  - отрезанные зоны/старты: `stranded()` (опорная точка — самая большая группа, а не первая) + `cut_off_error()`: «Zone “X” is cut off by closures», какие закрытые улицы вокруг и с какой минуты, что делать;
-  - не успевают: `deadline_error()` — сколько самокатов не на месте, сколько рейсов по 10, по сколько на фургон;
-  - две зоны на одном перекрёстке, улицы с таким именем нет, слишком много зон для города («The city has only 15 parking spots»), лимиты самокатов/фургонов.
-- Редактор: карточка проблемы над кнопкой (заголовок, почему, что сделать, «Show on the map»): подлетает, подсвечивает улицы оранжевым и место красным кольцом, выбирает зону в списке. Проблемы, найденные в браузере (цели не сходятся, мало зон/стартов), — в той же карточке. Счётчик авто-зон ограничен числом парковок города.
-- Тесты: 14 OK. Не закоммичено (фаза 3 + это).
+## Clear errors + saving the user scenario (after the phase 3)
+- User scenario «Works on roads» (Kazan, 18 zones, 10 vans, 30 closures) copied to `scenarios/library/` (tracked git; `scenarios/saved/` — no). Test `test_saved_library_scenarios_still_build` checks that everything is out library gathers and decides. Draft in localStorage (`qclaude-editor-draft:kazan`) don't touch.
+- `ScenarioError(title, detail, hint, focus)` in the generator (successor ValueError): focus = {points: [[lon,lat]], streets: [names]}. The server gives `{"error", "problem": payload}`.
+  - cut off zones/starts: `stranded()` (the reference point is the largest group, not the first) + `cut_off_error()`: «Zone “X” is cut off by closures», what are the closed streets around and from what minute, what to do;
+  - don't have time: `deadline_error()` — how many scooters are not in place, how many trip 10, how much for a van;
+  - two zones at one intersection, there is no street with that name, too many zones for the city («The city has only 15 parking spots»), scooter/van limits.
+- Editor: problem card above the button (title, why, what to do, «Show on the map»): flies up, lights the streets in orange and the location with a red ring, selects a zone from the list. Problems found in the browser (goals do not match, few zones/starts) are in the same card. The auto zone counter is limited to the number of parking zones in the city.
+- Tests: 14 OK. Not committed (phase 3 + this is).
 
-## Состояние (после фазы 4)
-- Фаза 3 + понятные ошибки + library запушены (d106ae0).
-- **Сервер:** `LIBRARY = scenarios/library` (в git) рядом с `SAVED` (локально). Возле кейса лежат `<id>.spec.json` (настройки) и `<id>.map.json` (готовые данные карты, пишутся при решении; для library — считаются при открытии). `scenario_files()` их пропускает.
-  - `GET /api/city-scenarios?city=` — сохранённые сценарии города (saved, затем library; одинаковый id — берётся saved).
-  - `GET /api/scenario-map?id=` — данные карты в формате файла города (`map_data`: `view(..., shape=)` + `scenario {name, id, weather}` + `city`; улицы, закрытые с минуты 0, добавлены в `closures` по форме улиц).
-  - `GET /api/scenario?id=` — `{id, source, spec, map}` для редактора. `DELETE /api/scenario?id=` — только `scenarios/saved` (library — 403).
-  - `solved()` решает через `scenarios.solve`; ослабленные лимиты только для кейсов с `city` и без `custom` (у кейсов курса `city` нет). `city_graph` кешируется (`lru_cache`), `road_shapes(case)` — формы улиц для сохранённых кейсов. Фургоны в `view` идут в натуральном порядке (v2 перед v10).
-- **Главная:** в селекте «City scenario» группа «Your scenarios»; блок виден для любого города (раньше только при пресетах). Открываются без перезагрузки (`switchData`). Куски одной закрытой улицы собираются в одно перекрытие (`prepData`): один значок, одна строка в Incidents и журнале. Кнопка Editor для своего сценария открывает `scenario.html?edit=<id>`.
-- **Редактор:** блок «Saved scenarios» (Edit — загружает настройки через `fromSpec()` и показывает сохранённое решение; Map — открывает на главной; × — удаляет с подтверждением, только saved). После решения — «Open on map». `?edit=<id>` открывает сразу.
-- Проверено: «Works on roads» открывается на главной (10 фургонов, 30 перекрытий) и в редакторе целиком (18 зон, 10 стартов, 30 перекрытий, итог без «stale»); Munir Concert и демо не сломаны; создание/список/удаление через API. Тесты 14 OK. Не закоммичено.
+## State (after phase 4)
+- Phase 3 + understandable errors + library launched (d106ae0).
+- **Server:** `LIBRARY = scenarios/library` (in git) next to `SAVED` (locally). Near the case are `<id>.spec.json` (settings) and `<id>.map.json` (ready-made map data, written when making a decision; for library — counted upon opening). `scenario_files()` lets them through.
+  - `GET /api/city-scenarios?city=` — saved city scenarios (saved, then library; identical id — taken saved).
+  - `GET /api/scenario-map?id=` — map data in city file format (`map_data`: `view(..., shape=)` + `scenario {name, id, weather}` + `city`; streets closed from minute 0, added to `closures` according to the shape of the streets).
+  - `GET /api/scenario?id=` — `{id, source, spec, map}` for the editor. `DELETE /api/scenario?id=` — only `scenarios/saved` (library — 403).
+  - `solved()` decides through `scenarios.solve`; relaxed limits only for cases with `city` and without `custom` (at the course cases `city` no). `city_graph` cached (`lru_cache`), `road_shapes(case)` — street shapes for saved cases. Vans in `view` go in natural order (v2 before v10).
+- **Home:** in select «City scenario» group «Your scenarios»; the block is visible for any city (previously only with presets). Open without reboot (`switchData`). Pieces of one closed street are assembled into one closures (`prepData`): one icon, one line per Incidents and log. Button Editor opens for his scenario `scenario.html?edit=<id>`.
+- **Editor:** block «Saved scenarios» (Edit — loads settings via `fromSpec()` and shows the saved solution; Map — opens on the main page; × — deletes with confirmation, only saved). After the decision — «Open on map». `?edit=<id>` opens immediately.
+- Verified: «Works on roads» opens on the main page (10 vans, 30 closures) and in the entire editor (18 zones, 10 starts, 30 closures, result without «stale»); Munir Concert and the demos are not broken; create/list/delete via API. Tests 14 OK. Not committed.
 
-## Следующий шаг
-Фаза 5: документация (`docs/SCENARIO_GENERATOR.md` — граф из улиц, лимиты редактора, API, library), README; при желании — тест сервера на `/api/city-scenarios` и удаление.
+## Next step
+Phase 5: documentation (`docs/SCENARIO_GENERATOR.md` — street graph, editor limits, API, library), README; if desired, test the server for `/api/city-scenarios` and removal.

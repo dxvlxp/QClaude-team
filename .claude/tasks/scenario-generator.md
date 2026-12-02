@@ -1,31 +1,31 @@
-# Генератор сценариев
+# Scenario generator
 
-## Цель
-Генератор сценариев ребалансировки из настроек: точки, самокаты, фургоны, период и время, пробки, погода, перекрытия.
-Он же — генератор **своих (кастомных) бенчмарков**: в режиме `benchmark` берёт только условия, влияющие на оценку (граф, время по периоду, станции, фургоны, перекрытия, срок), остальное отбрасывает и сообщает; бенчмарк помечается `custom: true`, `id` с `custom_`, лежит в `scenarios/benchmarks/`, в официальные таблицы не попадает.
-На выходе — Case JSON формата `benchmarks_v2` (решает `planner/bench.py`, проверяет `benchmark.py evaluate`) и данные для карты; на сайте — отдельный селект «Сценарий» и редактор.
-Полный план, формат настроек и что откуда брать: **[docs/SCENARIO_GENERATOR.md](../../docs/SCENARIO_GENERATOR.md)**. Окружение: [docs/SETUP.md](../../docs/SETUP.md).
+## Goal
+Generator of rebalancing scenarios from settings: points, scooters, vans, period and time, traffic, weather, closures.
+He's a generator **your (custom) benchmark**: in mode `benchmark` takes only conditions that influence the assessment (graph, time by period, stations, vans, closures, deadline), discards the rest and reports; the benchmark is marked `custom: true`, `id` s `custom_`, lies in `scenarios/benchmarks/`, not included in official tables.
+Output — Case JSON format `benchmarks_v2` (decides `planner/bench.py`, checks `benchmark.py evaluate`) and data for the card; on the site there is a separate “scenario” selector and an editor.
+Full plan, format of settings and what to get from where: **[docs/SCENARIO_GENERATOR.md](../../docs/SCENARIO_GENERATOR.md)**. Environment: [docs/SETUP.md](../../docs/SETUP.md).
 
-## Фазы
-| # | Фаза | Статус |
+## Phases
+| # | Phase | Status |
 |---|---|---|
-| 1 | Формат настроек + проверка + синтетический режим + режим бенчмарка (CLI) | ⏳ |
-| 2 | Реальный город: точки, самокаты, фургоны, сжатый граф OSM, пробки | ⏳ |
-| 3 | Погода и перекрытия в сценарии | ⏳ |
-| 4 | API сервера (`/api/scenario`, `/api/scenarios`) + кастомные на `bench.html` | ⏳ |
-| 5 | Редактор на сайте + селект «Сценарий» отдельно от городов | ⏳ |
-| 6 | Тесты и документация | ⏳ |
+| 1 | Settings format + check + synthetic mode + benchmark mode (CLI) | ⏳ |
+| 2 | Real city: points, scooters, vans, compressed graph OSM, traffic | ⏳ |
+| 3 | Weather and closures in the scenario | ⏳ |
+| 4 | API servers (`/api/scenario`, `/api/scenarios`) + custom on `bench.html` | ⏳ |
+| 5 | Editor on the website + “Scenario” selector separately from cities | ⏳ |
+| 6 | Tests and documentation | ⏳ |
 
-## Решения
-- 02.12 — задачу оставляем следующему участнику; план и формат — в `docs/SCENARIO_GENERATOR.md`.
-- 02.12 — в шапке карты только города; сценарии — отдельный селект (просьба пользователя).
-- 02.12 — `benchmarks_v2/` не правим; сценарии генератора живут отдельно (`scenarios/`).
-- 02.12 — граф реального города сжимаем до кратчайших путей между зонами, чтобы решатель успевал.
-- 02.12 — генератор делает и свои бенчмарки (просьба пользователя): только влияющие условия, обязательная пометка «кастомный», отдельно от набора курса и его таблиц.
+## Solutions
+- 02.12 — We leave the task to the next participant; plan and format - in `docs/SCENARIO_GENERATOR.md`.
+- 02.12 — the map header contains only cities; scenarios - separate select (user request).
+- 02.12 — `benchmarks_v2/` we don't rule; generator scenario live separately (`scenarios/`).
+- 02.12 — we compress the graph of a real city to the shortest paths between zones so that the solver can keep up.
+- 02.12 — the generator also makes its own benchmark (user request): only influencing conditions, mandatory mark “custom”, separately from the course set and its tables.
 
-## Текущее состояние
-Генератор и API сделаны участником (ветка feature/scenario-generator, слита в claude-plan 435743d): `scenarios/generate.py`, `/api/scenario(s)`, простой `scenario.html`, кастомные бенчмарки в `scenarios/benchmarks/`. Продолжение (редактор на карте) — **`.claude/tasks/scenario-editor.md`**.
-Исходно было: код не начат. Есть всё, на что опираться: `benchmarks_v2/generate.py`, `mockup/build_city.py`, `mockup/build_data.py`, `mockup/weather.py`, `planner/bench.py`, `server.py`.
+## Current Status
+Generator and API made by a member (thread feature/scenario-generator, merged into claude-plan 435743d): `scenarios/generate.py`, `/api/scenario(s)`, simple `scenario.html`, custom benchmark in `scenarios/benchmarks/`. Continued (editor on map) — **`.claude/tasks/scenario-editor.md`**.
+Initially it was: the code has not been started. There is everything to rely on: `benchmarks_v2/generate.py`, `mockup/build_city.py`, `mockup/build_data.py`, `mockup/weather.py`, `planner/bench.py`, `server.py`.
 
-## Следующий шаг
-Фаза 1: решить открытые вопросы из конца плана, создать `scenarios/spec.py` и `scenarios/generate.py`, пример `scenarios/examples/grid_easy.json`.
+## Next step
+Phase 1: solve open questions from the end of the plan, create `scenarios/spec.py` and `scenarios/generate.py`, example `scenarios/examples/grid_easy.json`.

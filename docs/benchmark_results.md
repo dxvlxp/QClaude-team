@@ -1,9 +1,10 @@
-# Результаты на benchmarks_v2 (02.12.2026)
+# Results on benchmarks_v2 (02.12.2026)
 
-Наш решатель `planner/bench.py` против greedy из `benchmarks_v2/benchmark.py` на всех 1000 сценариях (331 easy, 330 medium, 330 hard, 9 контрольных). Каждое решение проверено официальным оценщиком. Средние по полным (complete) решениям. Сначала complete, затем `distance_km`, затем `makespan_minutes`. Таблицы не смешиваем (docs/uniform_rules_for_everyone.txt).
+Our solver `planner/bench.py` against greedy from `benchmarks_v2/benchmark.py` at all 1000 scenarios (331 easy, 330 medium, 330 hard, 9 control). Each solution is verified by an official evaluator. Average for complete solutions. First complete, then `distance_km`, then `makespan_minutes`. We do not mix tables (docs/uniform_rules_for_everyone.txt).
 
-Таблица 1 — полные решения (явные edge_ids)
-| сложность | метод | complete | ср. км | ср. makespan, мин | ошибки |
+Table 1 — complete solutions (explicit edge_ids)
+
+| complexity | method | complete | mean km | mean makespan, min | errors |
 |---|---|---|---|---|---|
 | easy | greedy | 331/331 | 18.39 | 25.0 | 0 |
 | easy | ours | 331/331 | 8.24 | 15.1 | 0 |
@@ -14,8 +15,9 @@
 | edge | greedy | 9/9 | 2.96 | 5.3 | 0 |
 | edge | ours | 9/9 | 2.80 | 5.8 | 0 |
 
-Таблица 2 — только планы остановок (маршрутизатор оценщика)
-| сложность | метод | complete | ср. км | ср. makespan, мин | ошибки |
+Table 2 — stop plans only (evaluator router)
+
+| complexity | method | complete | mean km | mean makespan, min | errors |
 |---|---|---|---|---|---|
 | easy | greedy | 331/331 | 18.39 | 25.0 | 0 |
 | easy | ours | 331/331 | 8.32 | 15.1 | 0 |
@@ -26,20 +28,20 @@
 | edge | greedy | 9/9 | 2.96 | 5.3 | 0 |
 | edge | ours | 9/9 | 2.96 | 5.3 | 0 |
 
-По сценариям (edge_ids): короче greedy 992, равно 8, длиннее 0 из 1000
+Per-case comparison (`edge_ids`): 992 shorter than greedy, 8 tied, and 0 longer out of 1.000.
 
-Время решения на сценарий (8 процессов параллельно, медиана): easy ~0,4 с, medium ~4,2 с, hard ~11,6 с.
+Solution time per scenario (8 processes in parallel, median): easy ~0.4 s, medium ~4.2 s, hard ~11.6 s.
 
-История версий решателя (средний км, edge_ids; easy / medium / hard):
+Solver version history (average km, edge_ids; easy / medium / hard):
 
-| версия | что изменилось | easy | medium | hard |
+| version | what has changed | easy | medium | hard |
 |---|---|---|---|---|
-| v0 | отжиг, температура 0,4 → 0,002 км | 8,27 | 22,26 | 52,64 |
-| v1 | температура 2,0 → 0,02 км, ruin & recreate по рейсам | 8,24 | 21,74 | 49,41 |
-| v2 | ruin & recreate и по рейсам, и по отдельным парам «забрал → отвёз», доля 2% | 8,24 | 21,57 | 48,60 |
+| v0 | annealing, temperature 0.4 → 0.002 km | 8.27 | 22.26 | 52.64 |
+| v1 | temperature 2.0 → 0.02 km, ruin & recreate by trip | 8.24 | 21.74 | 49.41 |
+| v2 | ruin & recreate both by trip and by individual “pick up → dropped off” pairs, share 2% | 8.24 | 21.57 | 48.60 |
 
-v2 против v0 по сценариям: hard короче в 326 из 330 (длиннее в 4), medium в 255 из 330 (длиннее в 25).
+Compared with v0, v2 is shorter in 326 of 330 hard cases (longer in 4) and in 255 of 330 medium cases (longer in 25).
 
-Воспроизвести: `python3 -m planner.bench run --out results/ours.csv --solutions results/solutions_ours`, затем `python3 -m planner.bench summary results/ours.csv`.
+Reproduce: `python3 -m planner.bench run --out results/ours.csv --solutions results/solutions_ours`, then `python3 -m planner.bench summary results/ours.csv`.
 
-greedy — базовая эвристика; сравнение показывает улучшение относительно неё, но не доказывает оптимальность.
+greedy — basic heuristics; comparison shows improvement relative to it, but does not prove optimality.

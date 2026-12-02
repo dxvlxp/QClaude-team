@@ -1,43 +1,43 @@
-# Улучшение алгоритма бенчмарка (planner/bench.py)
+# Improvement of the benchmark algorithm (planner/bench.py)
 
-## Цель
-Сократить средний пробег на medium и hard при complete 1000/1000, не выходя за разумное время (сейчас ~8 с на hard-сценарий). Проверка — официальный оценщик, таблицы как раньше (edge_ids и evaluator_router).
+## Goal
+Reduce average distance by medium and hard at complete 1000/1000, within a reasonable time (now ~8 from to hard-scenario). Verification - official evaluator, tables as before (edge_ids and evaluator_router).
 
-## Исходная точка (02.12)
-- hard 52,64 км / medium 22,26 / easy 8,27 (edge_ids). Короче greedy во всех 991 обычных сценариях.
-- ×4 итераций на 8 hard → −3,5% км: отжиг не сходится, запас есть.
-- Слабые места: старт с greedy (на hard он вчетверо длиннее); температура в абсолютных км (0,4 → 0,002), не зависит от масштаба; 4 перезапуска независимы, не продолжают лучший; нет ходов «вырвать часть плана и вставить заново»; нет финальной доводки.
+## Starting point (02.12)
+- hard 52,64 km / medium 22,26 / easy 8,27 (edge_ids). Shorter than greedy in all 991 regular scenarios.
+- ×4 iterations for 8 hard → −3,5% km: annealing does not converge, there is a reserve.
+- Weaknesses: starting with greedy (on hard it is four times longer); temperature in absolute km (0,4 → 0,002), does not depend on scale; 4 restarts are independent, do not continue the best; there are no moves to “tear out part of the plan and insert it again”; no final finishing touches.
 
-## Фазы
-| # | Фаза | Готово, когда | Статус |
+## Phases
+| # | Phase | Done when | Status |
 |---|---|---|---|
-| 1 | Стенд замеров + дешёвые настройки | `planner/tune.py` (выборка 20 easy + 20 medium + 30 hard, seed 2026); температура подобрана | ✅ |
-| 2 | Новые ходы | ruin & recreate внутри отжига (medium/hard); выборка: medium 22,24 → 21,97, hard 51,98 → 50,55 км; тесты проходят | ✅ |
-| 3 | Полный прогон и документы | 1000/1000 complete; easy 8,27 → 8,24, medium 22,26 → 21,74, hard 52,64 → 49,41 км (−6,1%), makespan hard 67,5 → 63,3; таблицы обновлены | ✅ |
+| 1 | Measuring stand + cheap settings | `planner/tune.py` (sample 20 easy + 20 medium + 30 hard, seed 2026); temperature is selected | ✅ |
+| 2 | New moves | ruin & recreate inside annealing (medium/hard); sample: medium 22,24 → 21,97, hard 51,98 → 50,55 km; tests pass | ✅ |
+| 3 | Full run and documents | 1000/1000 complete; easy 8,27 → 8,24, medium 22,26 → 21,74, hard 52,64 → 49,41 km (−6,1%), makespan hard 67,5 → 63,3; tables updated | ✅ |
 
-## Решения
-- 02.12, фаза 1: температура отжига T0/T1 = 2,0/0,02 км (было 0,4/0,002). Выборка: easy 7,88 → 7,78, medium 22,67 → 22,24, hard 53,63 → 51,98 км (−3%), время то же. Масштабировать по длине дороги бессмысленно: средняя дорога ~0,85 км на всех уровнях. Цепочка перезапусков (`chain=True`) — в пределах шума, по умолчанию выключена. Шум между сидами на hard ≈ ±0,3 км: различия меньше этого не считаем выигрышем.
-- 02.12, фаза 2: ход ruin & recreate — вырезаем целые рейсы (от пустого фургона до пустого), где есть одна из 1–4 ближайших станций, заново паруем погрузки и выгрузки по расстоянию, вставляем каждую пару в самое дешёвое допустимое место (`best_pair_insert`, отсечение по неравенству треугольника, 0,3 мс/ход). Доли: hard 1% при 250 тыс. итераций (было 400 тыс.), medium 0,5%, easy 0 (там не помогает). На двух сидах: hard 52,24 → 50,24 (−3,8%), medium 22,34 → 22,14, время на hard ~10–12 с (было ~8). Спуск R&R после отжига (`polish`) почти ничего не даёт — выключен (POLISH = 0). Внутри отжига больше 2% — слишком медленно.
-- Шум: даже лишний вызов random меняет весь путь отжига; между сидами easy ±0,1, medium ±0,15, hard ±0,3 км. Сравнивать варианты на двух сидах.
-- Меняем только `planner/bench.py`; оценщик и сценарии не трогаем.
-- Принимаем изменение, только если на выборке средний км ниже и время на hard не больше ~2× от текущего.
+## Solutions
+- 02.12, phase 1: annealing temperature T0/T1 = 2,0/0,02 km (was 0,4/0,002). Sampling: easy 7,88 → 7,78, medium 22,67 → 22,24, hard 53,63 → 51,98 km (−3%), same time. There is no point in scaling by the length of the road: the average road ~0,85 km at all levels. Chain of restarts (`chain=True`) — within noise limits, off by default. Noise between the seeds hard ≈ ±0,3 km: differences less than this are not considered a gain.
+- 02.12, phase 2: move ruin & recreate — we cut out entire trip (from empty van to empty) where there is one of 1–4 nearest stations, re-pair loading and unloading by distance, insert each pair into the cheapest permissible place (`best_pair_insert`, triangle inequality clipping, 0,3 ms/stroke). Shares: hard 1% at 250 thousand iterations (was 400 thousand.), medium 0,5%, easy 0 (doesn't help there). On two seeds: hard 52,24 → 50,24 (−3,8%), medium 22,34 → 22,14, time for hard ~10–12 with (was ~8). Descent R&R after annealing (`polish`) gives almost nothing - turned off (POLISH = 0). Inside annealing more 2% — too slow.
+- Noise: even an extra call random changes the entire annealing path; between seeds easy ±0,1, medium ±0,15, hard ±0,3 km. Compare options on two seeds.
+- We only change `planner/bench.py`; do not touch the evaluator and scenario.
+- We accept the change only if the average km in the sample is lower and the time is lower hard no more ~2× from current.
 
-## Состояние
-- `planner/bench.py`: параметры `t0`, `t1`, `restarts`, `chain`, `rr`, `polish` у `solve()` (`iters` и `rr` можно задать словарём по сложности); константы `T0, T1, RR, POLISH`, `ITERS["hard"] = 250000`. Новые функции `trips`, `best_pair_insert`, `ruin_recreate`, `descend`. Тесты bench + planner проходят.
-- `planner/tune.py`: стенд, `python3 -m planner.tune '{}' '{"t0": 1.0}'` (~1–1,5 мин на вариант, 8 процессов).
-- Журнал ⟳ (предыдущая задача) и всё это — не закоммичено. Полный прогон 1000 с новой температурой ещё не делали (results/ours.csv — со старой).
+## Condition
+- `planner/bench.py`: parameters `t0`, `t1`, `restarts`, `chain`, `rr`, `polish` at `solve()` (`iters` and `rr` can be set by dictionary according to complexity); constants `T0, T1, RR, POLISH`, `ITERS["hard"] = 250000`. New features `trips`, `best_pair_insert`, `ruin_recreate`, `descend`. Tests bench + planner pass.
+- `planner/tune.py`: stand, `python3 -m planner.tune '{}' '{"t0": 1.0}'` (~1–1,5 min per option, 8 processes).
+- Log ⟳ (previous task) and all this is not committed. Full run 1000 Haven't done anything with the new temperature yet (results/ours.csv — with the old one).
 
-## Итог полного прогона (02.12)
-- 1000/1000 complete, 0 ошибок. Против старой версии по сценариям: hard короче в 311 / равно 0 / длиннее 19; medium 220 / 63 / 47; easy 27 / 296 / 8.
-- Старые результаты — `results/ours_v0.csv` (не в git, для сверки). Скрипт сверки был во временной папке; логика: средние по сложности + счёт «короче/равно/длиннее» по `case_id`.
-- Прогон запускать через `nohup … &` — фоновые задачи сессии обрываются при закрытии приложения.
+## Full run summary (02.12)
+- 1000/1000 complete, 0 errors. Against the old version according to scenarios: hard shorter in 311 / equals 0 / longer 19; medium 220 / 63 / 47; easy 27 / 296 / 8.
+- Old results — `results/ours_v0.csv` (not in git, for verification). The reconciliation script was in a temporary folder; logic: average in complexity + counting “shorter/equal/longer” by `case_id`.
+- Run run through `nohup … &` — background session tasks are terminated when the application is closed.
 
-## Круг 2 (02.12 ночь) — v2
-- Запас: ×10 итераций на 8 hard даёт −4,2% км (50,52 → 48,42) — поиск не сходится, улучшать есть куда.
-- Новый режим ruin: `pair` — FIFO-разложение маршрута на пары «забрал → отвёз» (`route_pairs`), убираем только пары у выбранных станций; остаток маршрута допустим (загрузка между убранными погрузкой и выгрузкой только падает). `RR_MODE = "mix"`: половина ходов по рейсам, половина по парам. Доля 2% на medium и hard. Тест на допустимость и баланс станций.
-- Варианты на двух сидах (выборка): trip 1%/0,5% → hard 50,24, medium 22,14; mix 2%/2% → hard 49,74, medium 21,82; mix 4% на hard → 49,41, но ~20 с на сценарий (не взяли).
-- Полный прогон v2: 1000/1000, 0 ошибок. Средний км easy 8,24 / medium 21,57 / hard 48,60; к v1: medium −0,8%, hard −1,6%; к v0: medium −3,1%, hard −7,7% (hard короче v0 в 326 из 330). Медиана времени hard 11,6 с, medium 4,2 с.
-- Результаты версий: `results/ours_v0.csv`, `ours_v1.csv`, `ours_v2.csv` (не в git).
+## Circle 2 (02.12 night) — v2
+- Stock: ×10 iterations for 8 hard gives −4,2% km (50,52 → 48,42) — the search does not match, there is room for improvement.
+- New mode ruin: `pair` — FIFO-decomposition of the route into pairs “picked up → dropped off”» (`route_pairs`), we remove only pairs from selected stations; the rest of the route is acceptable (the load between the removed loading and unloading only drops). `RR_MODE = "mix"`: half moves in trip, half in pairs. Share 2% on medium and hard. Station validity and balance test.
+- Options on two seeds (sample): trip 1%/0,5% → hard 50,24, medium 22,14; mix 2%/2% → hard 49,74, medium 21,82; mix 4% on hard → 49,41, but ~20 with for the scenario (did not take).
+- Full run v2: 1000/1000, 0 errors. Average km easy 8,24 / medium 21,57 / hard 48,60; to v1: medium −0,8%, hard −1,6%; to v0: medium −3,1%, hard −7,7% (hard in short v0 in 326 from 330). Median time hard 11,6 s, medium 4,2 s.
+- Version results: `results/ours_v0.csv`, `ours_v1.csv`, `ours_v2.csv` (not in git).
 
-## Следующий шаг
-Возможные следующие круги: ускорить ход (Python-цикл вставки — главный расход), тогда поднять долю R&R до 4% без роста времени (на выборке это ещё −0,7% hard); или ограничить вставку ближними к паре позициями. Полный прогон — через `nohup`, сверка со всеми `ours_v*.csv`.
+## Next step
+Possible laps: speed up (Python-insertion cycle is the main expense), then raise the share R&R up to 4% without time growth (in the sample this is still −0,7% hard); or limit the insertion to positions closest to the pair. Full run - through `nohup`, checking with everyone `ours_v*.csv`.
