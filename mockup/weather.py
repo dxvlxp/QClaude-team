@@ -4,7 +4,10 @@
 
 Из сетки на странице получаются зоны дождя и снега, они меняются по часам.
 Запуск: .venv/bin/python mockup/weather.py   (нужен только certifi — он ставится вместе с osmnx)
+Для города из cities/: .venv/bin/python mockup/weather.py yoshkar-ola   (или all) -> cities/<город>.weather.json,
+рамка — по зонам и фургонам города с запасом ~3 км.
 """
+import sys
 import json
 import ssl
 import urllib.parse
@@ -19,6 +22,15 @@ NX, NY = 7, 5          # 35 точек: шаг ~ 6 км по долготе, 7 �
 HOURS = 48             # прогноз на двое суток вперёд
 
 KIND = {"none": 0, "rain": 1, "snow": 2, "mix": 3}
+
+
+def city_box(slug):
+    """Рамка города по зонам и маршрутам фургонов из cities/<slug>.json, с запасом ~3 км."""
+    d = json.loads((OUT.parent / "cities" / f"{slug}.json").read_text(encoding="utf-8"))
+    pts = [z["pos"] for z in d["zones"]] + [p[:2] for v in d["vans"] for p in v["trip"]]
+    lons, lats = [p[0] for p in pts], [p[1] for p in pts]
+    dlon, dlat = 0.05, 0.027
+    return min(lons) - dlon, max(lons) + dlon, min(lats) - dlat, max(lats) + dlat
 
 
 def grid():
@@ -79,18 +91,35 @@ def from_open_meteo(pts):
     return "Open-Meteo", [times[k] for k in idx], hours
 
 
-def main():
+def main(out_path=None):
     pts = grid()
     source, times, hours = from_open_meteo(pts)
+    OUT_ = out_path or OUT
     out = {"source": source, "fetched": datetime.now().strftime("%Y-%m-%d %H:%M"),
            "nx": NX, "ny": NY, "bbox": [LON0, LAT0, LON1, LAT1],
            "fields": ["kind(0 нет,1 дождь,2 снег,3 мокрый снег)", "осадки мм/ч", "t °C", "ветер м/с"],
            "times": times, "hours": hours}
-    OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
+    OUT_.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
     wet = sum(1 for row in hours for c in row if c[0])
     print(f"{source}: {len(pts)} точек × {len(times)} ч, {times[0]} … {times[-1]}, "
-          f"ячеек с осадками {wet}/{len(pts) * len(times)} -> {OUT.name} ({OUT.stat().st_size // 1024} КБ)")
+          f"ячеек с осадками {wet}/{len(pts) * len(times)} -> {OUT_.name} ({OUT_.stat().st_size // 1024} КБ)")
+
+
+def for_city(slug):
+    """Сетка 7×5 для больших рамок, 4×3 для маленьких городов."""
+    global LON0, LON1, LAT0, LAT1, NX, NY
+    LON0, LON1, LAT0, LAT1 = (round(x, 4) for x in city_box(slug))
+    big = (LON1 - LON0) * 63 > 25            # шире ~25 км
+    NX, NY = (7, 5) if big else (4, 3)
+    main(OUT.parent / "cities" / f"{slug}.weather.json")
 
 
 if __name__ == "__main__":
-    main()
+    args = sys.argv[1:]
+    if not args:
+        main()
+    else:
+        idx = json.loads((OUT.parent / "cities" / "index.json").read_text(encoding="utf-8"))
+        slugs = [c["slug"] for c in idx if c["file"].startswith("cities/")] if args == ["all"] else args
+        for slug in slugs:
+            for_city(slug)

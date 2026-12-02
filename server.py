@@ -306,6 +306,12 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def end_headers(self):
+        # макет часто меняется: браузер не должен держать старые страницы и данные городов
+        if not self.path.startswith("/api/"):
+            self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
     def do_GET(self):
         url = urlparse(self.path)
         if url.path == "/api/cases":
@@ -336,7 +342,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(400, {"error": f"сценарий не подходит: {e}"})
 
     def log_message(self, fmt, *args):
-        if "/api/" in (args[0] if args else ""):
+        if args and "/api/" in str(args[0]):
             super().log_message(fmt, *args)
 
 

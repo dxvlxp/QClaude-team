@@ -1,0 +1,50 @@
+[
+ {
+  "slug": "kazan",
+  "name": "Казань",
+  "file": "cities/kazan.json",
+  "scooters": 500,
+  "zones": 59,
+  "vans": 8
+ },
+ {
+  "slug": "yoshkar-ola",
+  "name": "Йошкар-Ола",
+  "file": "cities/yoshkar-ola.json",
+  "scooters": 170,
+  "zones": 22,
+  "vans": 4
+ },
+ {
+  "slug": "nizhnekamsk",
+  "name": "Нижнекамск",
+  "file": "cities/nizhnekamsk.json",
+  "scooters": 150,
+  "zones": 20,
+  "vans": 3
+ },
+ {
+  "slug": "almetyevsk",
+  "name": "Альметьевск",
+  "file": "cities/almetyevsk.json",
+  "scooters": 110,
+  "zones": 15,
+  "vans": 3
+ },
+ {
+  "slug": "elabuga",
+  "name": "Елабуга",
+  "file": "cities/elabuga.json",
+  "scooters": 70,
+  "zones": 10,
+  "vans": 2
+ },
+ {
+  "slug": "baltasi",
+  "name": "Балтаси",
+  "file": "cities/baltasi.json",
+  "scooters": 30,
+  "zones": 5,
+  "vans": 2
+ }
+]

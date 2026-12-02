@@ -11,7 +11,7 @@
   /* ---------- iOS 26 · Liquid Glass ---------- */
   :root {
     --blue: #007AFF; --green: #34C759; --orange: #FF9500; --red: #FF3B30;
-    --v0: #5856D6; --v1: #30B0C7; --v2: #FF2D55; --v3: #AF52DE; --v4: #A2845E; --yellow: #FFCC00;
+    --v0: #5856D6; --v1: #30B0C7; --v2: #FF2D55; --v3: #AF52DE; --v4: #A2845E; --v5: #008080; --v6: #C75A96; --v7: #646E82; --yellow: #FFCC00;
     --label: #0b0b0f; --label2: rgba(40,40,48,.62); --sep: rgba(60,60,67,.16);
     --fill: rgba(118,118,128,.14); --fill2: rgba(118,118,128,.22);
     --g-tint: rgba(255,255,255,.30); --g-tint2: rgba(255,255,255,.10);
@@ -23,7 +23,7 @@
   }
   body.dark {
     --blue: #0A84FF; --green: #30D158; --orange: #FF9F0A; --red: #FF453A;
-    --v0: #5E5CE6; --v1: #40C8E0; --v2: #FF375F; --v3: #BF5AF2; --v4: #AC8E68; --yellow: #FFD60A;
+    --v0: #5E5CE6; --v1: #40C8E0; --v2: #FF375F; --v3: #BF5AF2; --v4: #AC8E68; --v5: #20A0A0; --v6: #DC6EAF; --v7: #828CA0; --yellow: #FFD60A;
     --label: #fff; --label2: rgba(235,235,245,.62); --sep: rgba(255,255,255,.12);
     --fill: rgba(255,255,255,.08); --fill2: rgba(255,255,255,.16);
     --g-tint: rgba(40,40,46,.42); --g-tint2: rgba(20,20,24,.28);
@@ -64,6 +64,12 @@
 
   /* ---------- side panel ---------- */
   #side { top: 14px; left: 14px; width: 352px; padding: 18px 14px 16px; max-height: calc(100% - 28px); overflow: auto; scrollbar-width: none; }
+  /* селект города: своя стрелка с отступом справа, ровные поля слева и справа */
+  .citysel { margin-top: 6px; font: 600 13px/1.2 inherit; font-family: inherit; color: var(--label); border: 0; border-radius: 9px;
+    padding: 6px 30px 6px 11px; max-width: 230px; cursor: pointer; -webkit-appearance: none; appearance: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%233C3C43' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 11px center / 10px 6px, var(--fill); }
+  body.dark .citysel { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23EBEBF5' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 11px center / 10px 6px, var(--fill); }
+  .citysel:hover { background-color: var(--fill2); }
   .head { display: flex; gap: 12px; align-items: center; padding: 0 2px; }
   .appicon { width: 46px; height: 46px; border-radius: 14px; flex: none; display: grid; place-items: center; color: var(--label); font-size: 26px; }
   h1 { font-size: 20px; font-weight: 700; margin: 0; letter-spacing: -.02em; line-height: 1.15; }
@@ -187,20 +193,35 @@
   @keyframes slide { from { opacity: 0; transform: translateY(-6px); } }
 
   /* ---------- toast ---------- */
-  #toast { top: 14px; left: 50%; width: 400px; transform: translate(-50%, -180%); padding: 12px 14px; z-index: 5; display: flex; gap: 12px; align-items: center;
+  #toast { top: 76px; left: 50%; width: 400px; transform: translate(-50%, -180%); padding: 12px 14px; z-index: 5; display: flex; gap: 12px; align-items: center;
     transition: transform .55s cubic-bezier(.2,.9,.25,1.15); border-radius: 30px; }
-  #follow { top: 14px; left: 50%; transform: translate(-50%, -180%); padding: 7px 8px 7px 14px; z-index: 4; display: flex; gap: 9px; align-items: center;
+  #follow { top: 76px; left: 50%; transform: translate(-50%, -180%); padding: 7px 8px 7px 14px; z-index: 4; display: flex; gap: 9px; align-items: center;
     font-size: 13px; font-weight: 600; border-radius: 99px; transition: transform .35s cubic-bezier(.2,.8,.2,1); }
-  #follow.show { transform: translate(-50%, 0); }
+  #follow.show { transform: translate(-50%, 0); opacity: 1; visibility: visible; }
   #follow button { border: 0; width: 24px; height: 24px; border-radius: 50%; background: var(--fill2); color: var(--label); cursor: pointer; font-size: 11px; }
-  #toast.show { transform: translate(-50%, 0); }
+  #toast.show { transform: translate(-50%, 0); opacity: 1; visibility: visible; }
+  #toast, #follow { transform: translate(-50%, -14px); opacity: 0; visibility: hidden; transition: transform .35s cubic-bezier(.3,.7,.3,1.2), opacity .25s, visibility .25s, backdrop-filter .4s ease, -webkit-backdrop-filter .4s ease; }
   #toast .sq { width: 40px; height: 40px; border-radius: 13px; font-size: 22px; }
   #toast .tt { font-weight: 600; font-size: 15px; display: flex; justify-content: space-between; }
   #toast .tt small { color: var(--label2); font-weight: 400; font-size: 13px; }
   #toast .tb { font-size: 14px; color: var(--label); }
 
   /* ---------- player ---------- */
-  #controls { left: 380px; right: 14px; bottom: 16px; max-width: 640px; margin: 0 auto; padding: 7px 8px; display: flex; gap: 12px; align-items: center; border-radius: 99px; }
+  #mapctl { left: 380px; right: 398px; bottom: 16px; width: max-content; margin: 0 auto; padding: 6px 8px; display: flex; gap: 6px; align-items: center; border-radius: 99px; }
+  #mapctl .round { width: 36px; height: 36px; background: transparent; color: var(--label); }
+  #mapctl .round:hover { background: var(--fill); }
+  #mapctl .tg.on { background: var(--fill2); box-shadow: inset 0 0 0 1px var(--sep); }
+  #mapctl .tgt { font: 700 12px/1 inherit; font-family: inherit; }
+  #mapctl .vsep { width: 1px; height: 22px; background: var(--sep); margin: 0 2px; }
+  #mapctl .ic { font-size: 18px; }
+  #compass .ic { transition: transform .15s; }
+  /* масштаб — отдельная плашка справа снаружи таблетки: вне потока, ширина таблетки от него не зависит */
+  #scale { position: absolute; left: calc(100% + 10px); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column;
+    align-items: center; gap: 4px; padding: 0 14px; height: 48px; justify-content: center; min-width: 84px; box-sizing: border-box;
+    border-radius: 99px; pointer-events: none; }
+  #scale b { font-size: 12px; font-weight: 600; color: var(--label); font-variant-numeric: tabular-nums; }
+  #scale i { display: block; height: 6px; border: 2px solid var(--label); border-top: 0; border-radius: 0 0 2px 2px; opacity: .8; }
+  #controls { left: 380px; right: 398px; top: 14px; max-width: 640px; margin: 0 auto; padding: 7px 8px; display: flex; gap: 12px; align-items: center; border-radius: 99px; }
   .round { width: 42px; height: 42px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; flex: none; color: var(--label);
     transition: transform .2s cubic-bezier(.3,.7,.3,1.4); }
   .round:active { transform: scale(.9); }
@@ -217,9 +238,15 @@
   input[type=range]::-moz-range-thumb { width: 38px; height: 24px; border-radius: 99px; background: #fff; border: 0; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
 
   /* во время анимации размытие выключаем (оно пересчитывается на каждом кадре карты), стекло делаем плотнее */
-  body.playing .glass, body.playing .lg { -webkit-backdrop-filter: none; backdrop-filter: none; }
-  body.playing { --g-tint: rgba(248,248,251,.96); --g-tint2: rgba(242,242,247,.93); }
-  body.dark.playing { --g-tint: rgba(36,36,40,.96); --g-tint2: rgba(24,24,28,.93); }
+  /* переход пауза ↔ проигрывание: тинт (зарегистрированные цветовые переменные) и размытие меняются плавно */
+  @property --g-tint { syntax: "<color>"; inherits: true; initial-value: transparent; }
+  @property --g-tint2 { syntax: "<color>"; inherits: true; initial-value: transparent; }
+  body { transition: --g-tint .4s ease, --g-tint2 .4s ease; }
+  .glass, .lg { transition: backdrop-filter .4s ease, -webkit-backdrop-filter .4s ease; }
+  body.playing .glass, body.playing .lg { -webkit-backdrop-filter: blur(0px) saturate(100%) brightness(1); backdrop-filter: blur(0px) saturate(100%) brightness(1); }
+  /* без размытия стекло имитируем плотным тинтом — по цвету как размытая карта под стеклом, чтобы вид не прыгал */
+  body.playing { --g-tint: rgba(246,246,249,.80); --g-tint2: rgba(236,236,242,.74); }
+  body.dark.playing { --g-tint: rgba(36,36,40,.84); --g-tint2: rgba(22,22,26,.78); }
   .deck-tooltip { -webkit-backdrop-filter: blur(10px) saturate(190%); backdrop-filter: blur(10px) saturate(190%); }
   .maplibregl-ctrl-attrib { font-size: 10px; border-radius: 8px 0 0 0; }
 </style>
@@ -234,6 +261,7 @@
     <div>
       <h1>Ребалансировка <span class="pill">макет</span></h1>
       <div class="sub" id="sub">QClaude · вся Казань</div>
+      <select id="citySel" class="citysel" aria-label="Город"></select>
     </div>
   </div>
 
@@ -256,18 +284,6 @@
   <div class="sect">Фургоны · вместимость 10</div>
   <div class="group card" id="vans"></div>
 
-  <div class="sect">Карта</div>
-  <div class="group card">
-    <div class="row"><div class="sq"><i data-i="cube"></i></div><div class="grow t1">Вид</div>
-      <div class="seg" data-k="dim"><button data-v="2d" class="on"><i data-i="square"></i>2D</button><button data-v="3d"><i data-i="cube"></i>3D</button></div></div>
-    <div class="row"><div class="sq"><i data-i="globe"></i></div><div class="grow t1">Подложка</div>
-      <div class="seg" data-k="base"><button data-v="scheme" class="on"><i data-i="map"></i>Схема</button><button data-v="sat"><i data-i="globe"></i>Спутник</button></div></div>
-    <div class="row"><div class="sq"><i data-i="moon"></i></div><div class="grow t1">Тема</div>
-      <div class="seg" data-k="theme"><button data-v="light" class="on"><i data-i="sun"></i>Светлая</button><button data-v="dark"><i data-i="moon"></i>Тёмная</button></div></div>
-    <div class="row"><div class="sq"><i data-i="graph"></i></div><div class="grow"><div class="t1">Граф улиц</div><div class="t2">узлы и рёбра для A*</div></div>
-      <label class="sw"><input type="checkbox" id="graphSw" /><span></span></label></div>
-  </div>
-
   <div class="sect">Пробки</div>
   <div class="group card">
     <div class="row"><div class="sq"><i data-i="traffic"></i></div><div class="grow"><div class="t1">Слой пробок</div><div class="t2" id="jamNote">план считается по ночным</div></div>
@@ -283,7 +299,7 @@
     <div class="row"><div class="sq"><i data-i="clock"></i></div><div class="grow"><div class="t1">По часам плана</div><div class="t2" id="wxTime">—</div></div>
       <label class="sw"><input type="checkbox" id="wxSync" checked /><span></span></label></div>
     <div class="row"><input type="range" id="wxSlider" min="0" max="47" step="0.25" value="0" class="wxrange" aria-label="Время прогноза" /></div>
-    <div class="row jamleg"><span style="--c:#0A84FF">дождь</span><span style="--c:#5AAAEB">снег</span><span style="--c:#9678FF">мокрый снег</span></div>
+    <div class="row jamleg"><span style="--c:#0A84FF">дождь</span><span style="--c:#5AC8FA">снег</span><span style="--c:#9678FF">мокрый снег</span></div>
   </div>
 
   <div class="sect">Самокаты</div>
@@ -331,6 +347,18 @@
   <button id="reset" class="round lg" aria-label="Сначала"><i data-i="restart"></i></button>
 </div>
 
+<div id="mapctl" class="glass">
+  <button class="round tg" data-k="dim" data-a="2d" data-b="3d" aria-label="Вид 2D / 3D"><span class="tgt">2D</span></button>
+  <button class="round tg" data-k="base" data-a="scheme" data-b="sat" aria-label="Схема / спутник"><i data-i="map"></i></button>
+  <button class="round tg" data-k="theme" data-a="light" data-b="dark" aria-label="Светлая / тёмная тема"><i data-i="sun"></i></button>
+  <button class="round tg" data-k="graph" data-a="off" data-b="on" aria-label="Граф улиц: узлы и рёбра для A*"><i data-i="graph"></i></button>
+  <span class="vsep"></span>
+  <button id="zOut" class="round" aria-label="Отдалить"><i data-i="minus"></i></button>
+  <button id="zIn" class="round" aria-label="Приблизить"><i data-i="plus"></i></button>
+  <button id="compass" class="round" aria-label="Север вверх"><i data-i="compass"></i></button>
+  <div id="scale" class="lg" aria-label="Масштаб"><b id="scaleTxt">—</b><i id="scaleBar"></i></div>
+</div>
+
 <script>
 // ---------- иконки в духе SF Symbols (24×24, линия 1.9) ----------
 const ICONS = {
@@ -356,6 +384,9 @@ const ICONS = {
   graph: '<circle cx="5.5" cy="6" r="2.2"/><circle cx="18.5" cy="8" r="2.2"/><circle cx="9" cy="18.5" r="2.2"/><path d="M7.6 6.4l8.7 1.3M17 9.7l-6.4 7.2M6.2 8.1l2.1 8.3"/>',
   list: '<path d="M9 6h11.5M9 12h11.5M9 18h11.5"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/>',
   play: '<path d="M8 4.8v14.4c0 .8.9 1.3 1.6.9l11.2-7.2c.6-.4.6-1.4 0-1.8L9.6 3.9C8.9 3.5 8 4 8 4.8z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
+  compass: '<circle cx="12" cy="12" r="9.2"/><path d="M12 4.6 14.6 12H9.4z" fill="#FF3B30" stroke="none"/><path d="M12 19.4 9.4 12h5.2z" fill="currentColor" stroke="none" opacity=".45"/>',
   pause: '<rect x="6" y="4.5" width="4.2" height="15" rx="1.2"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.2"/>',
   restart: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 3.5v4h4"/>',
   nosign: '<circle cx="12" cy="12" r="8.5"/><path d="M7.5 12h9" stroke-width="2.6"/>',
@@ -373,15 +404,15 @@ const fmtDur = s => `${Math.floor(s / 60)}<small> мин </small>${String(Math.r
 // ---------- состояние вида ----------
 const view = { dim: "2d", base: "scheme", theme: "light", graph: "off", traffic: "off", slot: "3", wx: "fc", wxsync: "on", wxh: "0" };
 const IOS = {
-  light: { surplus: [255, 149, 0], deficit: [0, 122, 255], ok: [52, 199, 89], danger: [255, 59, 48], vans: [[88, 86, 214], [48, 176, 199], [255, 45, 85], [175, 82, 222], [162, 132, 94]], jam: [[52, 199, 89], [255, 204, 0], [255, 149, 0], [255, 59, 48]] },
-  dark:  { surplus: [255, 159, 10], deficit: [10, 132, 255], ok: [48, 209, 88], danger: [255, 69, 58], vans: [[94, 92, 230], [64, 200, 224], [255, 55, 95], [191, 90, 242], [172, 142, 104]], jam: [[48, 209, 88], [255, 214, 10], [255, 159, 10], [255, 69, 58]] },
+  light: { surplus: [255, 149, 0], deficit: [0, 122, 255], ok: [52, 199, 89], danger: [255, 59, 48], vans: [[88, 86, 214], [48, 176, 199], [255, 45, 85], [175, 82, 222], [162, 132, 94], [0, 128, 128], [199, 90, 150], [100, 110, 130]], jam: [[52, 199, 89], [255, 204, 0], [255, 149, 0], [255, 59, 48]] },
+  dark:  { surplus: [255, 159, 10], deficit: [10, 132, 255], ok: [48, 209, 88], danger: [255, 69, 58], vans: [[94, 92, 230], [64, 200, 224], [255, 55, 95], [191, 90, 242], [172, 142, 104], [32, 160, 160], [220, 110, 175], [130, 140, 160]], jam: [[48, 209, 88], [255, 214, 10], [255, 159, 10], [255, 69, 58]] },
 };
 const onDarkMap = () => view.base === "sat" || view.theme === "dark";
 const pal = () => IOS[onDarkMap() ? "dark" : "light"];
 const ink = () => onDarkMap()
   ? { text: [255, 255, 255, 255], pill: [44, 44, 46, 235], graph: [235, 235, 245, 170], node: [235, 235, 245, 210], ghost: [235, 235, 245, 140], halo: [28, 28, 30] }
   : { text: [0, 0, 0, 230], pill: [255, 255, 255, 240], graph: [60, 60, 67, 120], node: [60, 60, 67, 190], ghost: [60, 60, 67, 120], halo: [255, 255, 255] };
-const vanColor = v => pal().vans[v.ci % 5];
+const vanColor = v => pal().vans[v.ci % 8];
 
 // иконки-маркеры для карты (SVG → data URL)
 const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
@@ -407,14 +438,27 @@ const pinIcon = (key, c, glyph, round) => ({ id: `pin-${key}-${c.join()}`, width
     <g filter="url(#s)"><path d="M28 62 36 79 44 62z" fill="${rgb(c)}"/>
     <rect x="6" y="5" width="60" height="60" rx="${round ? 30 : 19}" fill="${rgb(c)}" stroke="#fff" stroke-width="3.5"/></g>
     <g transform="translate(16 15) scale(1.667)">${glyph(rgb(c))}</g></svg>`) });
-// значок «в кузове N самокатов»: белая капсула, пиктограмма самоката и число цветом фургона
-const loadIcon = (c, n) => ({ id: `load-${n}-${c.join()}`, width: 76, height: 40,
-  url: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="76" height="40" viewBox="0 0 76 40">
-    <rect x="2" y="2" width="72" height="36" rx="18" fill="#fff" stroke="${rgb(c)}" stroke-width="3"/>
-    <g transform="translate(9 7.5) scale(1.05)"><g fill="none" stroke="${rgb(c)}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.2 4.2h3.6M16 4.2l2.6 12.6M5.6 17.2h11.4"/></g>
-      <circle cx="5.4" cy="17.4" r="2.5" fill="${rgb(c)}"/><circle cx="18.6" cy="17.4" r="2.5" fill="${rgb(c)}"/></g>
-    <text x="54" y="27.5" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="21" font-weight="700" fill="${rgb(c)}">${n}</text></svg>`) });
-const vanIcon = c => pinIcon("van", c, GLYPH.van);
+// фургон одним значком: сверху номер, в середине машина, снизу самокаты в кузове.
+// Рисуем в 2× (96×164), на карте ~82 px в высоту. Внизу ножка и точка на земле — точка привязки,
+// чтобы значок стоял на дороге, а не висел над ней (особенно в 3D).
+const FONT = "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif";
+const vanBadge = (c, id, n) => {
+  const col = rgb(c), idW = 22 + 14 * String(id).length, nW = 58 + 13 * String(n).length, empty = n === 0;
+  return { id: `vanb-${id}-${n}-${c.join()}`, width: 96, height: 164, anchorY: 157,
+    url: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="164" viewBox="0 0 96 164"><defs>${SHADOW}</defs>
+      <g filter="url(#s)">
+        <path d="M48 136v17" stroke="${col}" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="48" cy="157" r="5.5" fill="${col}" stroke="#fff" stroke-width="2.5"/>
+        <rect x="${48 - idW / 2}" y="3" width="${idW}" height="32" rx="16" fill="${col}" stroke="#fff" stroke-width="3"/>
+        <rect x="20" y="42" width="56" height="56" rx="17" fill="${col}" stroke="#fff" stroke-width="3.5"/>
+        <rect x="${48 - nW / 2}" y="105" width="${nW}" height="32" rx="16" fill="#fff" stroke="${col}" stroke-width="3"/>
+      </g>
+      <text x="48" y="26" text-anchor="middle" font-family="${FONT}" font-size="21" font-weight="700" fill="#fff">${id}</text>
+      <g transform="translate(27 49) scale(1.75)">${GLYPH.van(col)}</g>
+      <g transform="translate(${48 - nW / 2 + 9} 110) scale(.92)" opacity="${empty ? .45 : 1}"><g fill="none" stroke="${col}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.2 4.2h3.6M16 4.2l2.6 12.6M5.6 17.2h11.4"/></g>
+        <circle cx="5.4" cy="17.4" r="2.5" fill="${col}"/><circle cx="18.6" cy="17.4" r="2.5" fill="${col}"/></g>
+      <text x="${48 + nW / 2 - 12}" y="128.5" text-anchor="end" font-family="${FONT}" font-size="21" font-weight="700" fill="${col}" opacity="${empty ? .45 : 1}">${n}</text></svg>`) };
+};
 const zoneIcon = c => pinIcon("zone", c, GLYPH.parking, true);
 const blockIcon = c => pinIcon("crash", c, GLYPH.crash);
 // кучка зон одного района: круглый пин с числом зон
@@ -446,17 +490,22 @@ const styleFor = () => view.base === "sat" ? STYLES.sat : STYLES[view.theme];
 let D, map, overlay, t = 0, speed = 45, playing = true, endT = 0, lastFrame = performance.now(), logged = new Set(), toastShown = false, lastKey = "";
 
 // источник данных: ?case=<id> — решаем сценарий бенчмарка на сервере, ?case=upload — загруженный файл, иначе демо-план Казани
-const QS = new URLSearchParams(location.search), CASE = QS.get("case");
+const QS = new URLSearchParams(location.search), CASE = QS.get("case"), CITY = QS.get("city") || "kazan";
 const UPLOAD = "qclaude-upload-view";
+// города: cities/index.json (собирает build_city.py); нет файла — демо-сценарий data.json
+let CITIES = [];
+const cityData = () => fetch("cities/index.json").then(r => r.ok ? r.json() : []).catch(() => [])
+  .then(list => { CITIES = list; const c = list.find(x => x.slug === CITY) || list.find(x => x.slug === "kazan");
+    return fetch(c ? c.file : "data.json").then(r => r.json()); });
 (CASE === "upload" ? Promise.resolve(JSON.parse(sessionStorage.getItem(UPLOAD) || "null"))
   : CASE ? fetch(`/api/solve?case=${encodeURIComponent(CASE)}`).then(r => r.json())
-  : fetch("data.json").then(r => r.json()))
+  : cityData())
   .then(d => { if (!d || d.error) { benchFail(d?.error || "сценарий не найден — загрузите его заново"); return fetch("data.json").then(r => r.json()).then(init); } init(d); })
   .catch(() => fetch("data.json").then(r => r.json()).then(init));
 
 function init(data) {
   D = data;
-  D.vans.forEach((v, i) => v.ci = i);
+  D.vans.forEach((v, i) => v.ci = i % 8);
   D.zones.forEach((z, i) => { z.i = i; z.district = z.district ?? districtOf(z.name); });
   D.closures = D.closures || [];
   makeFleet();
@@ -465,7 +514,8 @@ function init(data) {
   document.getElementById("mk").innerHTML = fmtDur(D.metrics.makespan);
   applyWeather();
   document.getElementById("sub").textContent = D.bench ? `QClaude · ${D.bench.id} · ${D.metrics.scooters} самокатов · ${D.vans.length} фургонов`
-    : `QClaude · вся Казань · ${D.metrics.scooters} самокатов · ${D.vans.length} фургонов`;
+    : `QClaude · ${D.city?.name ?? "Казань"} · ${D.metrics.scooters} самокатов · ${D.zones.length} зон · ${D.vans.length} фургонов`;
+  cityInit();
   benchInit();
   D.events = [];
   D.vans.forEach(v => v.legs.forEach(l => D.events.push({ ...l, van: v.id })));
@@ -478,7 +528,8 @@ function init(data) {
     pitch: S?.cam?.pitch ?? 0, bearing: S?.cam?.bearing ?? 0, maxPitch: 70, attributionControl: { compact: true },
   });
   map.on("style.load", addBuildings);
-  if (D.bench && !S?.cam) { const xs = D.nodes.map(n => n[0]), ys = D.nodes.map(n => n[1]);
+  mapControls();
+  if ((D.bench || D.city) && !S?.cam) { const pts = D.bench ? D.nodes : D.zones.map(z => z.pos), xs = pts.map(n => n[0]), ys = pts.map(n => n[1]);
     map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: PAD(), duration: 0, maxZoom: 15.5 }); }
   map.on("dragstart", () => setFollow(null));
   document.getElementById("flStop").onclick = () => setFollow(null);
@@ -491,7 +542,18 @@ function init(data) {
 
 // ---------- состояние страницы: переживает перезагрузку (localStorage) ----------
 // время, скорость, пауза, вид карты, камера, что раскрыто справа, выбранные зона/самокат, слежение за фургоном
-const STORE = "qclaude-mockup-state-v1" + (CASE ? ":" + CASE : "");
+const STORE = "qclaude-mockup-state-v1" + (CASE ? ":" + CASE : ":city:" + CITY);
+function cityInit() {
+  const sel = document.getElementById("citySel");
+  if (!CITIES.length && !cityInit.tried) cityInit.tried = true, fetch("cities/index.json").then(r => r.ok ? r.json() : []).then(l => { CITIES = l; cityInit(); }).catch(() => {});
+  if (!CITIES.length) { sel.hidden = true; return; }
+  sel.hidden = false;
+  // только города; сценарии бенчмарка — отдельный раздел
+  sel.innerHTML = (CASE ? `<option value="" disabled>Город…</option>` : "") + CITIES.map(c =>
+    `<option value="${c.slug}">${c.name}</option>`).join("");
+  sel.value = CASE ? "" : (CITIES.some(c => c.slug === CITY) ? CITY : "kazan");
+  sel.onchange = () => { if (sel.value) location.search = "?city=" + encodeURIComponent(sel.value); };
+}
 function saveState() {
   if (!map) return;
   const cv = map.getCanvas(), c = map.unproject([cv.clientWidth / 2, cv.clientHeight / 2]);  // настоящий центр экрана, без учёта отступов
@@ -508,7 +570,7 @@ function restoreState() {
   if (!S) return null;
   for (const k in view) if (typeof S.view?.[k] === "string") view[k] = S.view[k];
   document.querySelectorAll(".seg[data-k]").forEach(seg => seg.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === view[seg.dataset.k])));
-  document.getElementById("graphSw").checked = view.graph === "on";
+  syncToggles();
   document.getElementById("trafficSw").checked = view.traffic === "on";
   document.getElementById("wxSync").checked = view.wxsync === "on";
   document.body.classList.toggle("dark", onDarkMap());
@@ -553,11 +615,11 @@ function addBuildings() {
   });
 }
 
+let dimFromMap = false;   // режим 2D/3D поменял сам наклон карты (тачпад, компас) — камеру не трогаем
 function setView(k, v) {
   if (view[k] === v) return;
   view[k] = v;
   document.querySelectorAll(`.seg[data-k="${k}"] button`).forEach(b => b.classList.toggle("on", b.dataset.v === v));
-  if (k === "graph") document.getElementById("graphSw").checked = v === "on";
   if (k === "traffic") document.getElementById("trafficSw").checked = v === "on";
   if (k === "slot" && view.traffic === "off") setView("traffic", "on");
   if (k === "wxsync") document.getElementById("wxSync").checked = v === "on";
@@ -565,13 +627,27 @@ function setView(k, v) {
   document.body.classList.toggle("dark", onDarkMap());
   if (k === "theme" || k === "base") map.setStyle(styleFor(), { diff: false });
   if (k === "dim") {
-    map.easeTo(v === "3d" ? { pitch: 58, bearing: -22, duration: 900 } : { pitch: 0, bearing: 0, duration: 700 });
+    if (!dimFromMap) map.easeTo(v === "3d" ? { pitch: 58, bearing: -22, duration: 900 } : { pitch: 0, bearing: 0, duration: 700 });
     if (map.getLayer("bld3d")) map.setLayoutProperty("bld3d", "visibility", v === "3d" ? "visible" : "none");
   }
 }
 document.querySelectorAll(".seg[data-k]").forEach(seg => seg.querySelectorAll("button").forEach(b =>
   b.onclick = () => setView(seg.dataset.k, b.dataset.v)));
-document.getElementById("graphSw").onchange = e => setView("graph", e.target.checked ? "on" : "off");
+// переключатели карты в нижней панели: 2D/3D, схема/спутник, тема, граф улиц
+function syncToggles() {
+  document.querySelectorAll("#mapctl .tg").forEach(b => {
+    const on = view[b.dataset.k] === b.dataset.b;
+    b.classList.toggle("on", on && b.dataset.k !== "dim");
+    // 2D/3D: на кнопке — куда она переключит (в 3D — «2D», в 2D — «3D»)
+    if (b.dataset.k === "dim") { b.querySelector(".tgt").textContent = on ? "2D" : "3D"; b.setAttribute("aria-label", on ? "Перейти в 2D" : "Перейти в 3D"); }
+    if (b.dataset.k === "base") b.innerHTML = ic(on ? "globe" : "map");
+    if (b.dataset.k === "theme") b.innerHTML = ic(on ? "moon" : "sun");
+    b.title = b.getAttribute("aria-label");
+  });
+}
+document.querySelectorAll("#mapctl .tg").forEach(b => b.onclick = () => {
+  setView(b.dataset.k, view[b.dataset.k] === b.dataset.b ? b.dataset.a : b.dataset.b); syncToggles(); });
+syncToggles();
 document.getElementById("trafficSw").onchange = e => setView("traffic", e.target.checked ? "on" : "off");
 
 // ---------- погода по зонам: сетка точек над городом, почасово (weather.json от weather.py) ----------
@@ -583,7 +659,10 @@ const WXK = [  // kind: 0 нет, 1 дождь, 2 снег, 3 мокрый сн�
   { name: "мокрый снег", icon: "snow",  k: 0.75 },
 ];
 let W = null, wxBase = 0;      // W — weather.json, wxBase — индекс часа 23:00 ночи плана
-fetch("weather.json").then(r => r.ok ? r.json() : null).then(j => {
+// прогноз своего города: cities/<город>.weather.json (weather.py <город>), иначе — общий weather.json по Казани
+const WX_URL = CASE || CITY === "kazan-tz" ? "weather.json" : `cities/${CITY}.weather.json`;
+fetch(WX_URL).then(r => r.ok ? r : CITY === "kazan" ? fetch("weather.json") : null).then(r => r?.ok ? r.json() : null).then(j => {
+  if (j?.bbox) { WX_BOUNDS = j.bbox; wxKey = ""; lastKey = ""; }   // растр перерисовать под рамку города
   if (!j) return;
   W = j;
   const hh = h => +W.times[h].slice(11, 13);
@@ -599,7 +678,7 @@ const wxHour = () => view.wxsync === "on" ? wxBase + t / 3600 : +view.wxh;
 function wxAt(lon, lat, hf) {
   if (view.wx === "clear") return { kind: 0, p: 0 };
   if (view.wx !== "fc") {  // демо: полоса осадков идёт с юго-запада на северо-восток, ~4 км/ч
-    const k = view.wx === "rain" ? 1 : 2, x = (lon - 48.8) * 63, y = (lat - 55.65) * 111;  // км
+    const k = view.wx === "rain" ? 1 : 2, x = (lon - WX_BOUNDS[0]) * 63, y = (lat - WX_BOUNDS[1]) * 111;  // км
     const d = (x * 0.8 + y * 0.6) - (hf - wxBase) * 4 - 4, band = Math.exp(-(d * d) / 40);
     const cells = 0.55 + 0.45 * Math.sin(x * 0.35 + hf * 0.7) * Math.cos(y * 0.4 - hf * 0.5);
     const p = Math.max(0, band * cells * 2.2 - 0.15);
@@ -620,27 +699,50 @@ function wxAt(lon, lat, hf) {
   return { kind: p > 0.05 ? kind : 0, p, temp };
 }
 
-// растр зон осадков для BitmapLayer (сглаживается видеокартой)
-const WX_RES = [72, 40], newWxCanvas = () => Object.assign(document.createElement("canvas"), { width: WX_RES[0], height: WX_RES[1] });
-let wxCanvas = newWxCanvas();
-const WX_BOUNDS = [48.80, 55.65, 49.37, 55.93];
+// зоны осадков: прозрачная заливка растром + тонкий гладкий контур линиями (marching squares по сетке)
+const WX_RES = [240, 140], newWxCanvas = () => Object.assign(document.createElement("canvas"), { width: WX_RES[0], height: WX_RES[1] });
+let wxCanvas = newWxCanvas(), wxLines = [];
+let WX_BOUNDS = [48.80, 55.65, 49.37, 55.93];   // [lon0, lat0, lon1, lat1]; берётся из файла прогноза
 let wxKey = "";
+const WX_COL = [null, [10, 132, 255], [90, 200, 250], [150, 120, 255]];   // дождь синий, снег голубой, мокрый снег фиолетовый
 function wxRaster(hf, dark) {
-  const key = view.wx + Math.round(hf * 20) + dark;
+  const key = view.wx + Math.round(hf * 20) + dark + WX_BOUNDS.join();
   if (key === wxKey) return wxCanvas;
   wxKey = key; wxCanvas = newWxCanvas();  // новый объект — deck.gl перезальёт текстуру
   const ctx = wxCanvas.getContext("2d"), img = ctx.createImageData(...WX_RES), [W0, H0] = WX_RES;
-  const col = [null, [10, 132, 255], dark ? [225, 240, 255] : [90, 170, 235], [150, 120, 255]];
+  const kind = new Uint8Array(W0 * H0), pr = new Float32Array(W0 * H0);
+  const lonOf = x => WX_BOUNDS[0] + (WX_BOUNDS[2] - WX_BOUNDS[0]) * (x + .5) / W0, latOf = y => WX_BOUNDS[3] - (WX_BOUNDS[3] - WX_BOUNDS[1]) * (y + .5) / H0;
   for (let y = 0; y < H0; y++) for (let x = 0; x < W0; x++) {
-    const lon = WX_BOUNDS[0] + (WX_BOUNDS[2] - WX_BOUNDS[0]) * (x + .5) / W0, lat = WX_BOUNDS[3] - (WX_BOUNDS[3] - WX_BOUNDS[1]) * (y + .5) / H0;
-    const w = wxAt(lon, lat, hf), o = (y * W0 + x) * 4;
-    if (!w.kind) { img.data[o + 3] = 0; continue; }
-    const c = col[w.kind];
-    img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2];
-    // снег — лёгкая подложка, саму зону видно по падающим снежинкам
-    img.data[o + 3] = Math.round(255 * Math.min(0.5, 0.16 + w.p * 0.22) * (w.kind === 2 ? 0.45 : 1));
+    const w = wxAt(lonOf(x), latOf(y), hf); kind[y * W0 + x] = w.kind; pr[y * W0 + x] = w.kind ? Math.max(w.p, .051) : Math.min(w.p, .05);
+  }
+  const fa = Math.round(255 * (dark ? 0.2 : 0.16));
+  for (let i = 0; i < W0 * H0; i++) {
+    const c = WX_COL[kind[i]], o = i * 4;
+    if (!c) continue;
+    img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = fa;
   }
   ctx.putImageData(img, 0, 0);
+  // контур каждого типа осадков: поле v = p внутри типа, 0 снаружи; изолиния на пороге 0.05 с линейной интерполяцией
+  const T = 0.05, lines = [];
+  for (let k = 1; k <= 3; k++) {
+    if (!kind.includes(k)) continue;
+    const v = (x, y) => x < 0 || y < 0 || x >= W0 || y >= H0 ? 0 : kind[y * W0 + x] === k ? pr[y * W0 + x] : 0;
+    const lerp = (a, b) => (T - a) / (b - a);
+    for (let y = -1; y < H0; y++) for (let x = -1; x < W0; x++) {
+      const a = v(x, y), b = v(x + 1, y), c = v(x + 1, y + 1), d = v(x, y + 1);
+      const m = (a > T) | (b > T) << 1 | (c > T) << 2 | (d > T) << 3;
+      if (m === 0 || m === 15) continue;
+      // точки на рёбрах клетки: верх (a-b), право (b-c), низ (d-c), лево (a-d)
+      const P = { t: [x + lerp(a, b), y], r: [x + 1, y + lerp(b, c)], b: [x + lerp(d, c), y + 1], l: [x, y + lerp(a, d)] };
+      const S = { 1: ["l", "t"], 2: ["t", "r"], 3: ["l", "r"], 4: ["r", "b"], 6: ["t", "b"], 7: ["l", "b"], 8: ["b", "l"], 9: ["t", "b"],
+        11: ["r", "b"], 12: ["r", "l"], 13: ["t", "r"], 14: ["l", "t"], 5: ["l", "t", "r", "b"], 10: ["t", "r", "b", "l"] }[m];
+      for (let i = 0; i < S.length; i += 2) {
+        const p = P[S[i]], q = P[S[i + 1]];
+        lines.push({ k, s: [lonOf(p[0]), latOf(p[1])], t: [lonOf(q[0]), latOf(q[1])] });
+      }
+    }
+  }
+  wxLines = lines;
   return wxCanvas;
 }
 
@@ -659,7 +761,7 @@ function applyWeather() {
   // доля города под осадками и средняя температура — по сетке
   const cnt = [0, 0, 0, 0]; let temp = 0, n = 0;
   for (let y = 0; y < 8; y++) for (let x = 0; x < 12; x++) {
-    const w = wxAt(48.83 + 0.5 * (x + .5) / 12, 55.67 + 0.24 * (y + .5) / 8, hf); cnt[w.kind]++; n++; temp += w.temp ?? 0;
+    const w = wxAt(WX_BOUNDS[0] + (WX_BOUNDS[2] - WX_BOUNDS[0]) * (x + .5) / 12, WX_BOUNDS[1] + (WX_BOUNDS[3] - WX_BOUNDS[1]) * (y + .5) / 8, hf); cnt[w.kind]++; n++; temp += w.temp ?? 0;
   }
   const wet = n - cnt[0], main = wet ? cnt.indexOf(Math.max(cnt[1], cnt[2], cnt[3])) : 0;
   const stat = [view.wx, Math.round(hf * 4), wet, main, !!W].join();
@@ -706,7 +808,7 @@ function wxFrame(now) {
   wxDrawn = on;
   if (!on) { parts = []; return; }
   const hf = wxHour(), dark = onDarkMap();
-  while (parts.length < 500) parts.push({ x: Math.random() * W_, y: Math.random() * H, s: Math.random(), r: Math.random() * 6, k: 0, age: 99 });
+  while (parts.length < 130) parts.push({ x: Math.random() * W_, y: Math.random() * H, s: Math.random(), r: Math.random() * 6, k: 0, age: 99 });
   cx2.lineWidth = dpr;
   const rainC = dark ? "rgba(170,205,255,.6)" : "rgba(30,90,170,.45)", fl = flake(dark ? "rgba(255,255,255,.95)" : "rgba(80,150,225,.9)");
   for (const p of parts) {
@@ -733,16 +835,19 @@ function zoneCount(i) {
   return c;
 }
 function posAt(trip, time) {
-  if (time <= trip[0][2]) return trip[0];
+  if (!trip.length) return D.center;
+  // только [lon, lat]: третье число точки маршрута — время, deck.gl принял бы его за высоту
+  if (time <= trip[0][2]) return trip[0].slice(0, 2);
   for (let i = 1; i < trip.length; i++) {
     if (trip[i][2] >= time) {
       const a = trip[i - 1], b = trip[i], k = b[2] === a[2] ? 1 : (time - a[2]) / (b[2] - a[2]);
       return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
     }
   }
-  return trip[trip.length - 1];
+  return trip[trip.length - 1].slice(0, 2);
 }
 function kmAt(trip, time) {
+  if (!trip.length) return 0;
   if (time <= trip[0][2]) return 0;
   for (let i = 1; i < trip.length; i++) {
     if (trip[i][2] >= time) {
@@ -774,7 +879,7 @@ function getTooltip({ object, layer }) {
   if (layer.id === "zones" || layer.id === "zone-pin") return { html: `<b>${object.name}</b><br>${sub(`${object.count} сейчас · нужно ${object.target}`)}`, style };
   if (layer.id === "scooters" || layer.id === "scooter-icons") { const sc = object.sc, st = scStatus(sc);
     return { html: `<b>${sc.num}</b> · ${st.name}<br>${sub(`заряд ${sc.bat}% · сигнал ${ageTxt(scAge(sc))} · ${object.zone}`)}`, style }; }
-  if (layer.id === "van-sc") return { html: `<b>${object.id}</b> · в кузове ${object.load} из ${object.cap}<br>${sub("нажмите — следить и открыть список")}`, style };
+  if (layer.id === "van") return { html: `<b>${object.id}</b> · в кузове ${object.load} из ${object.cap}<br>${sub("нажмите — следить и открыть список")}`, style };
   if (layer.id === "streets") {
     const names = ["утром", "днём", "вечером", "ночью"];
     return { html: `<b>${object.name}</b><br>${sub(object.jam.map((j, i) => `×${j.toFixed(2)} ${names[i]}`).join(" · "))}`, style };
@@ -810,7 +915,28 @@ function clusterZones(zones) {
 }
 
 // куда лететь, чтобы точку не закрыли панели
-const PAD = () => ({ left: 380, right: 400, top: 40, bottom: 100 });
+const PAD = () => ({ left: 380, right: 400, top: 80, bottom: 70 });
+// ---------- кнопки карты: приблизить / отдалить, компас (север вверх), масштаб текстом ----------
+function mapControls() {
+  document.getElementById("zIn").onclick = () => map.zoomIn({ duration: 250 });
+  document.getElementById("zOut").onclick = () => map.zoomOut({ duration: 250 });
+  // компас: повернуть на север; если уже на севере — убрать и наклон
+  document.getElementById("compass").onclick = () => map.easeTo(Math.abs(map.getBearing()) > 0.5 ? { bearing: 0 } : { bearing: 0, pitch: 0 });
+  const upd = () => {
+    document.querySelector("#compass .ic").style.transform = `rotate(${-map.getBearing()}deg)`;
+    const lat = map.getCenter().lat, mpp = 40075016.686 * Math.cos(lat * Math.PI / 180) / (512 * 2 ** map.getZoom());  // метров на пиксель
+    const max = mpp * 110, p = 10 ** Math.floor(Math.log10(max)), nice = [5, 2, 1].map(k => k * p).find(v => v <= max);
+    document.getElementById("scaleBar").style.width = Math.round(nice / mpp) + "px";
+    document.getElementById("scaleTxt").textContent = nice >= 1000 ? `${String(nice / 1000).replace(".", ",")} км` : `${nice} м`;
+  };
+  map.on("move", upd); upd();
+  // 2D/3D следит за наклоном: наклонили тачпадом — 3D, вернули наклон к нулю (тачпад, компас) — 2D
+  map.on("pitchend", () => {
+    const want = map.getPitch() > 3 ? "3d" : "2d";
+    if (view.dim === want) return;
+    dimFromMap = true; setView("dim", want); dimFromMap = false; syncToggles();
+  });
+}
 const fly = (pos, zoom) => map.flyTo({ center: pos, zoom: Math.max(map.getZoom(), zoom), padding: PAD(), duration: 900 });
 
 function openDistrict(d) {
@@ -857,7 +983,7 @@ function onMapClick({ object, layer }) {
   if (layer.id === "zone-pin" && object.cluster) focusDistrict(object.district, object.members);
   else if (layer.id === "zone-pin" || layer.id === "zones") focusZone(object.i);
   else if (layer.id === "van") focusVan(object.id);
-  else if (layer.id === "van-sc") focusVan(object.id);
+  else if (layer.id === "van") focusVan(object.id);
   else if (layer.id === "scooters" || layer.id === "scooter-icons") focusScooter(object.sc.idx);
 }
 
@@ -1043,7 +1169,9 @@ function layers() {
   }
   // зоны осадков: растр по сетке прогноза, растянутый на рамку города
   if (view.wx !== "clear" && (view.wx !== "fc" || W)) L.push(new deck.BitmapLayer({ id: "wx-zones", image: wxRaster(wxHour(), dk), bounds: WX_BOUNDS,
-    textureParameters: { minFilter: "linear", magFilter: "linear" } }));
+    textureParameters: { minFilter: "linear", magFilter: "linear" } }),
+    new deck.LineLayer({ id: "wx-edge", data: wxLines, getSourcePosition: d => d.s, getTargetPosition: d => d.t,
+      getColor: d => [...WX_COL[d.k], dk ? 230 : 210], getWidth: 1.5, widthUnits: "pixels", updateTriggers: { getColor: dk } }));
   if (graphOn) L.push(new deck.ScatterplotLayer({ id: "nodes", data: D.nodes, getPosition: d => d, getRadius: 2.3,
     radiusUnits: "pixels", getFillColor: I.node, updateTriggers: { getFillColor: dk } }));
   L.push(
@@ -1091,19 +1219,10 @@ function layers() {
     new deck.IconLayer({ id: "block-mark", parameters: { depthCompare: "always", depthWriteEnabled: false }, data: [D.block], getPosition: d => d.coords[Math.floor(d.coords.length / 2)],
       getIcon: () => blockIcon(P.danger), getSize: 36, loadOptions: IMG_OPTS, sizeUnits: "pixels", updateTriggers: { getIcon: dk } }),
   );
-  // самокаты в кузове: одним значком у фургона — пиктограмма самоката и их число
-  const loaded = vans.filter(v => v.load > 0);
   L.push(
-    new deck.IconLayer({ id: "van-sc", parameters: { depthCompare: "always", depthWriteEnabled: false }, data: loaded, getPosition: d => d.pos, getPixelOffset: [24, -22],
-      getIcon: d => loadIcon(d.c, d.load), getSize: 26, sizeUnits: "pixels", loadOptions: IMG_OPTS, pickable: true,
+    new deck.IconLayer({ id: "van", parameters: { depthCompare: "always", depthWriteEnabled: false }, data: vans, getPosition: d => d.pos,
+      getIcon: d => vanBadge(d.c, d.id, d.load), getSize: 82, sizeUnits: "pixels", loadOptions: IMG_OPTS, pickable: true,
       updateTriggers: { getPosition: t, getIcon: [t, dk] } }),
-    new deck.IconLayer({ id: "van", parameters: { depthCompare: "always", depthWriteEnabled: false }, data: vans, getPosition: d => d.pos, getIcon: d => vanIcon(d.c), getSize: 44, loadOptions: IMG_OPTS, sizeUnits: "pixels",
-      updateTriggers: { getPosition: t, getIcon: dk } }),
-    new deck.TextLayer({ id: "van-label", parameters: { depthCompare: "always", depthWriteEnabled: false }, data: vans, getPosition: d => d.pos, getText: d => `${d.id} · ${d.load}/${d.cap}`,
-      getSize: 11, getColor: [255, 255, 255, 255], getPixelOffset: [0, 12], fontWeight: 700, characterSet: "auto",
-      fontFamily: "-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif",
-      background: true, getBackgroundColor: d => [...d.c, 245], backgroundPadding: [7, 3, 7, 3], backgroundBorderRadius: 9,
-      updateTriggers: { getPosition: t, getText: t, getBackgroundColor: dk } }),
   );
   return L;
 }

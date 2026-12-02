@@ -81,10 +81,11 @@ def jam_of(u, v, cls):
 
 
 PLAN_SLOT = SLOTS.index("night")
+MAX_DETOUR = 600  # с: ДТП для демо выбираем с заметным, но правдоподобным объездом
 
 
-def load_graph():
-    G = ox.graph_from_place(PLACE, network_type="drive")
+def load_graph(place=None):
+    G = ox.graph_from_place(place or PLACE, network_type="drive")
     G = ox.truncate.largest_component(G, strongly=True)
     G = ox.add_edge_speeds(G)
     G = ox.add_edge_travel_times(G)
@@ -138,14 +139,19 @@ class Router:
         return nx.restricted_view(self.D, [], [(u, v), (v, u)])
 
     def sssp(self, src):
+        """(расстояния, предшественники) от src; храним предшественников, а не все пути — меньше памяти."""
         key = (src, self.blocked)
         if key not in self.cache:
-            self.cache[key] = nx.single_source_dijkstra(self.graph(), src, weight="tt")
+            pred, dist = nx.dijkstra_predecessor_and_distance(self.graph(), src, weight="tt")
+            self.cache[key] = (dist, pred)
         return self.cache[key]
 
     def path(self, src, dst):
-        dist, paths = self.sssp(src)
-        return dist[dst], paths[dst]
+        dist, pred = self.sssp(src)
+        p = [dst]
+        while p[-1] != src:
+            p.append(pred[p[-1]][0])
+        return dist[dst], p[::-1]
 
 
 def path_times(D, path, t0):
@@ -161,14 +167,17 @@ def path_len(D, path):
     return sum(D[a][b]["length"] for a, b in zip(path, path[1:]))
 
 
-def plan(D, zone_nodes, block=None):
-    """Жадный план. block = {"t": ..., "edge": (u, v)} — перекрытие во время езды."""
+def plan(D, zone_nodes, block=None, zones=None, vans_cfg=None):
+    """Жадный план. block = {"t": ..., "edge": (u, v)} — перекрытие во время езды.
+    zones — [(name, type, lat, lon, current, target, ...)], vans_cfg — [(id, color, lat, lon)];
+    по умолчанию — демо-сценарий ZONES / VANS."""
+    zones = zones or ZONES
     router = Router(D)
-    surplus = {i: z[4] - z[5] for i, z in enumerate(ZONES) if z[4] > z[5]}
-    deficit = {i: z[5] - z[4] for i, z in enumerate(ZONES) if z[5] > z[4]}
+    surplus = {i: z[4] - z[5] for i, z in enumerate(zones) if z[4] > z[5]}
+    deficit = {i: z[5] - z[4] for i, z in enumerate(zones) if z[5] > z[4]}
     vans = [
         {"id": v[0], "node": nearest(D, v[2], v[3]), "t": 0.0, "load": 0, "legs": [], "done": False}
-        for v in VANS
+        for v in (vans_cfg or VANS)
     ]
     replan = None
 
@@ -331,11 +340,12 @@ def _slots(streets, center, n, radius, step, spacing, offset):
     return [[round(cx + x / M_LON, 7), round(cy + y / M_LAT, 7)] for x, y in picked]
 
 
-def zone_peaks(vans):
+def zone_peaks(vans, zones=None):
     """Максимальное число самокатов в каждой зоне за всю ночь."""
+    zones = zones or ZONES
     ev = sorted((l for v in vans for l in v["legs"]), key=lambda l: l["t_arr"])
-    cnt = [z[4] for z in ZONES]
-    peak = [max(z[4], z[5]) for z in ZONES]
+    cnt = [z[4] for z in zones]
+    peak = [max(z[4], z[5]) for z in zones]
     for l in ev:
         cnt[l["zone"]] += -l["qty"] if l["action"] == "pickup" else l["qty"]
         peak[l["zone"]] = max(peak[l["zone"]], cnt[l["zone"]])
@@ -343,12 +353,17 @@ def zone_peaks(vans):
 
 
 def main():
-    D = load_graph()
-    zone_nodes = [nearest(D, z[2], z[3]) for z in ZONES]
+    build(load_graph(), ZONES, VANS, OUT / "data.json", CENTER)
 
-    base, _ = plan(D, zone_nodes)
-    # Для макета перекрываем то ребро впереди V1, объезд которого самый заметный
-    v1 = base[0]
+
+def build(D, zones, vans_cfg, out_path, center, city=None, zone_nodes=None):
+    """План с ДТП во время рейса -> файл данных страницы. city — {"slug", "name", ...} для выбора города."""
+    zone_nodes = zone_nodes or [nearest(D, z[2], z[3]) for z in zones]
+
+    base, _ = plan(D, zone_nodes, zones=zones, vans_cfg=vans_cfg)
+    # Для макета перекрываем ребро на самом длинном перегоне фургона с самым длинным планом,
+    # там, где объезд заметнее всего
+    v1 = max(base, key=lambda v: max((len(l["path"]) for l in v["legs"]), default=0))
     leg = max(v1["legs"], key=lambda l: len(l["path"]))
     p, ts = leg["path"], leg["ts"]
     best = None
@@ -361,12 +376,17 @@ def main():
         except nx.NetworkXNoPath:
             continue
         detour = alt - (ts[-1] - ts[k - 1])
+        if detour > MAX_DETOUR:  # объезд в полгорода — нереалистично для демо
+            continue
         if best is None or detour > best[0]:
             best = (detour, k)
-    k = best[1]
-    edge = (p[k], p[k + 1])
-    t_block = (ts[k - 1] + ts[k]) / 2 if k > 1 else (ts[0] + ts[1]) / 2
-    vans, replan = plan(D, zone_nodes, block={"t": t_block, "edge": edge})
+    if best is None:  # перекрыть нечего (короткие перегоны) — план без ДТП
+        vans, replan = base, None
+    else:
+        k = best[1]
+        edge = (p[k], p[k + 1])
+        t_block = (ts[k - 1] + ts[k]) / 2 if k > 1 else (ts[0] + ts[1]) / 2
+        vans, replan = plan(D, zone_nodes, block={"t": t_block, "edge": edge}, zones=zones, vans_cfg=vans_cfg)
 
     streets, seen = [], set()
     for a, b, d in D.edges(data=True):
@@ -378,12 +398,13 @@ def main():
                         "cls": d["cls"], "jam": d["jam"]})
 
     out_vans = []
-    for (vid, color, *_), v in zip(VANS, vans):
+    for (vid, color, *_), v in zip(vans_cfg, vans):
         out_vans.append({
             "id": vid,
             "color": color,
             "cap": CAP,
-            "trip": trip_of(D, v),
+            # фургон без заданий стоит на старте: маршрут из одной точки, иначе странице нечего рисовать
+            "trip": trip_of(D, v) or [[round(D.nodes[v["node"]]["pos"][0], 7), round(D.nodes[v["node"]]["pos"][1], 7), 0.0, 0.0]],
             "legs": [
                 {"zone": l["zone"], "action": l["action"], "qty": l["qty"],
                  "t0": round(l["ts"][0], 1), "t_arr": round(l["t_arr"], 1),
@@ -396,14 +417,15 @@ def main():
 
     base_end = max(v["legs"][-1]["t_dep"] for v in base if v["legs"])
     data = {
-        "center": [CENTER[1], CENTER[0]],
+        "center": [center[1], center[0]],
         "start_clock": 23 * 3600,
         "slots": SLOTS, "plan_slot": SLOTS[PLAN_SLOT], "traffic": TRAFFIC,
         "streets": streets,
         "zones": [
             {"name": z[0], "type": z[1], "pos": list(D.nodes[n]["pos"]), "current": z[4], "target": z[5],
-             "slots": scooter_slots(streets, D.nodes[n]["pos"], pk)}
-            for z, n, pk in zip(ZONES, zone_nodes, zone_peaks(vans))
+             "slots": scooter_slots(streets, D.nodes[n]["pos"], pk),
+             **({"district": z[6]} if len(z) > 6 else {})}
+            for z, n, pk in zip(zones, zone_nodes, zone_peaks(vans, zones))
         ],
         "nodes": [[round(D.nodes[n]["pos"][0], 7), round(D.nodes[n]["pos"][1], 7)] for n in D.nodes],
         "vans": out_vans,
@@ -411,7 +433,7 @@ def main():
         "metrics": {
             "makespan": max(v["end"] for v in out_vans),
             "distance_km": round(sum(v["km"] for v in out_vans), 2),
-            "scooters": sum(z[4] for z in ZONES),
+            "scooters": sum(z[4] for z in zones),
             "makespan_no_block": round(base_end, 1),
             "moved": sum(l["qty"] for v in out_vans for l in v["legs"] if l["action"] == "pickup"),
         },
@@ -427,13 +449,17 @@ def main():
             "delay": round(replan["new_eta"] - replan["old_eta"], 1),
             "extra_m": round(replan["new_len"] - replan["old_len"]),
         }
-    (OUT / "data.json").write_text(json.dumps(data, ensure_ascii=False))
+    if city:
+        data["city"] = city
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(data, ensure_ascii=False))
     print(f"nodes={D.number_of_nodes()} edges={D.number_of_edges()} streets={len(streets)}")
     print("metrics", data["metrics"])
     print("slots", [(z["name"], len(z["slots"])) for z in data["zones"]])
     print("block", {k: v for k, v in (data["block"] or {}).items() if k not in ("coords", "ghost")})
     for v in out_vans:
-        print(v["id"], [(ZONES[l["zone"]][0], l["action"], l["qty"]) for l in v["legs"]])
+        print(v["id"], [(zones[l["zone"]][0], l["action"], l["qty"]) for l in v["legs"]][:8])
+    return data
 
 
 if __name__ == "__main__":
