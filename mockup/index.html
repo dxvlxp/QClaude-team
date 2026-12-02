@@ -1238,7 +1238,10 @@ function layers() {
       getIcon: d => vanBadge(d.c, d.id, d.load), getSize: 82, sizeUnits: "pixels", loadOptions: IMG_OPTS, pickable: true,
       updateTriggers: { getPosition: t, getIcon: [t, dk] } }),
   );
-  return L;
+  // значки и подписи — поверх всех линий (маршруты, перекрытия, объезд): переносим их в конец в этом порядке
+  const TOP = ["sel", "scooters", "scooter-icons", "sel-sc", "zone-pin", "labels", "closure-mark", "block-mark", "van"];
+  const rank = l => TOP.indexOf(l.id);
+  return [...L.filter(l => rank(l) < 0), ...L.filter(l => rank(l) >= 0).sort((a, b) => rank(a) - rank(b))];
 }
 
 // ---------- UI ----------
