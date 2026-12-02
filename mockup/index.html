@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>QClaude · Ребалансировка самокатов — макет</title>
+<title>QClaude · Scooter rebalancing — mockup</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -41,7 +41,7 @@
 
   #map { position: absolute; inset: 0; z-index: 0; }
 
-  /* стекло: лёгкий тинт + блик сверху-слева + яркий кант + внутреннее свечение */
+  /* glass: light tint + top-left highlight + bright rim + inner glow */
   .glass, .lg {
     background:
       radial-gradient(140% 70% at 0% 0%, rgba(255,255,255,.28), transparent 55%),
@@ -69,7 +69,11 @@
   .scenario-footer .citysel { width: 100%; max-width: none; }
   .scenario-footer .scrow { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
   .scenario-footer .scrow a { color: var(--blue); font-size: 13px; font-weight: 600; text-decoration: none; }
-  /* селект города: своя стрелка с отступом справа, ровные поля слева и справа */
+  /* switching cities: map layers and data lists fade out while the data is swapped, then fade back in */
+  #map canvas:not(.maplibregl-canvas), .tiles, #vans, #districts, #rVans, #rInc, #events { transition: opacity .25s ease; }
+  body.switching :is(#map canvas:not(.maplibregl-canvas)) { opacity: 0; }
+  body.switching :is(.tiles, #vans, #districts, #rVans, #rInc, #events) { opacity: .35; }
+  /* city select: custom chevron inset from the right, even padding on both sides */
   .citysel { margin-top: 6px; font: 600 13px/1.2 inherit; font-family: inherit; color: var(--label); border: 0; border-radius: 9px;
     padding: 6px 30px 6px 11px; max-width: 230px; cursor: pointer; -webkit-appearance: none; appearance: none;
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%233C3C43' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 11px center / 10px 6px, var(--fill); }
@@ -141,7 +145,7 @@
   .benchlink .chev2 { color: var(--label2); font-size: 22px; line-height: 1; }
   .foot { color: var(--label2); font-size: 12px; margin: 9px 14px 0; line-height: 1.45; }
 
-  /* ---------- правая панель: разделы ---------- */
+  /* ---------- right panel: sections ---------- */
   #right { top: 14px; right: 14px; width: 370px; padding: 8px 12px 10px; max-height: calc(100% - 104px); overflow: auto; scrollbar-width: none; }
   .acc > summary { list-style: none; display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 700; padding: 8px; cursor: pointer; user-select: none; }
   .acc > summary::-webkit-details-marker, .dist > summary::-webkit-details-marker { display: none; }
@@ -152,8 +156,8 @@
   .acc + .acc { border-top: .5px solid var(--sep); }
   .acc > .card, .acc > .dists { margin-bottom: 8px; }
   .dists { display: flex; flex-direction: column; gap: 6px; }
-  /* невидимая таблица: у всех строк панели одни и те же колонки
-     [шеврон+отступ уровня][точка][название][колонка A][колонка B][число] */
+  /* invisible table: every row of the panel shares the same columns
+     [chevron + level indent][dot][name][column A][column B][number] */
   .gr { display: grid; grid-template-columns: calc(12px + var(--ind, 0px)) 8px minmax(0, 1fr) 58px 64px 42px; column-gap: 6px; align-items: center;
     padding: 8px 10px; position: relative; cursor: pointer; user-select: none; transition: background .2s; }
   .gr > .chev { justify-self: end; margin: 0 3px 2px 0; }
@@ -172,7 +176,7 @@
   .zd > summary::before { content: ""; position: absolute; top: 0; right: 10px; left: 36px; border-top: .5px solid var(--sep); }
   .vd > summary { font-size: 14px; padding: 10px; } .vd.hl { box-shadow: inset 0 0 0 2px var(--label); }
   .vd > summary .fl { display: none; } .vd.follow > summary .fl { display: inline; color: var(--blue); font-size: 12px; margin-left: 6px; } .vd > summary .c35 small { color: var(--label2); font-size: 12px; margin-left: 6px; }
-  /* самокаты в списках */
+  /* scooters in lists */
   .sr { --ind: 20px; font-size: 12.5px; padding-top: 6px; padding-bottom: 6px; }
   .vd .sr { --ind: 10px; }
   .sr > .chev { width: 6px; height: 6px; border-width: 0 1.5px 1.5px 0; }
@@ -186,9 +190,9 @@
   .sd button { grid-column: 1 / -1; justify-self: start; margin-top: 6px; border: 0; border-radius: 99px; padding: 5px 12px; font: 600 12px/1 inherit; font-family: inherit;
     background: var(--thumb); color: var(--label); cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
   .sempty { padding: 8px 10px 10px 60px; font-size: 12px; color: var(--label2); }
-  #rInc:empty::after { content: "Пока нет"; display: block; padding: 12px; color: var(--label2); font-size: 13px; text-align: center; }
+  #rInc:empty::after { content: "None yet"; display: block; padding: 12px; color: var(--label2); font-size: 13px; text-align: center; }
   #events { overflow: auto; scrollbar-width: none; max-height: 300px; }
-  #events:empty::after { content: "Событий пока нет"; display: block; padding: 14px; color: var(--label2); font-size: 13px; text-align: center; }
+  #events:empty::after { content: "No events yet"; display: block; padding: 14px; color: var(--label2); font-size: 13px; text-align: center; }
   .e { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; font-size: 13px; position: relative; animation: slide .35s cubic-bezier(.2,.8,.2,1); }
   .e + .e::before { content: ""; position: absolute; top: 0; right: 12px; left: 44px; border-top: .5px solid var(--sep); }
   .e .bi { font-size: 21px; flex: none; color: var(--label); opacity: .85; }
@@ -220,7 +224,7 @@
   #mapctl .vsep { width: 1px; height: 22px; background: var(--sep); margin: 0 2px; }
   #mapctl .ic { font-size: 18px; }
   #compass .ic { transition: transform .15s; }
-  /* масштаб — отдельная плашка справа снаружи таблетки: вне потока, ширина таблетки от него не зависит */
+  /* scale: a separate chip outside the pill on the right, out of flow, so the pill width does not depend on it */
   #scale { position: absolute; left: calc(100% + 10px); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column;
     align-items: center; gap: 4px; padding: 0 14px; height: 48px; justify-content: center; min-width: 84px; box-sizing: border-box;
     border-radius: 99px; pointer-events: none; }
@@ -242,14 +246,14 @@
   input[type=range]::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--label); }
   input[type=range]::-moz-range-thumb { width: 38px; height: 24px; border-radius: 99px; background: #fff; border: 0; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
 
-  /* во время анимации размытие выключаем (оно пересчитывается на каждом кадре карты), стекло делаем плотнее */
-  /* переход пауза ↔ проигрывание: тинт (зарегистрированные цветовые переменные) и размытие меняются плавно */
+  /* while playing, blur is off (it is recomputed on every map frame) and the glass is denser */
+  /* pause ↔ play: tint (registered color properties) and blur change smoothly */
   @property --g-tint { syntax: "<color>"; inherits: true; initial-value: transparent; }
   @property --g-tint2 { syntax: "<color>"; inherits: true; initial-value: transparent; }
   body { transition: --g-tint .4s ease, --g-tint2 .4s ease; }
   .glass, .lg { transition: backdrop-filter .4s ease, -webkit-backdrop-filter .4s ease; }
   body.playing .glass, body.playing .lg { -webkit-backdrop-filter: blur(0px) saturate(100%) brightness(1); backdrop-filter: blur(0px) saturate(100%) brightness(1); }
-  /* без размытия стекло имитируем плотным тинтом — по цвету как размытая карта под стеклом, чтобы вид не прыгал */
+  /* without blur, fake the glass with a dense tint the color of a blurred map, so the look does not jump */
   body.playing { --g-tint: rgba(246,246,249,.80); --g-tint2: rgba(236,236,242,.74); }
   body.dark.playing { --g-tint: rgba(36,36,40,.84); --g-tint2: rgba(22,22,26,.78); }
   .deck-tooltip { -webkit-backdrop-filter: blur(10px) saturate(190%); backdrop-filter: blur(10px) saturate(190%); }
@@ -320,113 +324,113 @@
   <div class="head">
     <div class="appicon lg"><i data-i="scooter"></i></div>
     <div>
-      <h1>Ребалансировка <span class="pill">макет</span></h1>
-      <div class="sub" id="sub">QClaude · вся Казань</div>
-      <select id="citySel" class="citysel" aria-label="Город"></select>
+      <h1>Rebalancing <span class="pill">mockup</span></h1>
+      <div class="sub" id="sub">QClaude · all of Kazan</div>
+      <select id="citySel" class="citysel" aria-label="City"></select>
     </div>
   </div>
 
   <div class="clockrow">
     <div class="clock num" id="clock">23:00</div>
-    <div class="slot"><i data-i="moon"></i>Ночь · к 07:00</div>
+    <div class="slot"><i data-i="moon"></i>Night · by 07:00</div>
   </div>
 
   <div class="tiles">
     <div class="tile card"><div class="k"><i data-i="timer"></i>Makespan</div><div class="v num" id="mk">—</div></div>
-    <div class="tile card"><div class="k"><i data-i="route"></i>Пробег</div><div class="v num" id="km">0 <small>км</small></div></div>
-    <div class="tile card"><div class="k"><i data-i="box"></i>Перевезено</div><div class="v num" id="moved">0 <small>/ 30</small></div></div>
-    <div class="tile card"><div class="k"><i data-i="target"></i>Дефицит</div><div class="v num" id="def">—</div></div>
+    <div class="tile card"><div class="k"><i data-i="route"></i>Distance</div><div class="v num" id="km">0 <small>km</small></div></div>
+    <div class="tile card"><div class="k"><i data-i="box"></i>Moved</div><div class="v num" id="moved">0 <small>/ 30</small></div></div>
+    <div class="tile card"><div class="k"><i data-i="target"></i>Deficit</div><div class="v num" id="def">—</div></div>
   </div>
 
   <a class="group card benchlink" href="bench.html" id="benchLink">
-    <div class="row"><div class="sq"><i data-i="route"></i></div><div class="grow"><div class="t1">Бенчмарк</div><div class="t2">сценарии benchmarks_v2, наш против greedy</div></div><span class="chev2">›</span></div>
+    <div class="row"><div class="sq"><i data-i="route"></i></div><div class="grow"><div class="t1">Benchmark</div><div class="t2">benchmarks_v2 scenarios, ours vs greedy</div></div><span class="chev2">›</span></div>
   </a>
 
-  <div class="sect">Фургоны · вместимость 10</div>
+  <div class="sect">Vans · capacity 10</div>
   <div class="group card" id="vans"></div>
 
-  <div class="sect">Пробки</div>
+  <div class="sect">Traffic</div>
   <div class="group card">
-    <div class="row"><div class="sq"><i data-i="traffic"></i></div><div class="grow"><div class="t1">Слой пробок</div><div class="t2" id="jamNote">план считается по ночным</div></div>
+    <div class="row"><div class="sq"><i data-i="traffic"></i></div><div class="grow"><div class="t1">Traffic layer</div><div class="t2" id="jamNote">the plan uses night traffic</div></div>
       <label class="sw"><input type="checkbox" id="trafficSw" /><span></span></label></div>
-    <div class="row" style="justify-content:center"><div class="seg" data-k="slot"><button data-v="0">Утро</button><button data-v="1">День</button><button data-v="2">Вечер</button><button data-v="3" class="on">Ночь</button></div></div>
-    <div class="row jamleg"><span style="--c: var(--green)">свободно</span><span style="--c: var(--yellow)">×1.1</span><span style="--c: var(--orange)">×1.35</span><span style="--c: var(--red)">×1.7+</span></div>
+    <div class="row" style="justify-content:center"><div class="seg" data-k="slot"><button data-v="0">Morning</button><button data-v="1">Day</button><button data-v="2">Evening</button><button data-v="3" class="on">Night</button></div></div>
+    <div class="row jamleg"><span style="--c: var(--green)">free</span><span style="--c: var(--yellow)">×1.1</span><span style="--c: var(--orange)">×1.35</span><span style="--c: var(--red)">×1.7+</span></div>
   </div>
 
-  <div class="sect">Погода по зонам</div>
+  <div class="sect">Weather by zone</div>
   <div class="group card">
-    <div class="row"><div class="sq" id="wxIcon"><i data-i="cloud"></i></div><div class="grow"><div class="t1" id="wxTitle">загрузка…</div><div class="t2" id="wxNote">прогноз по сетке точек</div></div></div>
-    <div class="row" style="justify-content:center"><div class="seg" data-k="wx"><button data-v="fc" class="on">Прогноз</button><button data-v="clear">Ясно</button><button data-v="rain">Дождь</button><button data-v="snow">Снег</button></div></div>
-    <div class="row"><div class="sq"><i data-i="clock"></i></div><div class="grow"><div class="t1">По часам плана</div><div class="t2" id="wxTime">—</div></div>
+    <div class="row"><div class="sq" id="wxIcon"><i data-i="cloud"></i></div><div class="grow"><div class="t1" id="wxTitle">loading…</div><div class="t2" id="wxNote">forecast on a grid of points</div></div></div>
+    <div class="row" style="justify-content:center"><div class="seg" data-k="wx"><button data-v="fc" class="on">Forecast</button><button data-v="clear">Clear</button><button data-v="rain">Rain</button><button data-v="snow">Snow</button></div></div>
+    <div class="row"><div class="sq"><i data-i="clock"></i></div><div class="grow"><div class="t1">Follow plan time</div><div class="t2" id="wxTime">—</div></div>
       <label class="sw"><input type="checkbox" id="wxSync" checked /><span></span></label></div>
-    <div class="row"><input type="range" id="wxSlider" min="0" max="47" step="0.25" value="0" class="wxrange" aria-label="Время прогноза" /></div>
-    <div class="row jamleg"><span style="--c:#0A84FF">дождь</span><span style="--c:#5AC8FA">снег</span><span style="--c:#9678FF">мокрый снег</span></div>
+    <div class="row"><input type="range" id="wxSlider" min="0" max="47" step="0.25" value="0" class="wxrange" aria-label="Forecast time" /></div>
+    <div class="row jamleg"><span style="--c:#0A84FF">rain</span><span style="--c:#5AC8FA">snow</span><span style="--c:#9678FF">sleet</span></div>
   </div>
 
-  <div class="sect">Самокаты</div>
+  <div class="sect">Scooters</div>
   <div class="group card">
     <div class="legend">
-      <span style="--c: var(--surplus)">избыток</span>
-      <span style="--c: var(--deficit)">дефицит</span>
-      <span style="--c: var(--ok)">баланс</span>
+      <span style="--c: var(--surplus)">surplus</span>
+      <span style="--c: var(--deficit)">deficit</span>
+      <span style="--c: var(--ok)">balanced</span>
     </div>
   </div>
-  <div class="foot">Метрики по ТЗ: makespan — когда закончит последний фургон, пробег — сумма расстояний всех фургонов. Каждая точка — отдельный самокат. Круг — зона, подпись — текущий остаток и цель. Сплошная линия — пройденный путь, пунктир — план.</div>
+  <div class="foot">Metrics per the brief: makespan is when the last van finishes, distance is the sum over all vans. Each dot is one scooter. A circle is a zone; its label shows the current count and the target. Solid line: driven path, dashed: plan.</div>
   </div>
   <div class="scenario-footer" id="scenarioFooter" hidden>
     <label for="scenarioSel">City scenario</label>
     <select id="scenarioSel" class="citysel"></select>
   </div>
   <div class="scenario-footer" id="customFooter">
-    <div class="scrow"><label for="scenario-picker">Свои сценарии</label><a href="scenario.html">Редактор →</a></div>
-    <select id="scenario-picker" class="citysel"><option value="">Не выбран</option></select>
+    <div class="scrow"><label for="scenario-picker">Custom scenarios</label><a href="scenario.html">Editor →</a></div>
+    <select id="scenario-picker" class="citysel"><option value="">None</option></select>
   </div>
 </div>
 
 <div id="right" class="glass">
   <details class="acc" id="accZones" open>
-    <summary><span class="chev"></span><i data-i="target"></i>Районы и зоны<span class="cnt" id="zCnt"></span></summary>
+    <summary><span class="chev"></span><i data-i="target"></i>Districts and zones<span class="cnt" id="zCnt"></span></summary>
     <div class="dists" id="districts"></div>
   </details>
   <details class="acc" id="accVans">
-    <summary><span class="chev"></span><i data-i="van"></i>Фургоны<span class="cnt" id="vCnt"></span></summary>
+    <summary><span class="chev"></span><i data-i="van"></i>Vans<span class="cnt" id="vCnt"></span></summary>
     <div class="dists" id="rVans"></div>
   </details>
   <details class="acc" id="accInc">
-    <summary><span class="chev"></span><i data-i="alert"></i>Происшествия<span class="cnt" id="incCnt"></span></summary>
+    <summary><span class="chev"></span><i data-i="alert"></i>Incidents<span class="cnt" id="incCnt"></span></summary>
     <div class="card" id="rInc"></div>
   </details>
   <details class="acc" id="accLog" open>
-    <summary><span class="chev"></span><i data-i="list"></i>Журнал<span class="cnt" id="cnt"></span></summary>
+    <summary><span class="chev"></span><i data-i="list"></i>Log<span class="cnt" id="cnt"></span></summary>
     <div id="events" class="card"></div>
   </details>
 </div>
 
-<div id="follow" class="glass"><span class="vdot" id="flDot"></span><span id="flTxt"></span><button id="flStop" title="Перестать следить">✕</button></div>
+<div id="follow" class="glass"><span class="vdot" id="flDot"></span><span id="flTxt"></span><button id="flStop" title="Stop following">✕</button></div>
 <div id="toast" class="glass">
   <div class="sq"><i data-i="nosign"></i></div>
-  <div class="grow"><div class="tt">Перекрытие дороги <small>сейчас</small></div><div class="tb" id="toastBody"></div></div>
+  <div class="grow"><div class="tt">Road closed <small>now</small></div><div class="tb" id="toastBody"></div></div>
 </div>
 
 <div id="controls" class="glass">
-  <button id="play" class="round lg" aria-label="Пауза"><i data-i="pause"></i></button>
+  <button id="play" class="round lg" aria-label="Pause"><i data-i="pause"></i></button>
   <input id="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Simulation time" />
   <div class="seg spd">
     <button data-s="20">×20</button><button data-s="45" class="on">×45</button><button data-s="90">×90</button>
   </div>
-  <button id="reset" class="round lg" aria-label="Сначала"><i data-i="restart"></i></button>
+  <button id="reset" class="round lg" aria-label="Restart"><i data-i="restart"></i></button>
 </div>
 
 <div id="mapctl" class="glass">
-  <button class="round tg" data-k="dim" data-a="2d" data-b="3d" aria-label="Вид 2D / 3D"><span class="tgt">2D</span></button>
-  <button class="round tg" data-k="base" data-a="scheme" data-b="sat" aria-label="Схема / спутник"><i data-i="map"></i></button>
-  <button class="round tg" data-k="theme" data-a="light" data-b="dark" aria-label="Светлая / тёмная тема"><i data-i="sun"></i></button>
-  <button class="round tg" data-k="graph" data-a="off" data-b="on" aria-label="Граф улиц: узлы и рёбра для A*"><i data-i="graph"></i></button>
+  <button class="round tg" data-k="dim" data-a="2d" data-b="3d" aria-label="2D / 3D view"><span class="tgt">2D</span></button>
+  <button class="round tg" data-k="base" data-a="scheme" data-b="sat" aria-label="Map / satellite"><i data-i="map"></i></button>
+  <button class="round tg" data-k="theme" data-a="light" data-b="dark" aria-label="Light / dark theme"><i data-i="sun"></i></button>
+  <button class="round tg" data-k="graph" data-a="off" data-b="on" aria-label="Street graph: A* nodes and edges"><i data-i="graph"></i></button>
   <span class="vsep"></span>
-  <button id="zOut" class="round" aria-label="Отдалить"><i data-i="minus"></i></button>
-  <button id="zIn" class="round" aria-label="Приблизить"><i data-i="plus"></i></button>
-  <button id="compass" class="round" aria-label="Север вверх"><i data-i="compass"></i></button>
-  <div id="scale" class="lg" aria-label="Масштаб"><b id="scaleTxt">—</b><i id="scaleBar"></i></div>
+  <button id="zOut" class="round" aria-label="Zoom out"><i data-i="minus"></i></button>
+  <button id="zIn" class="round" aria-label="Zoom in"><i data-i="plus"></i></button>
+  <button id="compass" class="round" aria-label="North up"><i data-i="compass"></i></button>
+  <div id="scale" class="lg" aria-label="Scale"><b id="scaleTxt">—</b><i id="scaleBar"></i></div>
 </div>
 
 <script>
@@ -451,7 +455,7 @@ document.getElementById("map").addEventListener("pointerdown", () => {
   if (compactMap.matches) setCompactPanel();
 });
 
-// ---------- иконки в духе SF Symbols (24×24, линия 1.9) ----------
+// ---------- SF Symbols-style icons (24×24, 1.9 stroke) ----------
 const ICONS = {
   scooter: '<circle cx="5.5" cy="18" r="2.5"/><circle cx="18.5" cy="18" r="2.5"/><path d="M8 18h7.5l1.8-12.5"/><path d="M14.5 5.5h4.5"/>',
   moon: '<path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/>',
@@ -490,9 +494,9 @@ const hydrate = root => root.querySelectorAll("i[data-i]").forEach(el => el.oute
 hydrate(document);
 
 const fmtClock = s => { const t = (s % 86400 + 86400) % 86400; return String(Math.floor(t / 3600)).padStart(2, "0") + ":" + String(Math.floor(t / 60) % 60).padStart(2, "0"); };
-const fmtDur = s => `${Math.floor(s / 60)}<small> мин </small>${String(Math.round(s % 60)).padStart(2, "0")}<small> с</small>`;
+const fmtDur = s => `${Math.floor(s / 60)}<small> min </small>${String(Math.round(s % 60)).padStart(2, "0")}<small> s</small>`;
 
-// ---------- состояние вида ----------
+// ---------- view state ----------
 const view = { dim: "2d", base: "scheme", theme: "light", graph: "off", traffic: "off", slot: "3", wx: "fc", wxsync: "on", wxh: "0" };
 const IOS = {
   light: { surplus: [255, 149, 0], deficit: [0, 122, 255], ok: [52, 199, 89], danger: [255, 59, 48], vans: [[88, 86, 214], [48, 176, 199], [255, 45, 85], [175, 82, 222], [162, 132, 94], [0, 128, 128], [199, 90, 150], [100, 110, 130]], jam: [[52, 199, 89], [255, 204, 0], [255, 149, 0], [255, 59, 48]] },
@@ -505,33 +509,33 @@ const ink = () => onDarkMap()
   : { text: [0, 0, 0, 230], pill: [255, 255, 255, 240], graph: [60, 60, 67, 120], node: [60, 60, 67, 190], ghost: [60, 60, 67, 120], halo: [255, 255, 255] };
 const vanColor = v => pal().vans[v.ci % 8];
 
-// иконки-маркеры для карты (SVG → data URL)
+// map marker icons (SVG → data URL)
 const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
 const IMG_OPTS = { image: { type: "image" }, imagebitmap: {} };
 const svgUrl = s => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(s);
-// ---------- значки на карте: свои, в духе навигационных карт — цветной бейдж-пин, белая пиктограмма ----------
+// ---------- map markers in a navigation-app style: colored badge pin, white glyph ----------
 const GLYPH = {
   van: c => `<path d="M2.5 7.6c0-.9.7-1.6 1.6-1.6h9.6v10.4H2.5z" fill="#fff"/>
     <path d="M14.6 8.8h3.7l3.2 3.7v3.9h-6.9z" fill="#fff"/><path d="M16 10.2h2l1.8 2.1H16z" fill="${c}"/>
     <circle cx="6.6" cy="17" r="2.3" fill="#fff" stroke="${c}" stroke-width="1.4"/><circle cx="17.6" cy="17" r="2.3" fill="#fff" stroke="${c}" stroke-width="1.4"/>`,
   scooter: () => `<g fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M14.2 4.2h3.6M16 4.2l2.6 12.6M5.6 17.2h11.4"/></g>
     <circle cx="5.4" cy="17.4" r="2.5" fill="#fff"/><circle cx="18.6" cy="17.4" r="2.5" fill="#fff"/>`,
-  // зона = парковка самокатов: знак «P», чтобы не путать с самим самокатом
+  // a zone is a scooter parking: a "P" glyph so it is not confused with a scooter
   parking: () => `<rect x="3" y="3" width="18" height="18" rx="4.5" fill="none" stroke="#fff" stroke-width="2"/>
     <path d="M9.4 17.2V6.9h3.4a3.05 3.05 0 0 1 0 6.1H9.4" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`,
   crash: c => `<path d="M12 3.2 22 20H2z" fill="#fff" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>
     <path d="M12 9v5.2" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17.1" r="1.4" fill="${c}"/>`,
 };
 const SHADOW = `<filter id="s" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="2.2" flood-color="#000" flood-opacity=".28"/></filter>`;
-// пин: скруглённый квадрат с хвостиком, точка привязки — кончик хвостика
+// pin: rounded square with a tail; the anchor is the tail tip
 const pinIcon = (key, c, glyph, round) => ({ id: `pin-${key}-${c.join()}`, width: 72, height: 84, anchorY: 80,
   url: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="72" height="84" viewBox="0 0 72 84"><defs>${SHADOW}</defs>
     <g filter="url(#s)"><path d="M28 62 36 79 44 62z" fill="${rgb(c)}"/>
     <rect x="6" y="5" width="60" height="60" rx="${round ? 30 : 19}" fill="${rgb(c)}" stroke="#fff" stroke-width="3.5"/></g>
     <g transform="translate(16 15) scale(1.667)">${glyph(rgb(c))}</g></svg>`) });
-// фургон одним значком: сверху номер, в середине машина, снизу самокаты в кузове.
-// Рисуем в 2× (96×164), на карте ~82 px в высоту. Внизу ножка и точка на земле — точка привязки,
-// чтобы значок стоял на дороге, а не висел над ней (особенно в 3D).
+// a van as one badge: id on top, the van in the middle, scooters on board below.
+// Drawn at 2× (96×164), ~82 px tall on the map. A stem and a ground dot at the bottom are the anchor,
+// so the badge stands on the road instead of floating above it (especially in 3D).
 const FONT = "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif";
 const vanBadge = (c, id, n) => {
   const col = rgb(c), idW = 22 + 14 * String(id).length, nW = 58 + 13 * String(n).length, empty = n === 0;
@@ -552,13 +556,13 @@ const vanBadge = (c, id, n) => {
 };
 const zoneIcon = c => pinIcon("zone", c, GLYPH.parking, true);
 const blockIcon = c => pinIcon("crash", c, GLYPH.crash);
-// кучка зон одного района: круглый пин с числом зон
+// cluster of zones in one district: round pin with the zone count
 const clusterIcon = (c, n) => ({ id: `cl-${n}-${c.join()}`, width: 64, height: 84, anchorY: 82,
   url: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="84" viewBox="0 0 64 84"><defs>${SHADOW}</defs>
     <g filter="url(#s)"><path d="M32 80C32 80 5 52 5 31a27 27 0 0 1 54 0c0 21-27 49-27 49z" fill="${rgb(c)}" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/></g>
     <circle cx="32" cy="31" r="17" fill="#fff"/>
     <text x="32" y="39.5" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="${n > 9 ? 19 : 23}" font-weight="700" fill="${rgb(c)}">${n}</text></svg>`) });
-// отдельный самокат: маленький круглый значок
+// a single scooter: small round marker
 const scooterIcon = c => ({ id: "sc-" + c.join(), width: 40, height: 40,
   url: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
     <circle cx="20" cy="20" r="17.5" fill="${rgb(c)}" stroke="#fff" stroke-width="3"/>
@@ -580,9 +584,9 @@ const styleFor = () => view.base === "sat" ? STYLES.sat : STYLES[view.theme];
 
 let D, map, overlay, t = 0, speed = 45, playing = true, endT = 0, lastFrame = performance.now(), logged = new Set(), toastShown = false, lastKey = "";
 
-// источник данных: ?case=<id> — решаем сценарий бенчмарка на сервере, ?case=upload — загруженный файл, иначе демо-план Казани
-const QS = new URLSearchParams(location.search), CASE = QS.get("case"), CITY = QS.get("city") || "kazan";
-const SCENARIO = QS.get("scenario");
+// data source: ?case=<id> solves a benchmark scenario on the server, ?case=upload is an uploaded file, otherwise the Kazan demo plan
+const QS = new URLSearchParams(location.search), CASE = QS.get("case");
+let CITY = QS.get("city") || "kazan", SCENARIO = QS.get("scenario");
 const UPLOAD = "qclaude-upload-view";
 const scenarioPicker = document.getElementById("scenario-picker");
 fetch("/api/scenarios").then(r => r.json()).then(list => {
@@ -595,7 +599,7 @@ scenarioPicker.onchange = () => {
   else url.searchParams.delete("case");
   location.href = url.href;
 };
-// города: cities/index.json (собирает build_city.py); нет файла — демо-сценарий data.json
+// cities: cities/index.json (built by build_city.py); without it, the data.json demo
 let CITIES = [], CITY_SCENARIOS = [];
 const cityData = () => fetch("cities/index.json").then(r => r.ok ? r.json() : []).catch(() => [])
   .then(list => { CITIES = list; const c = list.find(x => x.slug === CITY) || list.find(x => x.slug === "kazan");
@@ -611,11 +615,17 @@ const cityData = () => fetch("cities/index.json").then(r => r.ok ? r.json() : []
 (CASE === "upload" ? Promise.resolve(JSON.parse(sessionStorage.getItem(UPLOAD) || "null"))
   : CASE ? fetch(`/api/solve?case=${encodeURIComponent(CASE)}`).then(r => r.json())
   : cityData())
-  .then(d => { if (!d || d.error) { benchFail(d?.error || "сценарий не найден — загрузите его заново"); return fetch("data.json").then(r => r.json()).then(init); } init(d); })
+  .then(d => { if (!d || d.error) { benchFail(d?.error || "scenario not found — upload it again"); return fetch("data.json").then(r => r.json()).then(init); } init(d); })
   .catch(() => fetch("data.json").then(r => r.json()).then(init));
 
 function init(data) {
   D = data;
+  prepData();
+  const S = restoreState(), hop = takeHop(), cam0 = hop?.cam ?? S?.cam;
+  makeMap(S, hop, cam0);
+}
+// everything that depends on the loaded data (city or case): runs on load and on every city switch
+function prepData() {
   if (D.scenario) {
     view.wx = D.scenario.weather;
     view.slot = String(D.slots.indexOf(D.plan_slot));
@@ -636,8 +646,8 @@ function init(data) {
   endT = Math.max(...D.vans.map(v => v.end)) + 20;
   document.getElementById("mk").innerHTML = fmtDur(D.metrics.makespan);
   applyWeather();
-  document.getElementById("sub").textContent = D.bench ? `QClaude · ${D.bench.id} · ${D.metrics.scooters} самокатов · ${D.vans.length} фургонов`
-    : `QClaude · ${D.city?.name ?? "Казань"} · ${D.metrics.scooters} самокатов · ${D.zones.length} зон · ${D.vans.length} фургонов`;
+  document.getElementById("sub").textContent = D.bench ? `QClaude · ${D.bench.id} · ${D.metrics.scooters} scooters · ${D.vans.length} vans`
+    : `QClaude · ${D.city?.name ?? "Kazan"} · ${D.metrics.scooters} scooters · ${D.zones.length} zones · ${D.vans.length} vans`;
   cityInit();
   scenarioInit();
   benchInit();
@@ -645,30 +655,43 @@ function init(data) {
   D.vans.forEach(v => v.legs.forEach(l => D.events.push({ ...l, van: v.id })));
   D.events.sort((a, b) => a.t_arr - b.t_arr);
   renderVanCards();
-  const S = restoreState();
-
+}
+const dataBounds = () => { const pts = D.bench || D.scenario ? D.nodes : D.zones.map(z => z.pos), xs = pts.map(n => n[0]), ys = pts.map(n => n[1]);
+  return [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]]; };
+// flight to the current data: zoom out, move, zoom in, keeping pitch and bearing
+function flyToData(pitch, bearing, duration = 1700) {
+  const to = map.cameraForBounds(dataBounds(), { padding: PAD(), maxZoom: 15.5, bearing }) || { center: D.center, zoom: 12 };
+  const go = { center: to.center, zoom: to.zoom, pitch, bearing };
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { map.jumpTo(go); return 0; }
+  map.flyTo({ ...go, duration, curve: 1.6, essential: true });
+  return duration;
+}
+function makeMap(S, hop, cam0) {
   map = new maplibregl.Map({
-    container: "map", style: styleFor(), center: S?.cam?.center ?? [D.center[0] - 0.02, D.center[1] - 0.004], zoom: S?.cam?.zoom ?? 11.7,
-    pitch: S?.cam?.pitch ?? 0, bearing: S?.cam?.bearing ?? 0, maxPitch: 70, attributionControl: { compact: true },
+    container: "map", style: styleFor(), center: cam0?.center ?? [D.center[0] - 0.02, D.center[1] - 0.004], zoom: cam0?.zoom ?? 11.7,
+    pitch: cam0?.pitch ?? 0, bearing: cam0?.bearing ?? 0, maxPitch: 70, attributionControl: { compact: true },
   });
   map.on("style.load", addBuildings);
   mapControls();
-  if ((D.bench || D.city) && !S?.cam) { const pts = D.bench || D.scenario ? D.nodes : D.zones.map(z => z.pos), xs = pts.map(n => n[0]), ys = pts.map(n => n[1]);
-    map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: PAD(), duration: 0, maxZoom: 15.5 }); }
+  // arrived from a benchmark page: fly from the previous camera to this city
+  if (hop) map.once("load", () => flyToData(hop.cam.pitch, hop.cam.bearing));
+  else if ((D.bench || D.city) && !S?.cam) map.fitBounds(dataBounds(), { padding: PAD(), duration: 0, maxZoom: 15.5 });
   map.on("dragstart", () => setFollow(null));
   document.getElementById("flStop").onclick = () => setFollow(null);
   overlay = new deck.MapboxOverlay({ interleaved: false, useDevicePixels: compactMap.matches ? Math.min(devicePixelRatio, 1.5) : true,
     layers: [], getTooltip, onClick: onMapClick });
   map.addControl(overlay);
-  if (S?.follow && D.vans.some(v => v.id === S.follow)) setFollow(S.follow);
+  if (!hop && S?.follow && D.vans.some(v => v.id === S.follow)) setFollow(S.follow);
   addEventListener("beforeunload", saveState);
   requestAnimationFrame(loop);
 }
 
-// ---------- состояние страницы: переживает перезагрузку (localStorage) ----------
-// время, скорость, пауза, вид карты, камера, что раскрыто справа, выбранные зона/самокат, слежение за фургоном
-const STORE = "qclaude-mockup-state-v1" + (CASE ? ":" + CASE : ":city:" + CITY + (SCENARIO ? ":scenario:" + SCENARIO : ""));
+// ---------- page state: survives a reload (localStorage) ----------
+// time, speed, pause, map view, camera, what is open on the right, selected zone/scooter, followed van
+const storeKey = () => "qclaude-mockup-state-v1" + (CASE ? ":" + CASE : ":city:" + CITY + (SCENARIO ? ":scenario:" + SCENARIO : ""));
+let STORE = storeKey();
 function scenarioInit() {
+  document.getElementById("scenarioFooter").hidden = true;
   if (CASE || !CITY_SCENARIOS.length) return;
   const select = document.getElementById("scenarioSel");
   select.replaceChildren(new Option("Default city demo", ""),
@@ -687,15 +710,77 @@ function cityInit() {
   if (!CITIES.length && !cityInit.tried) cityInit.tried = true, fetch("cities/index.json").then(r => r.ok ? r.json() : []).then(l => { CITIES = l; cityInit(); }).catch(() => {});
   if (!CITIES.length) { sel.hidden = true; return; }
   sel.hidden = false;
-  // только города; сценарии бенчмарка — отдельный раздел
-  sel.innerHTML = (CASE ? `<option value="" disabled>Город…</option>` : "") + CITIES.map(c =>
+  // cities only; benchmark scenarios have their own section
+  sel.innerHTML = (CASE ? `<option value="" disabled>City…</option>` : "") + CITIES.map(c =>
     `<option value="${c.slug}">${c.name}</option>`).join("");
   sel.value = CASE ? "" : (CITIES.some(c => c.slug === CITY) ? CITY : "kazan");
-  sel.onchange = () => { if (sel.value) location.search = "?city=" + encodeURIComponent(sel.value); };
+  sel.onchange = () => {
+    if (!sel.value) return;
+    // on a city page the map stays: swap the data and fly (switchCity)
+    if (!CASE && map) { switchCity(sel.value); return; }
+    // from a benchmark page: reload, carrying 2D/3D, theme, basemap and camera; the city starts here and flies to itself
+    if (map) { const c = map.getCenter();
+      try { sessionStorage.setItem(HOP, JSON.stringify({ view: { dim: view.dim, base: view.base, theme: view.theme },
+        cam: { center: [c.lng, c.lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() } })); } catch (e) {} }
+    location.search = "?city=" + encodeURIComponent(sel.value);
+  };
+}
+const HOP = "qclaude-city-hop";
+function takeHop() {
+  let h = null; try { h = JSON.parse(sessionStorage.getItem(HOP)); sessionStorage.removeItem(HOP); } catch (e) {}
+  if (!h || CASE) return null;
+  for (const k of ["dim", "base", "theme"]) if (typeof h.view?.[k] === "string") view[k] = h.view[k];
+  syncToggles();
+  document.querySelectorAll(".seg[data-k]").forEach(seg => seg.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === view[seg.dataset.k])));
+  document.body.classList.toggle("dark", onDarkMap());
+  return h;
+}
+// ---------- switching cities without a reload ----------
+// layers and lists fade out, the data is swapped, the camera flies to the new city, layers fade back in during the landing.
+// The whole map view (2D/3D, theme, basemap, traffic, weather mode, pitch, bearing) stays as it is.
+let switching = 0;
+async function switchCity(slug, push = true) {
+  if (slug === CITY && !SCENARIO) return;
+  const my = ++switching;
+  saveState();
+  document.body.classList.add("switching");
+  CITY = slug; SCENARIO = null; STORE = storeKey();
+  if (push) history.pushState(null, "", "?city=" + encodeURIComponent(slug));
+  const [data] = await Promise.all([cityData().catch(() => null), new Promise(r => setTimeout(r, 260))]);
+  if (my !== switching) return;
+  if (!data) { location.reload(); return; }
+  const keep = { ...view }, wasPlaying = playing, pitch = map.getPitch(), bearing = map.getBearing();
+  setFollow(null);
+  selZone = selDist = selSc = openSc = null;
+  D = data; fleetT = null; listSig = {};
+  prepData();
+  resetTo(0);
+  const S = restoreState();
+  if (!S) playing = wasPlaying;
+  Object.assign(view, keep);
+  syncViewUI();
+  playBtn.innerHTML = ic(playing ? "pause" : "play"); playBtn.setAttribute("aria-label", playing ? "Pause" : "Play");
+  W = null; parts = []; wxKey = ""; lastKey = "";
+  loadWeather();
+  const ms = flyToData(pitch, bearing);
+  setTimeout(() => { if (my === switching) document.body.classList.remove("switching"); }, ms * 0.6);
+}
+addEventListener("popstate", () => {
+  const c = new URLSearchParams(location.search).get("city") || "kazan";
+  if (!CASE && map && c !== CITY) { document.getElementById("citySel").value = c; switchCity(c, false); }
+});
+// segment buttons, bottom-bar toggles, switches, dark class and weather from the current view
+function syncViewUI() {
+  document.querySelectorAll(".seg[data-k]").forEach(seg => seg.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === view[seg.dataset.k])));
+  syncToggles();
+  document.getElementById("trafficSw").checked = view.traffic === "on";
+  document.getElementById("wxSync").checked = view.wxsync === "on";
+  document.body.classList.toggle("dark", onDarkMap());
+  applyWeather();
 }
 function saveState() {
   if (!map) return;
-  const cv = map.getCanvas(), c = map.unproject([cv.clientWidth / 2, cv.clientHeight / 2]);  // настоящий центр экрана, без учёта отступов
+  const cv = map.getCanvas(), c = map.unproject([cv.clientWidth / 2, cv.clientHeight / 2]);  // the real screen center, ignoring padding
   const open = [...document.querySelectorAll("#right details[open]")].map(el =>
     el.id ? "#" + el.id : el.dataset.d ? "d:" + el.dataset.d : el.dataset.z ? "z:" + el.dataset.z : el.dataset.v ? "v:" + el.dataset.v : null).filter(Boolean);
   try { localStorage.setItem(STORE, JSON.stringify({ t, speed, playing, view, open, openSc, selSc, selZone, follow,
@@ -703,7 +788,7 @@ function saveState() {
     scroll: document.getElementById("right").scrollTop })); } catch (e) {}
 }
 function restoreState() {
-  // ?reset в адресе — начать с чистого листа
+  // ?reset in the URL starts from a clean slate
   if (new URLSearchParams(location.search).has("reset")) { try { localStorage.removeItem(STORE); } catch (e) {} QS.delete("reset"); history.replaceState(null, "", location.pathname + (QS.size ? "?" + QS : "")); return null; }
   let S; try { S = JSON.parse(localStorage.getItem(STORE)); } catch (e) {}
   if (!S) return null;
@@ -715,10 +800,10 @@ function restoreState() {
   document.body.classList.toggle("dark", onDarkMap());
   applyWeather();
   if (S.speed) { speed = S.speed; document.querySelectorAll(".spd button").forEach(x => x.classList.toggle("on", +x.dataset.s === speed)); }
-  if (S.playing === false) { playing = false; playBtn.innerHTML = ic("play"); playBtn.setAttribute("aria-label", "Играть"); }
+  if (S.playing === false) { playing = false; playBtn.innerHTML = ic("play"); playBtn.setAttribute("aria-label", "Play"); }
   if (S.t > 0) resetTo(Math.min(S.t, endT));
   openSc = S.openSc ?? null; selSc = S.selSc ?? null; selZone = S.selZone ?? null;
-  // раскрываем то же, что было: родители раньше детей, чтобы списки сразу заполнились
+  // reopen what was open: parents before children so the lists fill right away
   document.querySelectorAll("#right details").forEach(el => el.open = false);
   (S.open || []).forEach(k => { const el = k[0] === "#" ? document.querySelector(k)
     : document.querySelector(k[0] === "d" ? `.dist[data-d="${k.slice(2)}"]` : k[0] === "z" ? `.zd[data-z="${k.slice(2)}"]` : `.vd[data-v="${k.slice(2)}"]`);
@@ -732,12 +817,12 @@ function restoreState() {
 function renderVanCards() {
   document.getElementById("vans").innerHTML = D.vans.map(v => `
     <div class="row"><div class="sq">${ic("van")}</div>
-      <div class="grow"><div class="t1"><span class="vdot" style="--c: var(--v${v.ci})"></span>Фургон ${v.id}</div><div class="t2" id="st-${v.id}">—</div></div>
-      <div class="load"><div class="lt num" id="lt-${v.id}">0/10</div><div class="bar"><i id="lb-${v.id}" style="width:0;background:var(--v${v.ci})"></i></div><div class="kmv num" id="km-${v.id}">0 км</div></div>
+      <div class="grow"><div class="t1"><span class="vdot" style="--c: var(--v${v.ci})"></span>Van ${v.id}</div><div class="t2" id="st-${v.id}">—</div></div>
+      <div class="load"><div class="lt num" id="lt-${v.id}">0/10</div><div class="bar"><i id="lb-${v.id}" style="width:0;background:var(--v${v.ci})"></i></div><div class="kmv num" id="km-${v.id}">0 km</div></div>
     </div>`).join("");
 }
 
-// ---------- 3D-здания (OpenFreeMap, схема OpenMapTiles) ----------
+// ---------- 3D buildings (OpenFreeMap, OpenMapTiles schema) ----------
 function addBuildings() {
   if (!map.getSource("ofm")) map.addSource("ofm", { type: "vector", url: "https://tiles.openfreemap.org/planet" });
   if (map.getLayer("bld3d")) map.removeLayer("bld3d");
@@ -754,7 +839,7 @@ function addBuildings() {
   });
 }
 
-let dimFromMap = false;   // режим 2D/3D поменял сам наклон карты (тачпад, компас) — камеру не трогаем
+let dimFromMap = false;   // 2D/3D changed by the map pitch itself (trackpad, compass): leave the camera alone
 function setView(k, v) {
   if (view[k] === v) return;
   view[k] = v;
@@ -772,13 +857,13 @@ function setView(k, v) {
 }
 document.querySelectorAll(".seg[data-k]").forEach(seg => seg.querySelectorAll("button").forEach(b =>
   b.onclick = () => setView(seg.dataset.k, b.dataset.v)));
-// переключатели карты в нижней панели: 2D/3D, схема/спутник, тема, граф улиц
+// map toggles in the bottom bar: 2D/3D, map/satellite, theme, street graph
 function syncToggles() {
   document.querySelectorAll("#mapctl .tg").forEach(b => {
     const on = view[b.dataset.k] === b.dataset.b;
     b.classList.toggle("on", on);
-    // 2D/3D: на кнопке — текущий режим; в 3D кнопка «нажата» (круглый фон), нажатие возвращает 2D и фон пропадает
-    if (b.dataset.k === "dim") { b.querySelector(".tgt").textContent = on ? "3D" : "2D"; b.setAttribute("aria-label", on ? "Сейчас 3D — вернуться в 2D" : "Сейчас 2D — перейти в 3D"); }
+    // 2D/3D: the button shows the current mode; in 3D it looks pressed (round background), a click returns to 2D and the background goes away
+    if (b.dataset.k === "dim") { b.querySelector(".tgt").textContent = on ? "3D" : "2D"; b.setAttribute("aria-label", on ? "Now 3D — switch to 2D" : "Now 2D — switch to 3D"); }
     if (b.dataset.k === "base") b.innerHTML = ic(on ? "globe" : "map");
     if (b.dataset.k === "theme") b.innerHTML = ic(on ? "moon" : "sun");
     b.title = b.getAttribute("aria-label");
@@ -789,19 +874,21 @@ document.querySelectorAll("#mapctl .tg").forEach(b => b.onclick = () => {
 syncToggles();
 document.getElementById("trafficSw").onchange = e => setView("traffic", e.target.checked ? "on" : "off");
 
-// ---------- погода по зонам: сетка точек над городом, почасово (weather.json от weather.py) ----------
-// view.wx: fc — прогноз из weather.json; rain / snow — демо-фронт осадков; clear — без осадков
-const WXK = [  // kind: 0 нет, 1 дождь, 2 снег, 3 мокрый снег; k — множитель скорости фургона
-  { name: "без осадков", icon: "cloud", k: 1.00 },
-  { name: "дождь",       icon: "rain",  k: 0.85 },
-  { name: "снег",        icon: "snow",  k: 0.70 },
-  { name: "мокрый снег", icon: "snow",  k: 0.75 },
+// ---------- weather by zone: a grid of points over the city, hourly (weather.json from weather.py) ----------
+// view.wx: fc is the forecast from weather.json; rain / snow is a demo precipitation front; clear is none
+const WXK = [  // kind: 0 none, 1 rain, 2 snow, 3 sleet; k is the van speed factor
+  { name: "no precipitation", icon: "cloud", k: 1.00 },
+  { name: "rain",       icon: "rain",  k: 0.85 },
+  { name: "snow",        icon: "snow",  k: 0.70 },
+  { name: "sleet", icon: "snow",  k: 0.75 },
 ];
-let W = null, wxBase = 0;      // W — weather.json, wxBase — индекс часа 23:00 ночи плана
-// прогноз своего города: cities/<город>.weather.json (weather.py <город>), иначе — общий weather.json по Казани
-const WX_URL = CASE || CITY === "kazan-tz" ? "weather.json" : `cities/${CITY}.weather.json`;
+let W = null, wxBase = 0;      // W is weather.json, wxBase is the index of 23:00 on the plan night
+// the city's own forecast: cities/<city>.weather.json (weather.py <city>), otherwise the shared Kazan weather.json
+function loadWeather() {
+const WX_URL = CASE || CITY === "kazan-tz" ? "weather.json" : `cities/${CITY}.weather.json`, city = CITY;
 fetch(WX_URL).then(r => r.ok ? r : CITY === "kazan" ? fetch("weather.json") : null).then(r => r?.ok ? r.json() : null).then(j => {
-  if (j?.bbox) { WX_BOUNDS = j.bbox; wxKey = ""; lastKey = ""; }   // растр перерисовать под рамку города
+  if (city !== CITY) return;   // the user already switched to another city
+  if (j?.bbox) { WX_BOUNDS = j.bbox; wxKey = ""; lastKey = ""; }   // redraw the raster for the city bounds
   if (!j) return;
   W = j;
   const hh = h => +W.times[h].slice(11, 13);
@@ -809,16 +896,18 @@ fetch(WX_URL).then(r => r.ok ? r : CITY === "kazan" ? fetch("weather.json") : nu
   const sl = document.getElementById("wxSlider"); sl.max = W.times.length - 1; sl.value = wxBase;
   applyWeather();
 }).catch(() => {});
+}
+loadWeather();
 
-// текущий час прогноза (дробный): по часам плана или вручную ползунком
+// current forecast hour (fractional): from the plan clock or the slider
 const wxHour = () => view.wxsync === "on" ? wxBase + t / 3600 : +view.wxh;
 
-// погода в точке: билинейная интерполяция по сетке + плавный переход между часами
+// weather at a point: bilinear interpolation on the grid + smooth blend between hours
 function wxAt(lon, lat, hf) {
   if (view.wx === "clear") return { kind: 0, p: 0 };
   if (D?.scenario?.weather === view.wx) return { kind: view.wx === "rain" ? 1 : 2, p: 0.8 };
-  if (view.wx !== "fc") {  // демо: полоса осадков идёт с юго-запада на северо-восток, ~4 км/ч
-    const k = view.wx === "rain" ? 1 : 2, x = (lon - WX_BOUNDS[0]) * 63, y = (lat - WX_BOUNDS[1]) * 111;  // км
+  if (view.wx !== "fc") {  // demo: a precipitation band moves southwest to northeast at ~4 km/h
+    const k = view.wx === "rain" ? 1 : 2, x = (lon - WX_BOUNDS[0]) * 63, y = (lat - WX_BOUNDS[1]) * 111;  // km
     const d = (x * 0.8 + y * 0.6) - (hf - wxBase) * 4 - 4, band = Math.exp(-(d * d) / 40);
     const cells = 0.55 + 0.45 * Math.sin(x * 0.35 + hf * 0.7) * Math.cos(y * 0.4 - hf * 0.5);
     const p = Math.max(0, band * cells * 2.2 - 0.15);
@@ -832,23 +921,23 @@ function wxAt(lon, lat, hf) {
   let p = 0, best = 0, kind = 0, temp = 0;
   for (const [h, wh] of [[h0, 1 - fh], [h1, fh]]) for (const [di, dj, w] of [[0, 0, (1 - fx) * (1 - fy)], [1, 0, fx * (1 - fy)], [0, 1, (1 - fx) * fy], [1, 1, fx * fy]]) {
     const c = W.hours[h][(j + dj) * W.nx + i + di], ww = w * wh;
-    // ячейка с осадками даёт хотя бы 0.15 мм/ч, чтобы слабый снег тоже был виден зоной
+    // a wet cell gives at least 0.15 mm/h so light snow still shows as a zone
     p += ww * (c[0] ? Math.max(c[1], 0.15) : 0); temp += ww * c[2];
     if (c[0] && ww > best) { best = ww; kind = c[0]; }
   }
   return { kind: p > 0.05 ? kind : 0, p, temp };
 }
 
-// зоны осадков: прозрачная заливка растром + тонкий гладкий контур линиями (marching squares по сетке)
+// precipitation zones: translucent raster fill + thin smooth outline (marching squares on the grid)
 const WX_RES = [240, 140], newWxCanvas = () => Object.assign(document.createElement("canvas"), { width: WX_RES[0], height: WX_RES[1] });
 let wxCanvas = newWxCanvas(), wxLines = [];
-let WX_BOUNDS = [48.80, 55.65, 49.37, 55.93];   // [lon0, lat0, lon1, lat1]; берётся из файла прогноза
+let WX_BOUNDS = [48.80, 55.65, 49.37, 55.93];   // [lon0, lat0, lon1, lat1]; taken from the forecast file
 let wxKey = "";
-const WX_COL = [null, [10, 132, 255], [90, 200, 250], [150, 120, 255]];   // дождь синий, снег голубой, мокрый снег фиолетовый
+const WX_COL = [null, [10, 132, 255], [90, 200, 250], [150, 120, 255]];   // rain blue, snow light blue, sleet purple
 function wxRaster(hf, dark) {
   const key = view.wx + Math.round(hf * 20) + dark + WX_BOUNDS.join();
   if (key === wxKey) return wxCanvas;
-  wxKey = key; wxCanvas = newWxCanvas();  // новый объект — deck.gl перезальёт текстуру
+  wxKey = key; wxCanvas = newWxCanvas();  // a new object makes deck.gl re-upload the texture
   const ctx = wxCanvas.getContext("2d"), img = ctx.createImageData(...WX_RES), [W0, H0] = WX_RES;
   const kind = new Uint8Array(W0 * H0), pr = new Float32Array(W0 * H0);
   const lonOf = x => WX_BOUNDS[0] + (WX_BOUNDS[2] - WX_BOUNDS[0]) * (x + .5) / W0, latOf = y => WX_BOUNDS[3] - (WX_BOUNDS[3] - WX_BOUNDS[1]) * (y + .5) / H0;
@@ -862,7 +951,7 @@ function wxRaster(hf, dark) {
     img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = fa;
   }
   ctx.putImageData(img, 0, 0);
-  // контур каждого типа осадков: поле v = p внутри типа, 0 снаружи; изолиния на пороге 0.05 с линейной интерполяцией
+  // outline per precipitation type: field v = p inside the type, 0 outside; isoline at 0.05 with linear interpolation
   const T = 0.05, lines = [];
   for (let k = 1; k <= 3; k++) {
     if (!kind.includes(k)) continue;
@@ -872,7 +961,7 @@ function wxRaster(hf, dark) {
       const a = v(x, y), b = v(x + 1, y), c = v(x + 1, y + 1), d = v(x, y + 1);
       const m = (a > T) | (b > T) << 1 | (c > T) << 2 | (d > T) << 3;
       if (m === 0 || m === 15) continue;
-      // точки на рёбрах клетки: верх (a-b), право (b-c), низ (d-c), лево (a-d)
+      // points on cell edges: top (a-b), right (b-c), bottom (d-c), left (a-d)
       const P = { t: [x + lerp(a, b), y], r: [x + 1, y + lerp(b, c)], b: [x + lerp(d, c), y + 1], l: [x, y + lerp(a, d)] };
       const S = { 1: ["l", "t"], 2: ["t", "r"], 3: ["l", "r"], 4: ["r", "b"], 6: ["t", "b"], 7: ["l", "b"], 8: ["b", "l"], 9: ["t", "b"],
         11: ["r", "b"], 12: ["r", "l"], 13: ["t", "r"], 14: ["l", "t"], 5: ["l", "t", "r", "b"], 10: ["t", "r", "b", "l"] }[m];
@@ -886,11 +975,12 @@ function wxRaster(hf, dark) {
   return wxCanvas;
 }
 
-const DAYS = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 function wxTimeLabel(hf) {
   if (W && W.times.length) {
     const tm = W.times[Math.max(0, Math.min(W.times.length - 1, Math.floor(hf)))], d = new Date(tm);
-    return `${DAYS[d.getDay()]} ${tm.slice(8, 10)}.${tm.slice(5, 7)} ${tm.slice(11, 13)}:${String(Math.floor((hf % 1) * 60)).padStart(2, "0")}`;
+    return `${DAYS[d.getDay()]} ${MONTHS[+tm.slice(5, 7) - 1]} ${+tm.slice(8, 10)} ${tm.slice(11, 13)}:${String(Math.floor((hf % 1) * 60)).padStart(2, "0")}`;
   }
   return fmtClock((D?.start_clock ?? 82800) + (hf - wxBase) * 3600);
 }
@@ -898,7 +988,7 @@ function wxTimeLabel(hf) {
 let wxStat = "";
 function applyWeather() {
   const hf = wxHour(), sync = view.wxsync === "on";
-  // доля города под осадками и средняя температура — по сетке
+  // share of the city under precipitation and mean temperature, from the grid
   const cnt = [0, 0, 0, 0]; let temp = 0, n = 0;
   for (let y = 0; y < 8; y++) for (let x = 0; x < 12; x++) {
     const w = wxAt(WX_BOUNDS[0] + (WX_BOUNDS[2] - WX_BOUNDS[0]) * (x + .5) / 12, WX_BOUNDS[1] + (WX_BOUNDS[3] - WX_BOUNDS[1]) * (y + .5) / 8, hf); cnt[w.kind]++; n++; temp += w.temp ?? 0;
@@ -908,20 +998,20 @@ function applyWeather() {
   if (stat === wxStat) return;
   wxStat = stat;
   document.getElementById("wxIcon").innerHTML = ic(view.wx === "clear" ? "sun" : WXK[main].icon);
-  const src = view.wx === "fc" ? (W ? W.source : "нет weather.json") : view.wx === "clear" ? "сценарий" : "демо-фронт";
+  const src = view.wx === "fc" ? (W ? W.source : "no weather.json") : view.wx === "clear" ? "scenario" : "demo front";
   const tStr = view.wx === "fc" && W ? ` · ${Math.round(temp / n)}°` : "";
-  document.getElementById("wxTitle").textContent = `${wxTimeLabel(hf)}${tStr} · ${wet ? `${WXK[main].name} на ${Math.round(wet / n * 100)}% города` : "осадков нет"}`;
-  document.getElementById("wxNote").textContent = `${src}${view.wx === "fc" && W ? ", обновлено " + W.fetched.slice(11) : ""} · в зоне осадков фургон медленнее: дождь −15%, снег −30%`;
-  document.getElementById("wxTime").textContent = sync ? "идёт по часам плана" : wxTimeLabel(hf);
+  document.getElementById("wxTitle").textContent = `${wxTimeLabel(hf)}${tStr} · ${wet ? `${WXK[main].name} over ${Math.round(wet / n * 100)}% of the city` : "no precipitation"}`;
+  document.getElementById("wxNote").textContent = `${src}${view.wx === "fc" && W ? ", updated " + W.fetched.slice(11) : ""} · vans are slower in precipitation: rain −15%, snow −30%`;
+  document.getElementById("wxTime").textContent = sync ? "follows the plan clock" : wxTimeLabel(hf);
   const sl = document.getElementById("wxSlider"); if (sync) sl.value = Math.floor(hf);
   sl.style.setProperty("--p", (sl.value / (sl.max || 1) * 100) + "%");
 }
 document.getElementById("wxSlider").oninput = e => { setView("wxsync", "off"); setView("wxh", e.target.value); };
 document.getElementById("wxSync").onchange = e => setView("wxsync", e.target.checked ? "on" : "off");
 
-// частицы только там, где на карте идут осадки
+// particles only where the map shows precipitation
 const cv = document.getElementById("wx"), cx2 = cv.getContext("2d");
-// спрайт снежинки: шесть лучей с веточками, рисуется один раз на цвет
+// snowflake sprite: six branched rays, drawn once per color
 const FLAKES = {};
 function flake(color) {
   if (FLAKES[color]) return FLAKES[color];
@@ -958,10 +1048,10 @@ function wxFrame(now) {
   cx2.lineWidth = dpr;
   const rainC = dark ? "rgba(170,205,255,.6)" : "rgba(30,90,170,.45)", fl = flake(dark ? "rgba(255,255,255,.95)" : "rgba(80,150,225,.9)");
   for (const p of parts) {
-    if (p.age++ > 8) {  // раз в ~8 кадров уточняем, есть ли осадки под частицей
+    if (p.age++ > 8) {  // every ~8 frames check whether there is precipitation under the particle
       p.age = 0; const ll = map.unproject([p.x / dpr, p.y / dpr]); p.k = wxAt(ll.lng, ll.lat, hf).kind;
     }
-    if (p.k === 2 || p.k === 3) {  // снежинка: медленно падает, покачивается и вращается
+    if (p.k === 2 || p.k === 3) {  // snowflake: falls slowly, sways and spins
       p.y += (1 + 1.6 * p.s) * dpr; p.x += Math.sin((p.y + p.s * 400) / 70) * 0.8 * dpr; p.r += 0.02 + p.s * 0.03;
       const sz = (7 + p.s * 9) * dpr;
       cx2.setTransform(Math.cos(p.r), Math.sin(p.r), -Math.sin(p.r), Math.cos(p.r), p.x, p.y);
@@ -974,7 +1064,7 @@ function wxFrame(now) {
 }
 requestAnimationFrame(wxFrame);
 
-// ---------- модель времени ----------
+// ---------- time model ----------
 function zoneCount(i) {
   let c = D.zones[i].current;
   for (const e of D.events) if (e.zone === i && e.t_arr <= t) c += e.action === "pickup" ? -e.qty : e.qty;
@@ -982,7 +1072,7 @@ function zoneCount(i) {
 }
 function posAt(trip, time) {
   if (!trip.length) return D.center;
-  // только [lon, lat]: третье число точки маршрута — время, deck.gl принял бы его за высоту
+  // only [lon, lat]: the third number of a route point is time, deck.gl would take it as altitude
   if (time <= trip[0][2]) return trip[0].slice(0, 2);
   for (let i = 1; i < trip.length; i++) {
     if (trip[i][2] >= time) {
@@ -1003,15 +1093,15 @@ function kmAt(trip, time) {
   }
   return trip[trip.length - 1][3] / 1000;
 }
-const fmtKm = x => x.toFixed(1).replace(".", ",");
+const fmtKm = x => x.toFixed(1);
 function vanState(v) {
-  let load = 0, status = "на базе";
+  let load = 0, status = "at depot";
   for (const l of v.legs) {
     if (t >= l.t_arr) load = l.load_after;
-    if (t < l.t_arr && t >= l.t0) { status = `едет → ${D.zones[l.zone].name}`; break; }
-    if (t >= l.t_arr && t < l.t_dep) { status = `${l.action === "pickup" ? "забирает" : "выгружает"} ${l.qty} · ${D.zones[l.zone].name}`; break; }
+    if (t < l.t_arr && t >= l.t0) { status = `driving → ${D.zones[l.zone].name}`; break; }
+    if (t >= l.t_arr && t < l.t_dep) { status = `${l.action === "pickup" ? "picking up" : "dropping off"} ${l.qty} · ${D.zones[l.zone].name}`; break; }
   }
-  if (t >= v.end) status = "задачи выполнены";
+  if (t >= v.end) status = "all tasks done";
   return { load, status };
 }
 
@@ -1021,20 +1111,20 @@ function getTooltip({ object, layer }) {
   const style = { background: cs.getPropertyValue("--glass"), color: cs.getPropertyValue("--label"), borderRadius: "12px", fontSize: "13px",
     padding: "8px 11px", boxShadow: cs.getPropertyValue("--shadow"), fontFamily: "-apple-system, BlinkMacSystemFont, sans-serif", lineHeight: "1.35" };
   const sub = s => `<span style="color:${cs.getPropertyValue("--label2")}">${s}</span>`;
-  if (layer.id === "zone-pin" && object.cluster) return { html: `<b>${object.district} район</b><br>${sub(object.members.map(m => `${m.name} ${m.count}/${m.target}`).join("<br>"))}<br>${sub("нажмите — приблизить и открыть список")}`, style };
-  if (layer.id === "zones" || layer.id === "zone-pin") return { html: `<b>${object.name}</b><br>${sub(`${object.count} сейчас · нужно ${object.target}`)}`, style };
+  if (layer.id === "zone-pin" && object.cluster) return { html: `<b>${object.district} district</b><br>${sub(object.members.map(m => `${m.name} ${m.count}/${m.target}`).join("<br>"))}<br>${sub("click to zoom in and open the list")}`, style };
+  if (layer.id === "zones" || layer.id === "zone-pin") return { html: `<b>${object.name}</b><br>${sub(`${object.count} now · target ${object.target}`)}`, style };
   if (layer.id === "scooters" || layer.id === "scooter-icons") { const sc = object.sc, st = scStatus(sc);
-    return { html: `<b>${sc.num}</b> · ${st.name}<br>${sub(`заряд ${sc.bat}% · сигнал ${ageTxt(scAge(sc))} · ${object.zone}`)}`, style }; }
-  if (layer.id === "van") return { html: `<b>${object.id}</b> · в кузове ${object.load} из ${object.cap}<br>${sub("нажмите — следить и открыть список")}`, style };
+    return { html: `<b>${sc.num}</b> · ${st.name}<br>${sub(`battery ${sc.bat}% · last seen ${ageTxt(scAge(sc))} · ${object.zone}`)}`, style }; }
+  if (layer.id === "van") return { html: `<b>${object.id}</b> · on board ${object.load} of ${object.cap}<br>${sub("click to follow and open the list")}`, style };
   if (layer.id === "streets") {
-    const names = ["утром", "днём", "вечером", "ночью"];
+    const names = ["morning", "day", "evening", "night"];
     return { html: `<b>${object.name}</b><br>${sub(object.jam.map((j, i) => `×${j.toFixed(2)} ${names[i]}`).join(" · "))}`, style };
   }
   return null;
 }
 
-// ---------- районы, кучки зон и правая панель ----------
-// район по названию зоны (приблизительно, по карте районов Казани)
+// ---------- districts, zone clusters and the right panel ----------
+// district by zone name (approximate, from the Kazan district map)
 const DISTRICTS = {
   "Вахитовский": ["ул. Баумана", "Набережная Кабана", "Чёрное озеро", "Кремлёвская наб.", "м. Площадь Тукая", "Ж/д вокзал", "КФУ", "Сувар Плаза", "Старо-Татарская слобода", "Суконная слобода"],
   "Ново-Савиновский": ["Казань Арена", "пр. Ямашева"],
@@ -1042,11 +1132,11 @@ const DISTRICTS = {
   "Приволжский": ["Деревня Универсиады", "м. Горки"],
   "Советский": ["м. Проспект Победы", "Азино", "Мега / Кольцо"],
 };
-const districtOf = name => Object.keys(DISTRICTS).find(d => DISTRICTS[d].includes(name)) || "Другие";
+const districtOf = name => Object.keys(DISTRICTS).find(d => DISTRICTS[d].includes(name)) || "Other";
 const plural = (n, one, few, many) => n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? few : many;
-let selZone = null, selDist = null;   // выбранная зона и район: у района на карте — обводка по его границе
+let selZone = null, selDist = null;   // selected zone and district: the district gets an outline along its border
 
-// соседние зоны одного района, чьи подписи на экране налезают друг на друга, склеиваем в один значок
+// neighbouring zones of one district whose labels overlap on screen are merged into one marker
 function clusterZones(zones) {
   const pt = zones.map(z => map.project(z.pos)), par = zones.map((_, i) => i);
   const root = i => par[i] === i ? i : (par[i] = root(par[i]));
@@ -1060,25 +1150,25 @@ function clusterZones(zones) {
     count: m.reduce((s, z) => s + z.count, 0), target: m.reduce((s, z) => s + z.target, 0) });
 }
 
-// куда лететь, чтобы точку не закрыли панели
+// where to fly so the panels do not cover the point
 const PAD = () => compactMap.matches
   ? { left: 24, right: 24, top: 66, bottom: 145 }
   : { left: 380, right: 400, top: 80, bottom: 70 };
-// ---------- кнопки карты: приблизить / отдалить, компас (север вверх), масштаб текстом ----------
+// ---------- map buttons: zoom in / out, compass (north up), scale as text ----------
 function mapControls() {
   document.getElementById("zIn").onclick = () => map.zoomIn({ duration: 250 });
   document.getElementById("zOut").onclick = () => map.zoomOut({ duration: 250 });
-  // компас: повернуть на север; если уже на севере — убрать и наклон
+  // compass: rotate to north; if already north, also remove the pitch
   document.getElementById("compass").onclick = () => map.easeTo(Math.abs(map.getBearing()) > 0.5 ? { bearing: 0 } : { bearing: 0, pitch: 0 });
   const upd = () => {
     document.querySelector("#compass .ic").style.transform = `rotate(${-map.getBearing()}deg)`;
-    const lat = map.getCenter().lat, mpp = 40075016.686 * Math.cos(lat * Math.PI / 180) / (512 * 2 ** map.getZoom());  // метров на пиксель
+    const lat = map.getCenter().lat, mpp = 40075016.686 * Math.cos(lat * Math.PI / 180) / (512 * 2 ** map.getZoom());  // meters per pixel
     const max = mpp * 110, p = 10 ** Math.floor(Math.log10(max)), nice = [5, 2, 1].map(k => k * p).find(v => v <= max);
     document.getElementById("scaleBar").style.width = Math.round(nice / mpp) + "px";
-    document.getElementById("scaleTxt").textContent = nice >= 1000 ? `${String(nice / 1000).replace(".", ",")} км` : `${nice} м`;
+    document.getElementById("scaleTxt").textContent = nice >= 1000 ? `${nice / 1000} km` : `${nice} m`;
   };
   map.on("move", upd); upd();
-  // 2D/3D следит за наклоном: наклонили тачпадом — 3D, вернули наклон к нулю (тачпад, компас) — 2D
+  // 2D/3D follows the pitch: tilted with the trackpad means 3D, back to zero (trackpad, compass) means 2D
   map.on("pitchend", () => {
     const want = map.getPitch() > 3 ? "3d" : "2d";
     if (view.dim === want) return;
@@ -1102,18 +1192,18 @@ function focusDistrict(d, members) {
   setFollow(null); selZone = null; selDist = d; lastKey = "";
   openDistrict(d);
   document.querySelectorAll(".zd > summary").forEach(el => el.classList.remove("hl"));
-  // есть граница района — показываем район целиком, иначе рамка по его зонам
+  // with a district border, show the whole district, otherwise fit its zones
   const ring = D.district_shapes?.[d]?.flat();
   const xs = (ring ?? members.map(z => z.pos)).map(p => p[0]), ys = (ring ?? members.map(z => z.pos)).map(p => p[1]);
   map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: PAD(), maxZoom: 16.5, duration: 900 });
 }
-// слежение за фургоном: камера каждый кадр держит его в центре свободной части карты
+// following a van: every frame the camera keeps it centered in the free part of the map
 let follow = null, flying = false;
 function setFollow(id) {
   follow = id;
   document.querySelectorAll("#rVans .vd").forEach(el => el.classList.toggle("follow", el.dataset.v === id));
   const chip = document.getElementById("follow"); chip.classList.toggle("show", !!id);
-  if (id) { const v = D.vans.find(v => v.id === id); document.getElementById("flDot").style.setProperty("--c", `var(--v${v.ci})`); document.getElementById("flTxt").textContent = `Следим за фургоном ${id}`; }
+  if (id) { const v = D.vans.find(v => v.id === id); document.getElementById("flDot").style.setProperty("--c", `var(--v${v.ci})`); document.getElementById("flTxt").textContent = `Following van ${id}`; }
 }
 function followStep() {
   if (!follow || flying || map.isZooming() || map.isRotating()) return;
@@ -1144,16 +1234,16 @@ function buildRight() {
     <details class="dist card" data-d="${d}"><summary class="gr"><span class="chev"></span><span class="vdot" id="dd-${d}"></span><b class="c3">${d}</b><span class="c45" id="ds-${d}"></span><span class="c6 num" id="dv-${d}"></span></summary>
       ${zs.map(z => `<details class="zd" data-z="${z.i}"><summary class="gr" data-z="${z.i}"><span class="chev"></span><span class="vdot" id="zd-${z.i}"></span><span class="c3">${z.name}</span><span class="c45" id="zs-${z.i}"></span><span class="c6 num" id="zv-${z.i}"></span></summary><div class="sl" id="zsl-${z.i}"></div></details>`).join("")}
     </details>`).join("");
-  document.getElementById("zCnt").textContent = `${D.zones.length} в ${Object.keys(by).length} районах`;
-  // раскрыли улицу — летим к ней; свернули — просто сворачиваем
+  document.getElementById("zCnt").textContent = `${D.zones.length} in ${Object.keys(by).length} districts`;
+  // opening a street flies to it; closing just closes it
   document.querySelectorAll(".zd > summary").forEach(el => el.onclick = () => { if (!el.parentElement.open) setTimeout(() => focusZone(+el.dataset.z), 0); });
-  // раскрыли район в списке — показываем его на карте
+  // opening a district in the list shows it on the map
   document.querySelectorAll(".dist > summary").forEach(el => el.onclick = () => {
     const d = el.parentElement.dataset.d;
     if (!el.parentElement.open) setTimeout(() => focusDistrict(d, D.zones.filter(z => z.district === d)), 0);
   });
   document.getElementById("rVans").innerHTML = D.vans.map(v => `<details class="vd card" data-v="${v.id}"><summary class="gr" data-v="${v.id}"><span class="chev"></span><span class="vdot" style="--c:var(--v${v.ci})"></span>
-    <span class="c35"><b>${v.id}</b><span class="fl">● следим</span><small id="rvs-${v.id}"></small></span><span class="c6 num" id="rvl-${v.id}"></span></summary><div class="sl" id="vsl-${v.id}"></div></details>`).join("");
+    <span class="c35"><b>${v.id}</b><span class="fl">● following</span><small id="rvs-${v.id}"></small></span><span class="c6 num" id="rvl-${v.id}"></span></summary><div class="sl" id="vsl-${v.id}"></div></details>`).join("");
   document.getElementById("vCnt").textContent = D.vans.length;
   document.querySelectorAll("#rVans .vd > summary").forEach(el => el.onclick = () => { if (!el.parentElement.open) focusVan(el.dataset.v); });
   document.getElementById("right").addEventListener("toggle", () => { listSig = {}; updateRight(); }, true);
@@ -1164,7 +1254,7 @@ function buildRight() {
   });
 }
 
-// обновляем только текст, без пересборки разметки: панель не мигает и не теряет наведение
+// update text only, without rebuilding markup: the panel does not flicker or lose hover
 const setTxt = (id, s) => { const el = document.getElementById(id); if (el && el.textContent !== s) el.textContent = s; };
 const setDot = (id, c) => { const el = document.getElementById(id); if (el && el.dataset.c !== c) { el.dataset.c = c; el.style.setProperty("--c", `var(--${c})`); } };
 const zstate = (n, tg) => n > tg ? "surplus" : n < tg ? "deficit" : "ok";
@@ -1174,29 +1264,29 @@ function updateRight() {
     const n = zoneCount(i), st = zstate(n, z.target), s = sum[z.district] ??= { n: 0, tg: 0, need: 0, extra: 0 };
     s.n += n; s.tg += z.target; s.need += Math.max(0, z.target - n); s.extra += Math.max(0, n - z.target);
     setDot("zd-" + i, st); setTxt("zv-" + i, `${n}/${z.target}`);
-    setTxt("zs-" + i, st === "surplus" ? `лишних ${n - z.target}` : st === "deficit" ? `не хватает ${z.target - n}` : "норма");
+    setTxt("zs-" + i, st === "surplus" ? `${n - z.target} extra` : st === "deficit" ? `${z.target - n} short` : "balanced");
   });
   for (const [d, s] of Object.entries(sum)) {
     setDot("dd-" + d, s.need ? "deficit" : s.extra ? "surplus" : "ok");
-    setTxt("ds-" + d, s.need ? `не хватает ${s.need}` : s.extra ? `лишних ${s.extra}` : "норма"); setTxt("dv-" + d, `${s.n}/${s.tg}`);
+    setTxt("ds-" + d, s.need ? `${s.need} short` : s.extra ? `${s.extra} extra` : "balanced"); setTxt("dv-" + d, `${s.n}/${s.tg}`);
   }
   D.vans.forEach(v => { const st = vanState(v); setTxt("rvs-" + v.id, st.status); setTxt("rvl-" + v.id, `${st.load}/${v.cap}`); });
-  // списки самокатов — только в раскрытых районах и фургонах, и только когда состав поменялся
+  // scooter lists only in open districts and vans, and only when the set changed
   const F = fleetAt(), minute = Math.floor(t / 60);
   document.querySelectorAll(".dist[open] .zd[open]").forEach(el => fillList("zsl-" + el.dataset.z, F.zones[el.dataset.z], minute));
-  document.querySelectorAll(".vd[open]").forEach(el => fillList("vsl-" + el.dataset.v, F.vans[el.dataset.v], minute, "в фургоне пусто"));
+  document.querySelectorAll(".vd[open]").forEach(el => fillList("vsl-" + el.dataset.v, F.vans[el.dataset.v], minute, "van is empty"));
 }
 let listSig = {}, openSc = null, selSc = null;
-function fillList(id, list, minute, empty = "самокатов нет") {
+function fillList(id, list, minute, empty = "no scooters") {
   const sig = list.map(s => s.idx).join() + "|" + minute + "|" + openSc + "|" + onDarkMap();
   if (listSig[id] === sig) return;
   listSig[id] = sig;
   document.getElementById(id).innerHTML = list.length ? list.map(scRow).join("") : `<div class="sempty">${empty}</div>`;
 }
 
-// ---------- самокаты: у каждого свой номер и параметры (сгенерированы, детерминированно) ----------
-const MODELS = [{ name: "Модель S", range: 30, kg: 16 }, { name: "Модель M", range: 45, kg: 20 }, { name: "Модель L", range: 65, kg: 25 }];
-const FAULTS = ["не работает тормоз", "прокол колеса", "не закрывается замок", "ошибка контроллера", "люфт руля"];
+// ---------- scooters: each has its own id and stats (generated deterministically) ----------
+const MODELS = [{ name: "Model S", range: 30, kg: 16 }, { name: "Model M", range: 45, kg: 20 }, { name: "Model L", range: 65, kg: 25 }];
+const FAULTS = ["brake failure", "flat tire", "lock will not close", "controller error", "loose handlebar"];
 function rng(seed) { return () => { seed = (seed + 0x6D2B79F5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; }
 function makeFleet() {
   D.sc = [];
@@ -1210,7 +1300,7 @@ function makeFleet() {
       idle: Math.round(Math.pow(r(), 2) * 40), trips: Math.floor(r() * 15), odo: 200 + Math.floor(r() * 3800), service: 1 + Math.floor(r() * 60) });
   } });
 }
-// кто где сейчас: проигрываем события погрузки и выгрузки до момента t
+// who is where now: replay pickup and drop-off events up to time t
 let fleetT = null, fleetC = null;
 function fleetAt() {
   if (fleetT === t) return fleetC;
@@ -1236,17 +1326,17 @@ function scWhere(idx) {
   for (const v of D.vans) if (F.vans[v.id].some(s => s.idx === idx)) return { van: v.id };
   return {};
 }
-// без связи давно — время растёт вместе с часами плана
+// time since last signal grows with the plan clock
 const scAge = s => s.age >= 120 ? s.age + Math.floor(t / 60) : s.age;
-const ageTxt = m => m < 1 ? "сейчас" : m < 60 ? `${m} мин` : `${Math.floor(m / 60)} ч ${m % 60 ? (m % 60) + " мин" : ""}`.trim();
-const ageShort = m => m < 1 ? "сейчас" : m < 60 ? `${m} мин` : m < 1440 ? `${Math.floor(m / 60)} ч` : `${Math.floor(m / 1440)} дн`;
+const ageTxt = m => m < 1 ? "now" : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + " min" : ""}`.trim();
+const ageShort = m => m < 1 ? "now" : m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h` : `${Math.floor(m / 1440)} d`;
 const batC = b => b < 20 ? "red" : b < 40 ? "orange" : "green";
 const sigLvl = m => m <= 5 ? 3 : m <= 60 ? 2 : m < 120 ? 1 : 0;
 function scStatus(s) {
-  if (s.fault) return { name: "сломан", c: "red" };
-  if (scAge(s) >= 120) return { name: "нет связи", c: "label2" };
-  if (s.bat < 20) return { name: "разряжен", c: "orange" };
-  return { name: "в строю", c: "green" };
+  if (s.fault) return { name: "broken", c: "red" };
+  if (scAge(s) >= 120) return { name: "offline", c: "label2" };
+  if (s.bat < 20) return { name: "low battery", c: "orange" };
+  return { name: "in service", c: "green" };
 }
 const batSvg = b => `<svg width="20" height="10" viewBox="0 0 20 10"><rect x=".75" y=".75" width="16.5" height="8.5" rx="2.2" fill="none" stroke="currentColor" stroke-opacity=".5" stroke-width="1.2"/>
   <rect x="18.3" y="3.3" width="1.4" height="3.4" rx=".6" fill="currentColor" fill-opacity=".5"/><rect x="2.3" y="2.3" width="${Math.max(1, 13.4 * b / 100)}" height="5.4" rx="1" fill="var(--${batC(b)})"/></svg>`;
@@ -1255,24 +1345,24 @@ const sigSvg = m => { const l = sigLvl(m), c = l === 3 ? "green" : l === 2 ? "ye
 function scRow(s) {
   const st = scStatus(s), m = scAge(s), open = openSc === s.idx;
   let html = `<div class="sr gr${open ? " open" : ""}" data-s="${s.idx}"><span class="chev"></span><span class="vdot" style="--c:var(--${st.c})"></span>
-    <span class="c3">${s.num}<small>${st.name === "в строю" ? "" : st.name}</small></span>
+    <span class="c3">${s.num}<small>${st.name === "in service" ? "" : st.name}</small></span>
     <span class="c4" style="--c:var(--${batC(s.bat)})">${batSvg(s.bat)}<b class="num">${s.bat}%</b></span>
     <span class="c5">${sigSvg(m)}<span class="num">${ageShort(m)}</span></span></div>`;
   if (open) {
-    const w = scWhere(s.idx), where = w.van ? `в фургоне ${w.van}` : w.zone !== undefined ? D.zones[w.zone].name : "—", p = scPos(s.idx);
+    const w = scWhere(s.idx), where = w.van ? `in van ${w.van}` : w.zone !== undefined ? D.zones[w.zone].name : "—", p = scPos(s.idx);
     html += `<div class="sd">
-      <span>Состояние</span><span${st.c === "red" ? ' class="warn"' : ""}>${st.name}</span>
-      ${s.fault ? `<span>Неисправность</span><span class="warn">${s.fault}</span>` : ""}
-      <span>Где</span><span>${where}</span>
-      <span>Модель</span><span>${s.model.name} · ${s.model.kg} кг</span>
-      <span>Запас хода</span><span>${Math.round(s.model.range * s.bat / 100)} км из ${s.model.range}</span>
-      <span>Последний сигнал</span><span>${ageTxt(m)}${m >= 1 ? " назад" : ""}</span>
-      <span>Простой</span><span>${s.idle ? s.idle + " ч без поездок" : "ездили только что"}</span>
-      <span>Поездок за день</span><span>${s.trips}</span>
-      <span>Пробег</span><span>${s.odo.toLocaleString("ru")} км</span>
-      <span>Обслуживание</span><span>${s.service} дн. назад</span>
-      ${p ? `<span>Координаты</span><span class="num">${p[1].toFixed(5)}, ${p[0].toFixed(5)}</span>` : ""}
-      <button data-fly="${s.idx}">Показать на карте</button></div>`;
+      <span>Status</span><span${st.c === "red" ? ' class="warn"' : ""}>${st.name}</span>
+      ${s.fault ? `<span>Fault</span><span class="warn">${s.fault}</span>` : ""}
+      <span>Location</span><span>${where}</span>
+      <span>Model</span><span>${s.model.name} · ${s.model.kg} kg</span>
+      <span>Range</span><span>${Math.round(s.model.range * s.bat / 100)} of ${s.model.range} km</span>
+      <span>Last signal</span><span>${ageTxt(m)}${m >= 1 ? " ago" : ""}</span>
+      <span>Idle</span><span>${s.idle ? s.idle + " h without rides" : "just ridden"}</span>
+      <span>Rides today</span><span>${s.trips}</span>
+      <span>Odometer</span><span>${s.odo.toLocaleString("en")} km</span>
+      <span>Last service</span><span>${s.service} d ago</span>
+      ${p ? `<span>Coordinates</span><span class="num">${p[1].toFixed(5)}, ${p[0].toFixed(5)}</span>` : ""}
+      <button data-fly="${s.idx}">Show on map</button></div>`;
   }
   return html;
 }
@@ -1290,12 +1380,12 @@ function focusScooter(idx, flyOnly) {
   const p = scPos(idx); if (p) fly(p, 18);
 }
 
-// ---------- слои ----------
+// ---------- layers ----------
 function layers() {
   const P = pal(), I = ink(), dk = onDarkMap(), zoom = map.getZoom();
   const zones = D.zones.map((z, i) => ({ ...z, count: zoneCount(i) })), marks = clusterZones(zones);
   const zc = d => d.count > d.target ? P.surplus : d.count < d.target ? P.deficit : P.ok;
-  // цвет самоката = заряд: красный <20%, оранжевый <40%, зелёный
+  // scooter color = battery: red <20%, orange <40%, otherwise green
   const batRGB = b => b < 20 ? P.danger : b < 40 ? P.surplus : P.ok;
   const scooters = [], F = fleetAt();
   zones.forEach((z, zi) => F.zones[zi].forEach((sc, k) =>
@@ -1317,12 +1407,12 @@ function layers() {
       getWidth: d => d.cls === "major" ? 3.2 : d.cls === "medium" ? 2.4 : 1.6, widthUnits: "pixels", capRounded: true,
       updateTriggers: { getColor: [si, dk] } }));
   }
-  // зоны осадков: растр по сетке прогноза, растянутый на рамку города
+  // precipitation zones: forecast-grid raster stretched over the city bounds
   if (view.wx !== "clear" && (view.wx !== "fc" || W)) L.push(new deck.BitmapLayer({ id: "wx-zones", image: wxRaster(wxHour(), dk), bounds: WX_BOUNDS,
     textureParameters: { minFilter: "linear", magFilter: "linear" } }),
     new deck.LineLayer({ id: "wx-edge", data: wxLines, getSourcePosition: d => d.s, getTargetPosition: d => d.t,
       getColor: d => [...WX_COL[d.k], dk ? 230 : 210], getWidth: 1.5, widthUnits: "pixels", updateTriggers: { getColor: dk } }));
-  // граница выбранного района: мягкий ореол + чёткая линия + лёгкая заливка (только у района, к которому перелетели)
+  // selected district border: soft halo + crisp line + light fill (only the district we flew to)
   const dShape = selDist && D.district_shapes?.[selDist];
   if (dShape) {
     const ln = dk ? [255, 255, 255] : [28, 28, 34], data = dShape.map(r => ({ r }));
@@ -1357,7 +1447,7 @@ function layers() {
     new deck.IconLayer({ id: "zone-pin", parameters: { depthCompare: "always", depthWriteEnabled: false }, data: marks, getPosition: d => d.pos, getIcon: d => d.cluster ? clusterIcon(zc(d), d.members.length) : zoneIcon(zc(d)),
       getSize: d => d.cluster ? 40 : 34, sizeUnits: "pixels", loadOptions: IMG_OPTS, pickable: true, updateTriggers: { getIcon: [t, dk, marks.length], getSize: marks.length } }),
     new deck.TextLayer({ id: "labels", parameters: { depthCompare: "always", depthWriteEnabled: false }, data: marks, getPosition: d => d.pos, getText: d => d.cluster
-        ? `${d.district} · ${d.members.length} ${plural(d.members.length, "зона", "зоны", "зон")}  ${d.count}/${d.target}` : `${d.name}  ${d.count}/${d.target}`,
+        ? `${d.district} · ${d.members.length} ${d.members.length === 1 ? "zone" : "zones"}  ${d.count}/${d.target}` : `${d.name}  ${d.count}/${d.target}`,
       getSize: 12, getColor: I.text, characterSet: "auto",
       fontFamily: "-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif", fontWeight: 600,
       getPixelOffset: d => [0, d.cluster ? -54 : -48],
@@ -1386,7 +1476,7 @@ function layers() {
       getIcon: d => vanBadge(d.c, d.id, d.load), getSize: 82, sizeUnits: "pixels", loadOptions: IMG_OPTS, pickable: true,
       updateTriggers: { getPosition: t, getIcon: [t, dk] } }),
   );
-  // значки и подписи — поверх всех линий (маршруты, перекрытия, объезд): переносим их в конец в этом порядке
+  // markers and labels go above all lines (routes, closures, detour): move them to the end in this order
   const TOP = ["sel", "scooters", "scooter-icons", "sel-sc", "zone-pin", "labels", "closure-mark", "block-mark", "van"];
   const rank = l => TOP.indexOf(l.id);
   return [...L.filter(l => rank(l) < 0), ...L.filter(l => rank(l) >= 0).sort((a, b) => rank(a) - rank(b))];
@@ -1414,7 +1504,7 @@ function updateUI() {
       logged.add(i);
       const v = D.vans.find(x => x.id === e.van), up = e.action === "pickup";
       addLog(e.t_arr, up ? "up" : "down",
-        `<b style="color:var(--v${v.ci})">${e.van}</b> ${up ? "забрал" : "выгрузил"} ${e.qty} · ${D.zones[e.zone].name}`,
+        `<b style="color:var(--v${v.ci})">${e.van}</b> ${up ? "picked up" : "dropped off"} ${e.qty} · ${D.zones[e.zone].name}`,
         up ? "var(--orange)" : "var(--green)");
     }
   });
@@ -1425,7 +1515,7 @@ function updateUI() {
   D.vans.forEach(v => {
     const s = vanState(v), km = kmAt(v.trip, t);
     kmAll += km;
-    document.getElementById("km-" + v.id).textContent = `${fmtKm(km)} км`;
+    document.getElementById("km-" + v.id).textContent = `${fmtKm(km)} km`;
     const p = posAt(v.trip, t), w = wxAt(p[0], p[1], wxHour());
     document.getElementById("st-" + v.id).textContent = s.status + (w.kind ? ` · ${WXK[w.kind].name} −${Math.round((1 - WXK[w.kind].k) * 100)}%` : "");
     document.getElementById("lt-" + v.id).textContent = `${s.load}/${v.cap}`;
@@ -1433,21 +1523,21 @@ function updateUI() {
   });
   applyWeather();
   updateRight();
-  document.getElementById("km").innerHTML = `${fmtKm(kmAll)} <small>/ ${fmtKm(D.metrics.distance_km)} км</small>`;
+  document.getElementById("km").innerHTML = `${fmtKm(kmAll)} <small>/ ${fmtKm(D.metrics.distance_km)} km</small>`;
   const shut = D.closures.filter(c => t >= c.t);
   if (shut.length && !logged.has("cl" + shut.length)) {
     D.closures.forEach((c, i) => { if (t >= c.t && !logged.has("c" + i)) { logged.add("c" + i);
-      addLog(c.t, "alert", `<b>${c.street}</b> перекрыта (событие сценария)`, "var(--red)"); } });
+      addLog(c.t, "alert", `<b>${c.street}</b> closed (scenario event)`, "var(--red)"); } });
     logged.add("cl" + shut.length);
-    document.getElementById("rInc").innerHTML = shut.map((c, i) => `<div class="gr" data-cl="${i}"><span></span><span class="vdot" style="--c:var(--red)"></span><span class="c35"><b>${c.street}</b> <small style="color:var(--label2)">перекрыта</small></span><span class="c6 num" style="font-weight:500;color:var(--label2)">${fmtClock(D.start_clock + c.t)}</span></div>`).join("");
+    document.getElementById("rInc").innerHTML = shut.map((c, i) => `<div class="gr" data-cl="${i}"><span></span><span class="vdot" style="--c:var(--red)"></span><span class="c35"><b>${c.street}</b> <small style="color:var(--label2)">closed</small></span><span class="c6 num" style="font-weight:500;color:var(--label2)">${fmtClock(D.start_clock + c.t)}</span></div>`).join("");
     document.getElementById("incCnt").textContent = shut.length;
     document.querySelectorAll("#rInc [data-cl]").forEach(el => el.onclick = () => fly(shut[+el.dataset.cl].coords[0], 15.5));
   }
   if (D.block && t >= D.block.t && !logged.has("block")) {
     logged.add("block");
-    const msg = `<b>${D.block.street}</b> перекрыта. ${D.block.van} перестроил маршрут, объезд +${Math.round(D.block.delay)} с, +${fmtKm(D.block.extra_m / 1000)} км`;
+    const msg = `<b>${D.block.street}</b> is closed. ${D.block.van} rerouted, detour +${Math.round(D.block.delay)} s, +${fmtKm(D.block.extra_m / 1000)} km`;
     addLog(D.block.t, "alert", msg, "var(--red)");
-    document.getElementById("rInc").innerHTML = `<div class="gr" id="incBlock"><span></span><span class="vdot" style="--c:var(--red)"></span><span class="c35" style="white-space:normal"><b>${D.block.street}</b><br><small style="color:var(--label2)">перекрыта · ${D.block.van} в объезд +${fmtKm(D.block.extra_m / 1000)} км</small></span><span class="c6 num" style="font-weight:500;color:var(--label2)">${fmtClock(D.start_clock + D.block.t)}</span></div>`;
+    document.getElementById("rInc").innerHTML = `<div class="gr" id="incBlock"><span></span><span class="vdot" style="--c:var(--red)"></span><span class="c35" style="white-space:normal"><b>${D.block.street}</b><br><small style="color:var(--label2)">closed · ${D.block.van} detours +${fmtKm(D.block.extra_m / 1000)} km</small></span><span class="c6 num" style="font-weight:500;color:var(--label2)">${fmtClock(D.start_clock + D.block.t)}</span></div>`;
     document.getElementById("incCnt").textContent = 1;
     document.getElementById("incBlock").onclick = () => fly(D.block.coords[Math.floor(D.block.coords.length / 2)], 15);
     if (!toastShown) {
@@ -1460,31 +1550,31 @@ function updateUI() {
 }
 let lastDraw = 0, lastSave = 0;
 function loop(now) {
-  // 30 кадров/с: стеклянные панели пересчитывают размытие на каждый кадр карты, 60 к/с — вдвое дороже
+  // 30 fps: glass panels recompute blur on every map frame, 60 fps would cost twice as much
   if (now - lastDraw < 32) { requestAnimationFrame(loop); return; }
   lastDraw = now;
   const dt = Math.min(0.1, (now - lastFrame) / 1000);
   lastFrame = now;
   if (playing) t = Math.min(endT, t + dt * speed);
   document.body.classList.toggle("playing", playing && t < endT);
-  // перерисовываем только если что-то поменялось: время, вид или тема
+  // redraw only when something changed: time, view or theme
   const z = map.getZoom(), key = t + "|" + JSON.stringify(view) + document.body.className + Math.round(z * 4) + "|" + selZone + "|" + selSc;
   if (key !== lastKey) { lastKey = key; overlay.setProps({ layers: layers() }); updateUI(); }
   followStep();
   if (now - lastSave > 1000) { lastSave = now; saveState(); }
   requestAnimationFrame(loop);
 }
-// ---------- сценарий бенчмарка: выбор из набора, загрузка Case JSON, сравнение с greedy ----------
+// ---------- benchmark scenario: pick from the set, upload Case JSON, compare with greedy ----------
 function benchFail(msg) { console.warn(msg); }
-// сценарий бенчмарка на карте Казани (?case=<id>): только подписи; выбор сценария и сравнение — на bench.html
+// benchmark scenario on the Kazan map (?case=<id>): labels only; picking and comparing live on bench.html
 function benchInit() {
   if (!D.bench) return;
-  const B = D.bench, per = { morning: "утро", daytime: "день", evening: "вечер", night: "ночь" }[B.period] || B.period;
-  document.querySelector(".clockrow .slot").innerHTML = `${ic(B.period === "night" ? "moon" : "sun")}${per[0].toUpperCase() + per.slice(1)} · срок ${B.deadline_minutes} мин`;
-  document.querySelector("#side h1 .pill").textContent = "бенчмарк";
+  const B = D.bench, per = { morning: "morning", daytime: "daytime", evening: "evening", night: "night" }[B.period] || B.period;
+  document.querySelector(".clockrow .slot").innerHTML = `${ic(B.period === "night" ? "moon" : "sun")}${per[0].toUpperCase() + per.slice(1)} · deadline ${B.deadline_minutes} min`;
+  document.querySelector("#side h1 .pill").textContent = "benchmark";
   const l = document.getElementById("benchLink");
   l.href = CASE && CASE !== "upload" ? `bench.html?case=${encodeURIComponent(CASE)}` : "bench.html";
-  l.querySelector(".t2").textContent = `${B.id}: ${B.ours.distance_km.toFixed(2)} км против ${B.greedy.distance_km.toFixed(2)} у greedy`;
+  l.querySelector(".t2").textContent = `${B.id}: ${B.ours.distance_km.toFixed(2)} km vs ${B.greedy.distance_km.toFixed(2)} for greedy`;
 }
 function resetTo(time) {
   t = time; logged = new Set(); nLog = 0; toastShown = time >= (D.block?.t ?? Infinity);
@@ -1493,7 +1583,7 @@ function resetTo(time) {
   document.getElementById("rInc").innerHTML = ""; document.getElementById("incCnt").textContent = "";
 }
 const playBtn = document.getElementById("play");
-playBtn.onclick = () => { playing = !playing; playBtn.innerHTML = ic(playing ? "pause" : "play"); playBtn.setAttribute("aria-label", playing ? "Пауза" : "Играть"); };
+playBtn.onclick = () => { playing = !playing; playBtn.innerHTML = ic(playing ? "pause" : "play"); playBtn.setAttribute("aria-label", playing ? "Pause" : "Play"); };
 document.getElementById("reset").onclick = () => resetTo(0);
 document.getElementById("scrub").oninput = e => resetTo((e.target.value / 1000) * endT);
 document.querySelectorAll(".spd button").forEach(b => b.onclick = () => {
