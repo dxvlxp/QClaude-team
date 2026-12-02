@@ -2,6 +2,7 @@
 import argparse
 from collections import defaultdict
 import contextvars
+from functools import lru_cache
 import json
 import math
 from pathlib import Path
@@ -65,6 +66,7 @@ def grid(settings):
     return nodes, edges, [], None, {}
 
 
+@lru_cache(maxsize=8)
 def city_graph(city):
     """Road graph from the map's own street file (mockup/cities/<city>.json), no OSMnx needed.
 
@@ -365,6 +367,7 @@ def create(spec):
     rng = random.Random(seed)
     city = spec.get("city")
     nodes, raw, points, center, shape = city_graph(slug(city)) if city else grid(spec.get("grid", {}))
+    nodes = [dict(n) for n in nodes]      # city_graph is cached: the case gets its own node dicts
     total = spec.get("scooters", {}).get("total", 180)
     lo, hi = EDITOR_SCOOTERS if mode == "map" else (150, 200)
     if type(total) is not int or not lo <= total <= hi:
@@ -485,6 +488,14 @@ def create(spec):
                   "shape": {eid: line for eid, line in shape.items() if eid in kept}}
 
 
+def road_shapes(case):
+    """Street shapes of a saved city scenario's roads, for drawing routes along the streets."""
+    if not case.get("city"):
+        return {}
+    shape = city_graph(case["city"])[4]
+    return {e["id"]: shape[e["id"]] for e in case["edges"] if e["id"] in shape}
+
+
 def validate_editor(case):
     """The course checks (benchmarks_v2.benchmark.validate_case) with the editor's limits on scooters and vans."""
     lo, hi = EDITOR_SCOOTERS
@@ -528,7 +539,8 @@ def solve(case):
     from planner import bench
     for module in (benchmark, bench.B):
         _editor_aware(module)
-    token = _EDITOR.set(not case.get("custom"))     # "custom" cases are made in benchmark mode under the course rules
+    # editor scenarios are the ones on a real city (course cases have no "city"); "custom" ones keep the course rules
+    token = _EDITOR.set(bool(case.get("city")) and not case.get("custom"))
     try:
         return bench.solve(case)
     finally:

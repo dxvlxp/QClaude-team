@@ -19,6 +19,7 @@ from functools import lru_cache
 from html import escape
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
+import re
 import math
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -27,16 +28,18 @@ from planner import bench
 from scenarios import generate as scenarios
 
 CUSTOM = scenarios.ROOT / 'scenarios' / 'benchmarks'
-SAVED = scenarios.ROOT / 'scenarios' / 'saved'
+SAVED = scenarios.ROOT / 'scenarios' / 'saved'          # made in the editor, local only (gitignored)
+LIBRARY = scenarios.ROOT / 'scenarios' / 'library'      # editor scenarios kept in the repo
 
 
 def scenario_files(folder):
-    return sorted(p for p in folder.glob('*.json') if not p.name.endswith('.spec.json'))
+    """Case files only: next to each case lie <id>.spec.json (editor settings) and <id>.map.json (map data)."""
+    return sorted(p for p in folder.glob('*.json') if not p.name.endswith(('.spec.json', '.map.json')))
 
 
 def case_path(case_id):
     scenarios.slug(case_id)
-    for folder in (CUSTOM, SAVED, CASES):
+    for folder in (CUSTOM, SAVED, LIBRARY, CASES):
         path = folder / f'{case_id}.json'
         if path.is_file():
             return path
@@ -181,7 +184,8 @@ def view(case, out, *, geographic=False, shape=None):
     edges = {e["id"]: e for e in case["edges"]}
     starts = {t["id"]: t["start_node_id"] for t in case["trucks"]}
     vans = []
-    for i, r in enumerate(sorted(res["routes"], key=lambda r: r["truck_id"])):
+    natural = lambda r: [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", r["truck_id"])]   # v2 before v10
+    for i, r in enumerate(sorted(res["routes"], key=natural)):
         tid = r["truck_id"]
         p0 = pos[starts[tid]]
         trip, m = [[p0[0], p0[1], 0.0, 0.0]], 0.0
@@ -263,7 +267,52 @@ def solved(case_id):
     """Solve a case from the set once; both pages reuse the result."""
     path = case_path(case_id)
     case = bench.B.read_json(path)
-    return case, bench.solve(case)
+    return case, scenarios.solve(case)      # editor scenarios with their own limits, everything else by the course rules
+
+
+def city_scenarios(city):
+    """Saved editor scenarios of a city for the map's "City scenario" list: local ones first, then the repo library."""
+    out, seen = [], set()
+    for folder, source in ((SAVED, "saved"), (LIBRARY, "library")):
+        for path in scenario_files(folder):
+            spec_path = path.with_suffix(".spec.json")
+            if path.stem in seen or not spec_path.is_file():
+                continue
+            spec = scenarios.read(spec_path)
+            if spec.get("city") == city:
+                seen.add(path.stem)
+                out.append({"id": path.stem, "name": spec.get("name") or path.stem, "source": source,
+                            "saved": path.stat().st_mtime})
+    return out
+
+
+def scenario_map(path):
+    """Map data for a saved scenario, in the city-file shape the main map reads; stored when it was solved."""
+    stored = path.with_name(path.stem + ".map.json")
+    if stored.is_file():
+        return scenarios.read(stored)
+    case, out = solved(path.stem)
+    data = map_data(case, out, scenarios.read(path.with_suffix(".spec.json")) if path.with_suffix(".spec.json").is_file() else {})
+    if path.parent == SAVED:
+        scenarios.write(stored, data)
+    return data
+
+
+def map_data(case, out, spec, shape=None):
+    """view() plus what a city scenario carries on the main map: its name, weather and city."""
+    data = view(case, out, shape=shape if shape is not None else scenarios.road_shapes(case))
+    weather = spec.get("weather", {})
+    data["scenario"] = {"name": case.get("name") or case["id"], "id": case["id"],
+                        "weather": weather.get("preset", "clear") if weather.get("mode") == "preset" else "clear"}
+    city_file = WEB / "cities" / f"{case.get('city')}.json"
+    if city_file.is_file():
+        city = json.loads(city_file.read_text(encoding="utf-8"))
+        data["city"] = city["city"]
+        # streets closed from minute 0 are left out of the case; the map still shows them as closed from the start
+        names = {c["street"] for c in spec.get("closures", []) if c.get("at_minute") == 0 and c.get("street")}
+        data["closures"] = [{"t": 0, "street": st["name"], "coords": st["path"]}
+                            for st in city["streets"] if st["name"] in names] + data["closures"]
+    return data
 
 
 def solve_known(case_id):
@@ -360,14 +409,20 @@ class Handler(SimpleHTTPRequestHandler):
         if url.path == "/api/scenarios":
             return self._json(200, [{"id": p.stem, "custom": folder == CUSTOM}
                                     for folder in (SAVED, CUSTOM) for p in scenario_files(folder)])
-        if url.path == "/api/scenario":
+        if url.path == "/api/city-scenarios":
+            return self._json(200, city_scenarios(parse_qs(url.query).get("city", [""])[0]))
+        if url.path in ("/api/scenario", "/api/scenario-map"):
+            # /api/scenario: settings and map data (editor); /api/scenario-map: map data only (main map)
             try:
                 path = case_path(parse_qs(url.query).get("id", [""])[0])
-                if path.parent not in (SAVED, CUSTOM):
+                if path.parent not in (SAVED, LIBRARY, CUSTOM):
                     raise FileNotFoundError(path.stem)
-                case, out = solved(path.stem)
-                return self._json(200, {"case": case, "map": view(case, out), "solution": out["solution"],
-                                        "spec": scenarios.read(path.with_suffix(".spec.json"))})
+                data = scenario_map(path) if path.parent != CUSTOM else None
+                if url.path == "/api/scenario-map":
+                    return self._json(200, data) if data else self._json(404, {"error": "Not a city scenario"})
+                spec_path = path.with_suffix(".spec.json")
+                return self._json(200, {"id": path.stem, "source": "library" if path.parent == LIBRARY else "saved",
+                                        "spec": scenarios.read(spec_path) if spec_path.is_file() else None, "map": data})
             except (ValueError, FileNotFoundError):
                 return self._json(404, {"error": "Scenario not found"})
         if url.path == "/api/cases":
@@ -414,14 +469,37 @@ class Handler(SimpleHTTPRequestHandler):
                 path = folder / (generated["id"] + ".json")
                 scenarios.write(path.with_suffix(".spec.json"), case)
                 scenarios.write(path, generated)
+                data = map_data(generated, out, case, shape)
+                if folder == SAVED:
+                    scenarios.write(path.with_name(path.stem + ".map.json"), data)
                 solved.cache_clear()
-                return self._json(200, {"case": generated, "map": view(generated, out, shape=shape),
+                return self._json(200, {"case": generated, "map": data,
                                         "solution": out["solution"], "report": report})
             return self._json(200, solve_view(case) if route == "/api/solve" else bench_upload(case))
         except scenarios.ScenarioError as e:
             return self._json(400, {"error": str(e), "problem": e.payload()})
         except (ValueError, KeyError, TypeError) as e:
             return self._json(400, {"error": f"invalid scenario: {e}"})
+
+    def do_DELETE(self):
+        """Delete a scenario saved by the editor (scenarios/saved only; the repo library is not touched)."""
+        url = urlparse(self.path)
+        if url.path != "/api/scenario":
+            return self._json(404, {"error": "not found"})
+        try:
+            cid = parse_qs(url.query).get("id", [""])[0]
+            scenarios.slug(cid)
+        except ValueError:
+            return self._json(400, {"error": "Invalid scenario id"})
+        files = [SAVED / f"{cid}{ext}" for ext in (".json", ".spec.json", ".map.json")]
+        if not files[0].is_file():
+            in_library = (LIBRARY / f"{cid}.json").is_file()
+            return self._json(403 if in_library else 404, {"error": "Scenarios in the repo library are deleted in git, not here"
+                                                           if in_library else "Scenario not found"})
+        for f in files:
+            f.unlink(missing_ok=True)
+        solved.cache_clear()
+        return self._json(200, {"deleted": cid})
 
     def log_message(self, fmt, *args):
         if args and "/api/" in str(args[0]):

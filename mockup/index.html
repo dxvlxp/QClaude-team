@@ -621,8 +621,12 @@ const UPLOAD = "qclaude-upload-view";
 let CITIES = [], CITY_SCENARIOS = [];
 const cityData = () => fetch("cities/index.json").then(r => r.ok ? r.json() : []).catch(() => [])
   .then(list => { CITIES = list; const c = list.find(x => x.slug === CITY) || list.find(x => x.slug === "kazan");
-    return fetch("cities/scenarios/index.json").then(r => r.ok ? r.json() : {}).catch(() => ({})).then(index => {
-      CITY_SCENARIOS = index[c?.slug] || [];
+    // presets from the repo, plus scenarios made in the editor (server.py; none when the page is served without it)
+    return Promise.all([
+      fetch("cities/scenarios/index.json").then(r => r.ok ? r.json() : {}).catch(() => ({})),
+      fetch(`/api/city-scenarios?city=${encodeURIComponent(c?.slug ?? "")}`).then(r => r.ok ? r.json() : []).catch(() => []),
+    ]).then(([index, saved]) => {
+      CITY_SCENARIOS = [...(index[c?.slug] || []), ...saved.map(x => ({ ...x, own: true, file: `/api/scenario-map?id=${encodeURIComponent(x.id)}` }))];
       const scenario = CITY_SCENARIOS.find(item => item.id === SCENARIO);
       return fetch(scenario?.file || c?.file || "data.json").then(r => {
         if (!r.ok) throw new Error("Could not load city scenario");
@@ -658,13 +662,24 @@ function prepData() {
   }
   D.vans.forEach((v, i) => v.ci = i % 8);
   D.zones.forEach((z, i) => { z.i = i; z.district = z.district ?? districtOf(z.name); });
-  D.closures = D.closures || [];
+  // the pieces of one street closing at one minute are one closure: one mark, one line in Incidents and the log
+  const groups = new Map();
+  for (const c of D.closures || []) {
+    const k = `${c.street}@${c.t}`;
+    if (!groups.has(k)) groups.set(k, { t: c.t, street: c.street, paths: [] });
+    groups.get(k).paths.push(...(c.paths || [c.coords]));
+  }
+  D.closures = [...groups.values()].map(g => {
+    const long = g.paths.reduce((a, b) => b.length > a.length ? b : a), n = long.length;
+    const mid = n > 2 ? long[n >> 1] : [(long[0][0] + long[n - 1][0]) / 2, (long[0][1] + long[n - 1][1]) / 2];
+    return { ...g, mid };
+  });
   makeFleet();
   buildRight();
   endT = Math.max(...D.vans.map(v => v.end)) + 20;
   document.getElementById("mk").innerHTML = fmtDur(D.metrics.makespan);
   applyWeather();
-  document.getElementById("sub").textContent = D.bench ? `QClaude · ${D.bench.id} · ${D.metrics.scooters} scooters · ${D.vans.length} vans`
+  document.getElementById("sub").textContent = D.bench && !D.city ? `QClaude · ${D.bench.id} · ${D.metrics.scooters} scooters · ${D.vans.length} vans`
     : `QClaude · ${D.city?.name ?? "Kazan"} · ${D.metrics.scooters} scooters · ${D.zones.length} zones · ${D.vans.length} vans`;
   cityInit();
   scenarioInit();
@@ -711,10 +726,12 @@ const storeKey = () => "qclaude-mockup-state-v1" + (CASE ? ":" + CASE : ":city:"
 let STORE = storeKey();
 function scenarioInit() {
   document.getElementById("scenarioFooter").hidden = true;
-  if (CASE || !CITY_SCENARIOS.length) return;
+  if (CASE) return;
   const select = document.getElementById("scenarioSel");
-  select.replaceChildren(new Option("Default city demo", ""),
-    ...CITY_SCENARIOS.map(item => new Option(item.name, item.id)));
+  const presets = CITY_SCENARIOS.filter(x => !x.own), own = CITY_SCENARIOS.filter(x => x.own);
+  const group = (label, list) => { const g = document.createElement("optgroup"); g.label = label; g.append(...list.map(x => new Option(x.name, x.id))); return g; };
+  select.replaceChildren(new Option("Default city demo", ""), ...presets.map(x => new Option(x.name, x.id)),
+    ...(own.length ? [group("Your scenarios", own)] : []));
   select.value = D.scenario ? SCENARIO : "";
   select.onchange = () => {
     if (map) { switchData(CITY, select.value || null); return; }
@@ -754,7 +771,11 @@ function carryView() {
     cam: { center: [c.lng, c.lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() } })); } catch (e) {}
 }
 // Editor: opens the scenario editor for the current city with the same view and camera
-document.querySelector(".edbtn").onclick = e => { e.preventDefault(); carryView(); location.href = "scenario.html?city=" + encodeURIComponent(CITY); };
+document.querySelector(".edbtn").onclick = e => {
+  e.preventDefault(); carryView();
+  const own = CITY_SCENARIOS.find(x => x.own && x.id === SCENARIO);    // your own scenario opens in the editor as it is
+  location.href = "scenario.html?city=" + encodeURIComponent(CITY) + (own ? "&edit=" + encodeURIComponent(own.id) : "");
+};
 // the map look (2D/3D, basemap, theme, graph) is shared by the map and the editor and survives a reload
 const VIEWKEY = "qclaude-view", LOOK = ["dim", "base", "theme", "graph"];
 const saveLook = () => { try { localStorage.setItem(VIEWKEY, JSON.stringify(Object.fromEntries(LOOK.map(k => [k, view[k]])))); } catch (e) {} };
@@ -1504,9 +1525,9 @@ function layers() {
   );
   const shut = D.closures.filter(c => t >= c.t);
   if (shut.length) L.push(
-    new deck.PathLayer({ id: "closures", data: shut, getPath: d => d.coords, getColor: [...P.danger, 255], widthMinPixels: 6, capRounded: true }),
+    new deck.PathLayer({ id: "closures", data: shut.flatMap(c => c.paths), getPath: d => d, getColor: [...P.danger, 255], widthMinPixels: 6, capRounded: true }),
     new deck.IconLayer({ id: "closure-mark", parameters: { depthCompare: "always", depthWriteEnabled: false }, data: shut,
-      getPosition: d => [(d.coords[0][0] + d.coords[1][0]) / 2, (d.coords[0][1] + d.coords[1][1]) / 2],
+      getPosition: d => d.mid,
       getIcon: () => blockIcon(P.danger), getSize: 32, loadOptions: IMG_OPTS, sizeUnits: "pixels", updateTriggers: { getIcon: dk } }),
   );
   if (blocked) L.push(
@@ -1576,7 +1597,7 @@ function updateUI() {
     logged.add("cl" + shut.length);
     document.getElementById("rInc").innerHTML = shut.map((c, i) => `<div class="gr" data-cl="${i}"><span></span><span class="vdot" style="--c:var(--red)"></span><span class="c35"><b>${c.street}</b> <small style="color:var(--label2)">closed</small></span><span class="c6 num" style="font-weight:500;color:var(--label2)">${fmtClock(D.start_clock + c.t)}</span></div>`).join("");
     document.getElementById("incCnt").textContent = shut.length;
-    document.querySelectorAll("#rInc [data-cl]").forEach(el => el.onclick = () => fly(shut[+el.dataset.cl].coords[0], 15.5));
+    document.querySelectorAll("#rInc [data-cl]").forEach(el => el.onclick = () => fly(shut[+el.dataset.cl].mid, 15.5));
   }
   if (D.block && t >= D.block.t && !logged.has("block")) {
     logged.add("block");

@@ -138,6 +138,16 @@
   .problem .pd.hint { color: var(--label); }
   .problem .qc-btn { align-self: flex-start; margin-left: 26px; font-size: 12px; padding: 7px 12px; }
 
+  /* saved scenarios of the city */
+  .srow { display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 12px; border-top: .5px solid var(--sep); }
+  .srow:first-child { border-top: 0; }
+  .srow.on { background: color-mix(in srgb, var(--blue) 10%, transparent); }
+  .srow .grow { flex: 1; min-width: 0; }
+  .srow b { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .srow small { font-size: 11.5px; color: var(--label2); }
+  .srow .qc-btn { font-size: 12px; padding: 6px 10px; flex: none; }
+  #rOpen { align-self: flex-start; font-size: 12px; padding: 7px 12px; }
+
   /* result of the last solve */
   #result { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; transition: opacity .2s; }
   #result.stale { opacity: .5; }
@@ -208,6 +218,9 @@
       <div class="qc-row"><label for="city">City</label><select id="city" class="field"></select></div>
       <div class="qc-row"><label for="name">Name</label><input id="name" class="field" type="text" maxlength="48" placeholder="Evening concert" /></div>
     </div>
+
+    <div class="qc-sect" id="savedSect" hidden>Saved scenarios</div>
+    <div class="qc-card" id="savedCard" hidden></div>
 
     <div class="qc-sect">Time</div>
     <div class="qc-card">
@@ -280,6 +293,7 @@
       <div class="tiles"><div><b id="rKm"></b><span>km driven</span></div><div><b id="rTime"></b><span id="rTimeL">all vans done</span></div><div><b id="rGreedy"></b><span>vs greedy</span></div></div>
       <div class="rvans" id="rVans"></div>
       <div class="rnote" id="rNote"></div>
+      <button class="qc-btn" id="rOpen" hidden>Open on map</button>
     </div>
     <button class="primary" id="generate" disabled>Generate and solve</button>
     <div id="status"></div>
@@ -533,9 +547,9 @@ async function showCity(fly) {
 }
 $("city").onchange = e => {
   city = e.target.value; S = loadDraft(city);
-  result = null; lastError = null; renderResult(); drawResult();
+  result = null; lastError = null; editing = null; renderResult(); drawResult();
   history.replaceState(null, "", "?city=" + encodeURIComponent(city));
-  render(); showCity(true);
+  render(); showCity(true); loadSaved();
 };
 
 // ---------- zones, van starts and closures placed on the map ----------
@@ -754,7 +768,7 @@ $("generate").onclick = async () => {
   busy = false;
   $("generate").classList.remove("busy"); $("generate").textContent = "Generate and solve";
   renderResult(); drawResult(); refresh();
-  if (result && !lastError) fitResult();
+  if (result && !lastError) { fitResult(); editing = result.id; loadSaved(); }
   else if (lastError?.focus) showOnMap(lastError.focus);
 };
 
@@ -823,7 +837,8 @@ function renderResult() {
     return el;
   }));
   $("rNote").textContent = result.failed ? "Not saved: the plan is not complete" :
-    `Saved as ${result.id} · ${m.metrics.moved} scooters moved · solved in ${result.seconds.toFixed(1)} s`;
+    `Saved as ${result.id} · ${m.metrics.moved} scooters moved` + (result.seconds ? ` · solved in ${result.seconds.toFixed(1)} s` : "");
+  $("rOpen").hidden = !!result.failed || !result.id;
 }
 // routes: one colored line per van, the zones and starts the generator picked (when they were not placed by hand)
 function drawResult() {
@@ -854,6 +869,78 @@ function fitResult() {
   map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: PAD(), maxZoom: 15, duration: 900, pitch: map.getPitch(), bearing: map.getBearing() });
 }
 
+// ---------- saved scenarios of the city: scenarios/saved (this computer) and scenarios/library (the repo) ----------
+let SAVED_LIST = [], editing = null;    // editing: id of the saved scenario now in the editor
+async function loadSaved() {
+  const asked = city;
+  const list = await fetch(`/api/city-scenarios?city=${encodeURIComponent(city)}`).then(r => r.ok ? r.json() : []).catch(() => []);
+  if (asked !== city) return;
+  SAVED_LIST = list.sort((a, b) => b.saved - a.saved);
+  renderSaved();
+}
+const ago = t => { const m = Math.round((Date.now() / 1000 - t) / 60);
+  return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" }); };
+function renderSaved() {
+  $("savedSect").hidden = $("savedCard").hidden = !SAVED_LIST.length;
+  $("savedCard").replaceChildren(...SAVED_LIST.map(x => {
+    const row = document.createElement("div"); row.className = "srow" + (x.id === editing ? " on" : "");
+    const text = document.createElement("div"); text.className = "grow";
+    const b = document.createElement("b"); b.textContent = x.name; b.title = x.id;
+    const small = document.createElement("small"); small.textContent = (x.id === editing ? "In the editor · " : "") + (x.source === "library" ? "In the repo" : "Saved " + ago(x.saved));
+    text.append(b, small);
+    const edit = Object.assign(document.createElement("button"), { className: "qc-btn", textContent: "Edit", onclick: () => openSaved(x.id) });
+    edit.setAttribute("aria-label", `Edit ${x.name}`);
+    const show = Object.assign(document.createElement("button"), { className: "qc-btn", textContent: "Map", onclick: () => openOnMap(x.id) });
+    show.setAttribute("aria-label", `Open ${x.name} on the map`);
+    row.append(text, edit, show);
+    if (x.source === "saved") row.append(xbtn(`Delete ${x.name}`, () => deleteSaved(x)));
+    return row;
+  }));
+}
+// the generator's settings back into the editor's state (the reverse of spec())
+function fromSpec(sp) {
+  const z = sp.zones || {}, sc = sp.scooters || {}, v = sp.vans || {}, w = sp.weather || {}, own = z.source === "manual", list = Array.isArray(v.starts);
+  const period = PERIODS_OK.includes(sp.period) ? sp.period : "evening";
+  return { ...structuredClone(DEFAULTS), name: sp.name || "", period,
+    start: typeof sp.start_clock === "string" ? sp.start_clock : PERIOD_START[period],
+    weather: w.mode === "preset" ? w.preset : "clear", traffic: (sp.traffic?.mode ?? "model") !== "off",
+    vans: list ? Math.max(2, v.starts.length) : v.count ?? 3, starts: list ? "map" : v.starts || "spread",
+    startPts: list ? v.starts.map(p => [p.lon, p.lat]) : [],
+    total: own ? DEFAULTS.total : sc.total ?? DEFAULTS.total, imbalance: Math.round((sc.imbalance ?? .3) * 100),
+    zoneMode: own ? "map" : "auto", zones: own ? DEFAULTS.zones : z.count ?? DEFAULTS.zones,
+    points: own ? (z.points || []).map(p => ({ lon: p.lon, lat: p.lat, name: p.name || "Zone", type: TYPES[p.type] ? p.type : ALIAS[p.type] ?? "residential",
+      current: p.current ?? 0, target: p.target ?? 0 })) : [],
+    closures: (sp.closures || []).filter(c => c.street).map(c => ({ street: c.street, at: c.at_minute ?? 0 })) };
+}
+const PERIODS_OK = ["morning", "daytime", "evening", "night"];
+async function openSaved(id) {
+  showHint("Opening the scenario…");
+  const d = await fetch(`/api/scenario?id=${encodeURIComponent(id)}`).then(r => r.ok ? r.json() : null).catch(() => null);
+  if (!d?.spec) return showHint("Could not open this scenario", true);
+  S = fromSpec(d.spec); editing = id; selZ = null; lastError = null;
+  render();
+  result = d.map ? { spec: JSON.stringify(spec(), null, 2), map: d.map, id } : null;
+  renderResult(); drawResult(); refresh(); renderSaved();
+  showHint(tool ? HINT[tool] : "");
+  if (result) fitResult();
+  $("panel").querySelector(".scroll").scrollTo({ top: 0, behavior: "smooth" });
+}
+async function deleteSaved(x) {
+  if (!confirm(`Delete “${x.name}”?\n\nIt is removed from this computer and from the map's scenario list. This cannot be undone.`)) return;
+  const r = await fetch(`/api/scenario?id=${encodeURIComponent(x.id)}`, { method: "DELETE" }).catch(() => null);
+  if (!r?.ok) return showHint((await r?.json().catch(() => null))?.error || "Could not delete the scenario", true);
+  if (editing === x.id) { editing = null; if (result?.id === x.id) { result = null; renderResult(); drawResult(); refresh(); } }
+  loadSaved();
+}
+// the main map with this scenario, same look and camera
+function openOnMap(id) {
+  const c = map.getCenter();
+  try { sessionStorage.setItem(HOP, JSON.stringify({ view: { ...view },
+    cam: { center: [c.lng, c.lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() } })); } catch (e) {}
+  location.href = `index.html?city=${encodeURIComponent(city)}&scenario=${encodeURIComponent(id)}`;
+}
+$("rOpen").onclick = () => result?.id && openOnMap(result.id);
+
 // back to the main map with the same view and camera
 $("back").onclick = e => {
   e.preventDefault();
@@ -870,7 +957,10 @@ fetch("cities/index.json").then(r => r.json()).then(list => {
   $("city").value = city;
   S = loadDraft(city);
   render();
-  map.once("load", () => showCity(!!hop));
+  loadSaved();
+  // ?edit=<id>: open a saved scenario (the main map's Editor button sends it for your own scenarios)
+  const edit = QS.get("edit");
+  map.once("load", () => showCity(!!hop && !edit).then(() => edit && openSaved(edit)));
 }).catch(() => { $("status").textContent = "Could not load the city list"; $("status").classList.add("err"); });
 </script>
 </body>
