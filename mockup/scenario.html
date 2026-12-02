@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QClaude Scenario Editor</title>
+<link rel="stylesheet" href="scenario-tokens.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:var(--scenario-bg);color:var(--scenario-ink);font:14px/1.45 var(--scenario-font)}
+header,.card{background:var(--scenario-card);box-shadow:var(--scenario-shadow);padding:16px}
+header{display:flex;justify-content:space-between;align-items:center}h1{font-size:20px;margin:0}
+nav{display:flex;gap:16px}a{color:var(--scenario-accent)}
+main{max-width:1040px;margin:auto;padding:16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.card{border-radius:var(--scenario-card-radius)}label{display:grid;gap:4px;margin-bottom:12px}
+input,select,textarea,button{font:inherit;color:inherit;border:1px solid var(--scenario-line);background:var(--scenario-fill);border-radius:var(--scenario-input);padding:9px;min-width:0}
+textarea{width:100%;min-height:480px;font-family:monospace;resize:vertical}button{cursor:pointer;border-radius:var(--scenario-pill)}
+button[type=submit]{background:var(--scenario-accent);color:var(--scenario-card)}button:disabled{opacity:.5}
+:focus-visible{outline:2px solid var(--scenario-accent);outline-offset:2px}
+[hidden]{display:none!important}.row{display:flex;flex-wrap:wrap;gap:8px}#status{overflow-wrap:anywhere;color:var(--scenario-muted)}#status.error{color:var(--scenario-error)}
+@media(max-width:720px){main{grid-template-columns:1fr}}
+</style>
+<header><h1>Scenario editor</h1><nav><a href="index.html">City map</a><a href="bench.html">Benchmarks</a></nav></header>
+<main>
+<form id="editor" class="card">
+<label>Saved scenario<select id="saved"><option value="">New scenario</option></select></label>
+<label>Scenario ID<input id="sid" value="grid_demo" required pattern="[a-z0-9][a-z0-9_-]{0,79}"></label>
+<label>Mode<select id="mode"><option value="map">Map scenario</option><option value="benchmark">Custom benchmark</option></select></label>
+<label>City<select id="city"><option value="">Synthetic grid</option><option value="kazan">Kazan</option><option value="baltasi">Baltasi</option><option value="yoshkar-ola">Yoshkar-Ola</option><option value="nizhnekamsk">Nizhnekamsk</option><option value="almetyevsk">Almetyevsk</option><option value="elabuga">Elabuga</option></select></label>
+<label>Period<select id="period"><option>morning</option><option>daytime</option><option>evening</option><option>night</option></select></label>
+<label>Scooters<input id="total" type="number" min="150" max="200" required value="180"></label>
+<label>Vans<input id="vans" type="number" min="2" max="5" required value="3"></label>
+<div class="row"><button type="submit" id="generate">Generate and solve</button><label>Import settings<input id="import" type="file" accept=".json,application/json"></label></div>
+<p id="status" role="status"></p>
+<div class="row" id="links" hidden><a id="map">Open map</a><a id="bench">Open benchmark</a></div>
+</form>
+<section class="card"><label>Scenario settings (JSON)<textarea id="settings" spellcheck="false"></textarea></label></section>
+</main>
+<script>
+const field = id => document.getElementById(id);
+const settings = field("settings");
+const fields = {sid:"id", mode:"mode", city:"city", period:"period"};
+const example = {version:1,id:"grid_demo",mode:"map",city:null,period:"morning",seed:42,
+  grid:{width:4,height:3,step_km:.65},zones:{count:8},scooters:{total:180,imbalance:.25},
+  vans:{count:3,capacity:10,starts:"spread"},traffic:{mode:"model"},weather:{mode:"clear"},closures:[]};
+function show(spec) {
+  settings.value = JSON.stringify(spec,null,2);
+  for (const [id,key] of Object.entries(fields)) field(id).value = spec[key] ?? example[key] ?? "";
+  field("vans").value = spec.vans?.count ?? 3;
+  field("total").value = spec.scooters?.total ?? 180;
+}
+function status(text, error=false) {
+  field("status").textContent = text;
+  field("status").classList.toggle("error",error);
+}
+async function request(url, options) {
+  const response = await fetch(url,options), data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Request failed");
+  return data;
+}
+async function loadSaved() {
+  const saved = field("saved");
+  const selection = saved.value;
+  saved.length = 1;
+  for (const item of await request("/api/scenarios")) saved.add(new Option(item.id,item.id));
+  saved.value = selection;
+}
+show(example);
+loadSaved().catch(e => status(e.message,true));
+function updateSettings() {
+  const spec = JSON.parse(settings.value);
+  for (const [id,key] of Object.entries(fields)) spec[key] = field(id).value || null;
+  spec.vans = {...spec.vans,count:Number(field("vans").value)};
+  spec.scooters = {...spec.scooters,total:Number(field("total").value)};
+  show(spec);
+}
+for (const id of [...Object.keys(fields),"vans","total"]) field(id).onchange = () => {
+  try { updateSettings(); } catch(e) { status(e.message,true); }
+};
+settings.onchange = () => { try { show(JSON.parse(settings.value)); } catch(e) { status(e.message,true); } };
+field("saved").onchange = async () => {
+  try { const id = field("saved").value; show(id ? (await request("/api/scenario?id="+encodeURIComponent(id))).spec : example); }
+  catch(e) { status(e.message,true); }
+};
+field("import").onchange = async e => {
+  try { if (e.target.files[0]) show(JSON.parse(await e.target.files[0].text())); }
+  catch(err) { status(err.message,true); }
+};
+field("editor").onsubmit = async e => {
+  e.preventDefault();
+  field("generate").disabled = true;
+  field("links").hidden = true;
+  status("Generating and evaluating…");
+  try {
+    const data = await request("/api/scenario",{method:"POST",headers:{"Content-Type":"application/json"},body:settings.value});
+    const query = "?case="+encodeURIComponent(data.case.id);
+    field("map").href = "index.html"+query;
+    field("bench").href = "bench.html"+query;
+    field("links").hidden = false;
+    status("Complete. "+(data.report.ignored.length ? "Ignored settings: "+data.report.ignored.join(", ") : ""));
+    await loadSaved();
+    field("saved").value = data.case.id;
+  } catch(err) { status(err.message,true); }
+  finally { field("generate").disabled = false; }
+};
+</script>
+</html>

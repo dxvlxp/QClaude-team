@@ -61,7 +61,7 @@
 <body>
 <header>
   <div><h1>Бенчмарк · benchmarks_v2</h1><div class="sub" id="hsub">наш решатель против greedy, проверка официальным оценщиком</div></div>
-  <nav><a class="btn" id="toMap" href="index.html">Карта Казани →</a></nav>
+  <nav><a class="btn" href="scenario.html">Scenario editor</a><a class="btn" id="toMap" href="index.html">Карта Казани →</a></nav>
 </header>
 
 <main>
@@ -120,7 +120,7 @@ async function load(url, opts) {
   busy(false);
 }
 fetch("/api/cases").then(r => r.json()).then(list => {
-  const groups = { easy: "Easy · 8 узлов", medium: "Medium · 24 узла", hard: "Hard · 64 узла", edge: "Контрольные" };
+  const groups = { easy: "Easy · 8 узлов", medium: "Medium · 24 узла", hard: "Hard · 64 узла", edge: "Контрольные", custom: "Custom benchmarks" };
   for (const g in groups) {
     const og = document.createElement("optgroup"); og.label = groups[g];
     list.filter(c => c.difficulty === g).forEach(c => og.append(new Option(c.id, c.id)));
@@ -162,6 +162,7 @@ function renderSummary(s) {
 function render() {
   const C = R.case, o = R.ours, g = R.greedy;
   $("hsub").textContent = `${C.id || "загруженный файл"} · ${C.difficulty || ""} · ${PER[C.period] || C.period}`;
+  if (C.custom) $("hsub").append(" / Custom benchmark");
   $("toMap").href = C.id && QS.get("case") === C.id ? `index.html?case=${encodeURIComponent(C.id)}` : "index.html";
   $("toMap").textContent = $("toMap").href.includes("case=") ? "Этот сценарий на карте Казани →" : "Карта Казани →";
   const stock = C.stations.reduce((s, x) => s + x.available, 0);

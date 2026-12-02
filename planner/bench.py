@@ -510,7 +510,7 @@ def main():
         if a.output:
             B.write_json(a.output, out["solution"])
         return 0
-    paths = sorted(a.cases.glob("*.json"))[: a.limit]
+    paths = sorted(p for p in a.cases.glob("*.json") if not p.name.endswith(".spec.json"))[: a.limit]
     a.out.parent.mkdir(parents=True, exist_ok=True)
     errors = 0
     with Pool(a.workers) as pool, a.out.open("w", newline="", encoding="utf-8") as f:
