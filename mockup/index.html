@@ -341,6 +341,7 @@
 </style>
 </head>
 <body>
+<script>/* dark glass before the first paint: no light flash on entering or reloading */ try { const v = JSON.parse(sessionStorage.getItem("qclaude-city-hop") || "null")?.view || JSON.parse(localStorage.getItem("qclaude-view") || "null"); if (v && (v.base === "sat" || v.theme === "dark")) document.body.classList.add("dark"); } catch (e) {}</script>
 <div id="map"></div>
 <canvas id="wx"></canvas>
 
@@ -686,7 +687,8 @@ function flyToData(pitch, bearing, duration = 1700) {
 function makeMap(S, hop, cam0) {
   map = new maplibregl.Map({
     container: "map", style: styleFor(), center: cam0?.center ?? [D.center[0] - 0.02, D.center[1] - 0.004], zoom: cam0?.zoom ?? 11.7,
-    pitch: cam0?.pitch ?? 0, bearing: cam0?.bearing ?? 0, maxPitch: 70, attributionControl: { compact: true },
+    // the tilt follows the saved 2D/3D, so a 3D button never sits over a flat map
+    pitch: view.dim === "3d" ? Math.max(cam0?.pitch ?? 0, 45) : 0, bearing: cam0?.bearing ?? 0, maxPitch: 70, attributionControl: { compact: true },
   });
   map.on("style.load", addBuildings);
   mapControls();
@@ -753,10 +755,14 @@ function carryView() {
 }
 // Editor: opens the scenario editor for the current city with the same view and camera
 document.querySelector(".edbtn").onclick = e => { e.preventDefault(); carryView(); location.href = "scenario.html?city=" + encodeURIComponent(CITY); };
+// the map look (2D/3D, basemap, theme, graph) is shared by the map and the editor and survives a reload
+const VIEWKEY = "qclaude-view", LOOK = ["dim", "base", "theme", "graph"];
+const saveLook = () => { try { localStorage.setItem(VIEWKEY, JSON.stringify(Object.fromEntries(LOOK.map(k => [k, view[k]])))); } catch (e) {} };
 function takeHop() {
-  let h = null; try { h = JSON.parse(sessionStorage.getItem(HOP)); sessionStorage.removeItem(HOP); } catch (e) {}
-  if (!h) return null;
-  for (const k of ["dim", "base", "theme", "graph"]) if (typeof h.view?.[k] === "string") view[k] = h.view[k];
+  let h = null, v = null; try { h = JSON.parse(sessionStorage.getItem(HOP)); sessionStorage.removeItem(HOP); } catch (e) {}
+  try { v = h?.view ?? JSON.parse(localStorage.getItem(VIEWKEY)); } catch (e) {}
+  if (!v) return h;
+  for (const k of LOOK) if (typeof v[k] === "string") view[k] = v[k];
   syncToggles();
   document.querySelectorAll(".seg[data-k]").forEach(seg => seg.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === view[seg.dataset.k])));
   document.body.classList.toggle("dark", onDarkMap());
@@ -881,6 +887,7 @@ let dimFromMap = false;   // 2D/3D changed by the map pitch itself (trackpad, co
 function setView(k, v) {
   if (view[k] === v) return;
   view[k] = v;
+  if (LOOK.includes(k)) saveLook();
   document.querySelectorAll(`.seg[data-k="${k}"] button`).forEach(b => b.classList.toggle("on", b.dataset.v === v));
   if (k === "traffic") document.getElementById("trafficSw").checked = v === "on";
   if (k === "slot" && view.traffic === "off") setView("traffic", "on");

@@ -8,6 +8,7 @@
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <link rel="stylesheet" href="design/tokens.css" />
 <script src="design/icons.js"></script>
+<script>/* dark theme before the first paint: no light flash on entering or reloading */ try { const v = JSON.parse(sessionStorage.getItem("qclaude-city-hop") || "null")?.view || JSON.parse(localStorage.getItem("qclaude-view") || "null"); if (v && (v.base === "sat" || v.theme === "dark")) document.documentElement.dataset.theme = "dark"; } catch (e) {}</script>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); }
   #map { position: absolute; inset: 0; }
@@ -66,6 +67,67 @@
   .zones-empty { display: flex; gap: 10px; align-items: center; padding: 12px; font-size: 13px; color: var(--label2); }
   .zones-empty .qc-sq { color: var(--blue); }
 
+  /* zones placed on the map: one row per zone */
+  .qc-btn.ghost { background: transparent; box-shadow: none; color: var(--blue); }
+  .btnrow { display: flex; gap: 6px; padding: 10px 12px; }
+  .btnrow .qc-btn { flex: none; font-size: 12px; padding: 7px 11px; }
+  .btnrow .qc-btn:disabled { opacity: .4; cursor: default; }
+  .btnrow .ghost { margin-left: auto; }
+  .zrow { padding: 8px 12px; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto 28px; gap: 6px 8px; align-items: center;
+    border-top: .5px solid var(--sep); transition: background .2s; }
+  .zrow.sel { background: color-mix(in srgb, var(--blue) 12%, transparent); }
+  .zrow .zn { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 700 11px/1 var(--font-num);
+    color: #fff; background: var(--blue); cursor: pointer; }
+  .zrow input.field { width: 100%; box-sizing: border-box; font-size: 13px; padding: 6px 8px; }
+  .zrow select.field { font-size: 12px; padding: 6px 24px 6px 8px; background-position: right 8px center; }
+  .xbtn { width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: var(--label2); font-size: 17px; cursor: pointer; display: grid; place-items: center; }
+  .xbtn:hover { background: var(--fill); color: var(--red); }
+  .zline { grid-column: 1 / 5; display: flex; align-items: center; gap: 6px; }
+  .zline select.field { flex: 1; min-width: 0; }
+  .zhead { display: flex; gap: 6px; padding: 8px 12px 0; font-size: 11px; font-weight: 600; color: var(--label2); text-transform: uppercase; letter-spacing: .02em; }
+  .zhead span:first-child { flex: 1; } .zhead span:not(:first-child) { width: 90px; text-align: center; }
+  .step.sm button { width: 26px; height: 26px; font-size: 14px; }
+  .step.sm .stepval { width: 34px; font-size: 13px; }
+  .delta { font: 600 12px/1 var(--font-num); font-variant-numeric: tabular-nums; min-width: 30px; text-align: right; }
+  .delta.up { color: var(--green); } .delta.down { color: var(--orange); }
+  .zsum { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-top: .5px solid var(--sep); font-size: 13px; }
+  .zsum .grow { flex: 1; } .zsum.bad { color: var(--red); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px 10px; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 4px 0 10px; border-radius: 99px; background: var(--fill);
+    font: 600 12px/1 var(--font); color: var(--label); }
+  .chip .xbtn { width: 22px; height: 22px; font-size: 14px; }
+  .crow { padding: 8px 12px; display: grid; grid-template-columns: minmax(0, 1fr) 28px; gap: 4px 8px; align-items: center; border-top: .5px solid var(--sep); font-size: 14px; }
+  .crow:first-child { border-top: 0; }
+  .crow .when { grid-column: 1 / 3; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--label2); padding-left: 17px; }
+  .crow .nm { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crow .nm i { display: inline-block; width: 10px; height: 4px; border-radius: 2px; background: var(--red); vertical-align: middle; margin-right: 7px; }
+  .empty { padding: 12px; font-size: 13px; color: var(--label2); display: flex; gap: 10px; align-items: center; }
+  .empty .qc-sq { color: var(--blue); flex: none; }
+  [hidden] { display: none !important; }
+
+  /* tools on the map: what a click on the map places */
+  #tools { top: 14px; left: 380px; right: 14px; width: max-content; margin: 0 auto; padding: 5px; display: flex; gap: 4px; border-radius: 99px; }
+  #tools button { height: 36px; padding: 0 13px 0 10px; border: 0; border-radius: 99px; background: transparent; color: var(--label);
+    display: inline-flex; align-items: center; gap: 6px; font: 600 13px/1 var(--font); cursor: pointer; transition: background .2s, transform .2s var(--spring); }
+  #tools button .qc-ic { font-size: 17px; }
+  #tools button:hover { background: var(--fill); }
+  #tools button:active { transform: scale(.95); }
+  #tools button.on { background: var(--blue); color: #fff; }
+  #hint { top: 66px; left: 380px; right: 14px; width: max-content; max-width: calc(100% - 420px); margin: 0 auto; padding: 8px 14px; border-radius: 99px;
+    font-size: 13px; font-weight: 600; color: var(--label); text-align: center; pointer-events: none; }
+  #hint.warn { color: var(--red); }
+  body.tool .maplibregl-canvas-container.maplibregl-interactive { cursor: crosshair; }
+
+  /* pins: zone (P + now/goal) and van start (van + number) */
+  .zpin, .vpin { display: flex; align-items: center; gap: 4px; cursor: grab; }
+  .zpin b, .vpin b { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: #fff; font: 800 13px/1 var(--font);
+    background: var(--blue); box-shadow: 0 0 0 2px #fff, 0 2px 8px rgba(0,0,0,.35); transition: transform .2s var(--spring); }
+  .vpin b { background: var(--v0); font-size: 15px; }
+  .zpin span, .vpin span { padding: 4px 7px; border-radius: 99px; font: 700 11px/1 var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap;
+    color: var(--label); background: var(--thumb); box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+  .zpin.sel b { transform: scale(1.2); background: var(--orange); }
+  .maplibregl-marker:active .zpin, .maplibregl-marker:active .vpin { cursor: grabbing; }
+
   .foot { padding: 12px 14px 14px; border-top: .5px solid var(--sep); display: flex; flex-direction: column; gap: 8px; }
   .primary { height: 44px; border: 0; border-radius: 99px; font: 600 15px/1 var(--font); color: #fff; background: var(--blue); cursor: pointer;
     box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 4px 14px rgba(0,122,255,.3); transition: transform .2s var(--spring), opacity .2s; }
@@ -96,6 +158,9 @@
   @media (max-width: 760px) {
     #panel { top: auto; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); width: auto;
       bottom: calc(max(16px, env(safe-area-inset-bottom)) + 62px); max-height: 56dvh; border-radius: 24px; }
+    #tools { top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px; }
+    #tools button { padding: 0 11px 0 9px; }
+    #hint { top: calc(max(10px, env(safe-area-inset-top)) + 52px); left: 10px; right: 10px; max-width: calc(100% - 20px); }
     #mapbar { left: 10px; right: 10px; bottom: max(12px, env(safe-area-inset-bottom)); width: min(100% - 20px, 360px); }
     #mapctl { justify-content: space-evenly; gap: 0; padding: 4px 2px; }
     #mapctl .qc-round { width: min(44px, calc((100vw - 24px) / 7)); height: 44px; }
@@ -143,33 +208,55 @@
       <div class="qc-row"><span class="lbl">Vans <span class="qc-sub">· 10 scooters each</span></span>
         <div class="step" data-k="vans" data-min="2" data-max="15" data-by="1"><button aria-label="Fewer vans">−</button><input class="stepval" inputmode="numeric" /><button aria-label="More vans">+</button></div></div>
       <div class="qc-row center"><div class="qc-seg" data-k="starts">
-        <button data-v="spread">Spread out</button><button data-v="depot">One depot</button>
+        <button data-v="spread">Spread out</button><button data-v="depot">One depot</button><button data-v="map">On the map</button>
       </div></div>
+      <div class="chips" id="vanChips" hidden></div>
     </div>
+    <div class="note" id="fleetNote"></div>
 
     <div class="qc-sect">Scooters</div>
     <div class="qc-card">
       <div class="qc-row"><span class="lbl">Total</span>
         <div class="step" data-k="total" data-min="20" data-max="1000" data-by="10"><button aria-label="Fewer scooters">−</button><input class="stepval" inputmode="numeric" /><button aria-label="More scooters">+</button></div></div>
-      <div class="qc-row"><label for="imbalance" class="lbl" style="flex:none">Imbalance</label><input id="imbalance" type="range" min="0" max="60" step="5" /><span class="val" id="imbVal"></span></div>
+      <div class="qc-row" id="imbRow"><label for="imbalance" class="lbl" style="flex:none">Imbalance</label><input id="imbalance" type="range" min="0" max="60" step="5" /><span class="val" id="imbVal"></span></div>
     </div>
-    <div class="note">Up to 1000 scooters and 15 vans. Imbalance is the share of scooters parked in the wrong zones at the start.</div>
+    <div class="note" id="scootNote"></div>
 
     <div class="qc-sect">Zones</div>
     <div class="qc-card">
-      <div class="qc-row"><span class="lbl">Parking zones</span>
+      <div class="qc-row center"><div class="qc-seg" data-k="zoneMode">
+        <button data-v="auto">City parking</button><button data-v="map">On the map</button>
+      </div></div>
+      <div class="qc-row" id="zAuto"><span class="lbl">Parking zones</span>
         <div class="step" data-k="zones" data-min="3" data-max="40" data-by="1"><button aria-label="Fewer zones">−</button><input class="stepval" inputmode="numeric" /><button aria-label="More zones">+</button></div></div>
-      <div class="zones-empty"><div class="qc-sq"><i data-i="target"></i></div><div>Zones are taken from the city's parking spots. Placing your own zones on the map comes next.</div></div>
+      <div id="zMap">
+        <div class="btnrow"><button class="qc-btn" id="zFromCity">Copy city zones</button><button class="qc-btn" id="zBalance">Balance goals</button><button class="qc-btn ghost" id="zClear">Clear</button></div>
+        <div class="zhead" id="zHead"><span>Type</span><span>Now</span><span>Goal</span></div>
+        <div id="zList"></div>
+        <div class="zsum" id="zSum"></div>
+      </div>
     </div>
+    <div class="note" id="zNote"></div>
+
+    <div class="qc-sect">Street closures</div>
+    <div class="qc-card" id="cList"></div>
+    <div class="note">A closed street cannot be driven from the given minute of the run. Closures that cut off a zone or a van start are rejected.</div>
 
     <div class="qc-sect">Advanced</div>
     <details class="qc-card json"><summary><i data-i="list"></i>Settings JSON<span class="chev">›</span></summary><pre id="json"></pre></details>
   </div>
   <div class="foot">
     <button class="primary" id="generate" disabled>Generate and solve</button>
-    <div id="status">Solving on the map arrives in the next step</div>
+    <div id="status"></div>
   </div>
 </aside>
+
+<div id="tools" class="qc-glass" role="toolbar" aria-label="Place on the map">
+  <button data-t="zone" aria-pressed="false"><i data-i="target"></i>Zone</button>
+  <button data-t="van" aria-pressed="false"><i data-i="van"></i>Van start</button>
+  <button data-t="closure" aria-pressed="false"><i data-i="nosign"></i>Closure</button>
+</div>
+<div id="hint" class="qc-glass" hidden></div>
 
 <div id="mapbar">
 <div id="mapctl" class="qc-glass">
@@ -208,11 +295,13 @@ const dark = () => view.base === "sat" || view.theme === "dark";
 const PERIOD_START = { morning: "07:00", daytime: "12:00", evening: "18:00", night: "23:00" };
 const DEADLINE = { morning: 120, daytime: 120, evening: 120, night: 420 };   // benchmarks_v2 windows, minutes
 const DEFAULTS = { name: "", period: "evening", start: "18:00", weather: "clear", traffic: true,
-  vans: 3, starts: "spread", total: 120, imbalance: 30, zones: 8 };
+  vans: 3, starts: "spread", total: 120, imbalance: 30, zones: 8,
+  zoneMode: "auto", points: [], startPts: [], closures: [] };   // points: {lon, lat, name, type, current, target}; startPts: [lon, lat]; closures: {street, at}
 const QS = new URLSearchParams(location.search);
-let CITIES = [], city = QS.get("city") || "kazan", S = { ...DEFAULTS };
+let CITIES = [], city = QS.get("city") || "kazan", S = structuredClone(DEFAULTS);
 const DRAFT = c => "qclaude-editor-draft:" + c;
-const loadDraft = c => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(DRAFT(c)) || "{}") }; } catch (e) { return { ...DEFAULTS }; } };
+// structuredClone: the lists in DEFAULTS must not be shared between drafts
+const loadDraft = c => { try { return { ...structuredClone(DEFAULTS), ...JSON.parse(localStorage.getItem(DRAFT(c)) || "{}") }; } catch (e) { return structuredClone(DEFAULTS); } };
 const saveDraft = () => { try { localStorage.setItem(DRAFT(city), JSON.stringify(S)); } catch (e) {} };
 
 const slugify = s => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
@@ -222,13 +311,30 @@ function spec() {
   return {
     version: 1, id: `${city}-${slugify(S.name) || "scenario"}`, name: S.name.trim() || "Untitled scenario",
     mode: "map", city, period: S.period, start_clock: h * 3600 + m * 60, seed: 42,
-    zones: { source: "osm", count: S.zones },
-    scooters: { total: S.total, imbalance: S.imbalance / 100 },
-    vans: { count: S.vans, capacity: 10, starts: S.starts },
+    zones: manual() ? { source: "manual", count: S.points.length, points: S.points.map(p => ({ lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6),
+      name: p.name.trim() || "Zone", type: p.type, current: p.current, target: p.target })) } : { source: "osm", count: S.zones },
+    scooters: manual() ? { total: sum(S.points, "current") } : { total: S.total, imbalance: S.imbalance / 100 },
+    vans: S.starts === "map" ? { count: S.startPts.length, capacity: 10, starts: S.startPts.map(([lon, lat]) => ({ lat: +lat.toFixed(6), lon: +lon.toFixed(6) })) }
+      : { count: S.vans, capacity: 10, starts: S.starts },
     traffic: { mode: S.traffic ? "model" : "off" },
     weather: S.weather === "clear" ? { mode: "clear" } : { mode: "preset", preset: S.weather },
-    closures: [],
+    closures: S.closures.map(c => ({ street: c.street, at_minute: c.at })),
   };
+}
+const manual = () => S.zoneMode === "map";
+const sum = (list, k) => list.reduce((a, p) => a + p[k], 0);
+// what still stops the scenario from being solved
+function problems() {
+  const out = [];
+  if (manual()) {
+    const now = sum(S.points, "current"), goal = sum(S.points, "target");
+    if (S.points.length < 2) out.push("Place at least 2 zones on the map");
+    else if (now !== goal) out.push(`Goals add up to ${goal}, but ${now} scooters are parked — they must match`);
+    else if (now < 1) out.push("Park at least one scooter");
+    else if (now > 1000) out.push("At most 1000 scooters");
+  }
+  if (S.starts === "map" && S.startPts.length < 2) out.push("Place at least 2 van starts on the map");
+  return out;
 }
 
 // ---------- panel: state -> controls ----------
@@ -240,15 +346,32 @@ function render() {
   $("imbVal").textContent = S.imbalance + "%";
   document.querySelectorAll(".qc-seg[data-k]").forEach(seg => seg.querySelectorAll("button")
     .forEach(b => b.classList.toggle("on", b.dataset.v === S[seg.dataset.k])));
-  document.querySelectorAll(".step").forEach(st => {
-    const v = S[st.dataset.k], [minus, plus] = st.querySelectorAll("button");
-    st.querySelector(".stepval").value = v;
-    minus.disabled = v <= +st.dataset.min; plus.disabled = v >= +st.dataset.max;
+  // vans and scooters follow the map when their pins are placed by hand
+  const fixed = { vans: S.starts === "map" ? S.startPts.length : null, total: manual() ? sum(S.points, "current") : null };
+  document.querySelectorAll(".step[data-k]").forEach(st => {
+    const k = st.dataset.k, v = fixed[k] ?? S[k], [minus, plus] = st.querySelectorAll("button"), inp = st.querySelector(".stepval");
+    inp.value = v; inp.disabled = fixed[k] != null;
+    minus.disabled = fixed[k] != null || v <= +st.dataset.min; plus.disabled = fixed[k] != null || v >= +st.dataset.max;
   });
+  $("imbRow").hidden = manual();
+  $("zAuto").hidden = manual(); $("zMap").hidden = !manual();
+  $("scootNote").textContent = manual() ? "Scooters are the sum of the zones placed on the map." :
+    "Up to 1000 scooters. Imbalance is the share of scooters parked in the wrong zones at the start.";
+  $("fleetNote").textContent = S.starts === "map" ? `Up to 15 vans: choose “Van start” above the map and click where each van starts (${S.startPts.length} placed).` : "Up to 15 vans, 10 scooters each.";
+  $("zNote").textContent = manual() ? "Choose “Zone” above the map and click to add a zone; drag pins to move them. Now is how many scooters are parked, goal is how many should be." :
+    "Zones are picked from the city's parking spots. Switch to “On the map” to place your own.";
+  renderPlaced();
   const c = CITIES.find(x => x.slug === city);
   $("sub").textContent = `${S.name.trim() || "New scenario"} · ${c?.name ?? city}`;
   $("deadlineNote").textContent = `Vans must finish within ${DEADLINE[S.period] / 60} h — the ${S.period === "daytime" ? "day" : S.period} window of the benchmark.`;
+  refresh();
+}
+// the light part of render: settings JSON, status, draft (used while typing a zone name)
+function refresh() {
   $("json").textContent = JSON.stringify(spec(), null, 2);
+  const bad = problems(), z = manual() ? S.points.length : S.zones, v = S.starts === "map" ? S.startPts.length : S.vans;
+  $("status").textContent = bad[0] ?? `Ready: ${z} zones · ${v} vans · ${S.closures.length} closure${S.closures.length === 1 ? "" : "s"}. Solving comes in the next step.`;
+  $("status").classList.toggle("err", bad.length > 0);
   saveDraft();
 }
 const set = (k, v) => { S[k] = v; render(); };
@@ -261,7 +384,7 @@ document.querySelectorAll(".qc-seg[data-k]").forEach(seg => seg.querySelectorAll
   set(seg.dataset.k, b.dataset.v);
 }));
 const clamp = (st, v) => Math.min(+st.dataset.max, Math.max(+st.dataset.min, Math.round(v)));
-document.querySelectorAll(".step").forEach(st => {
+document.querySelectorAll(".step[data-k]").forEach(st => {
   st.querySelectorAll("button").forEach((b, i) => b.onclick = () => set(st.dataset.k, clamp(st, S[st.dataset.k] + +st.dataset.by * (i ? 1 : -1))));
   // the value can also be typed: 1000 scooters is too many clicks
   const inp = st.querySelector(".stepval");
@@ -274,10 +397,13 @@ document.querySelectorAll(".step").forEach(st => {
 const HOP = "qclaude-city-hop";
 let hop = null;
 try { hop = JSON.parse(sessionStorage.getItem(HOP)); sessionStorage.removeItem(HOP); } catch (e) {}
-if (hop?.view) for (const k in view) if (typeof hop.view[k] === "string") view[k] = hop.view[k];
+// the map look is shared with the main map and survives a reload (same key as index.html)
+const VIEWKEY = "qclaude-view";
+let look = hop?.view; if (!look) try { look = JSON.parse(localStorage.getItem(VIEWKEY)); } catch (e) {}
+if (look) for (const k in view) if (typeof look[k] === "string") view[k] = look[k];
 
 const map = new maplibregl.Map({ container: "map", style: styleFor(), center: hop?.cam?.center ?? [49.12, 55.79], zoom: hop?.cam?.zoom ?? 11,
-  pitch: hop?.cam?.pitch ?? 0, bearing: hop?.cam?.bearing ?? 0, maxPitch: 70, attributionControl: { compact: true } });
+  pitch: view.dim === "3d" ? Math.max(hop?.cam?.pitch ?? 0, 45) : 0, bearing: hop?.cam?.bearing ?? 0, maxPitch: 70, attributionControl: { compact: true } });
 const PAD = () => innerWidth <= 760 ? { left: 20, right: 20, top: 20, bottom: innerHeight * .56 + 90 } : { left: 390, right: 40, top: 40, bottom: 90 };
 
 function syncView() {
@@ -295,6 +421,7 @@ let dimFromMap = false;
 function setView(k, v) {
   if (view[k] === v) return;
   view[k] = v;
+  try { localStorage.setItem(VIEWKEY, JSON.stringify(view)); } catch (e) {}
   if (k === "base" || k === "theme") { styleReady = false; map.setStyle(styleFor(), { diff: false }); }
   if (k === "graph") drawGraph();
   if (k === "dim" && !dimFromMap) map.easeTo(v === "3d" ? { pitch: 58, bearing: -22, duration: 900 } : { pitch: 0, bearing: 0, duration: 700 });
@@ -333,7 +460,7 @@ function drawGraph() {
     features: (cityData.nodes || []).map(p => ({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: p } })) } });
   map.addLayer({ id: "graph-nodes", type: "circle", source: "graph-nodes", paint: { "circle-radius": 2.3, "circle-color": node } });
 }
-map.on("style.load", () => { styleReady = true; drawGraph(); });
+map.on("style.load", () => { styleReady = true; drawGraph(); drawClosed(); });
 syncView();
 
 // fly to the city: zoom out, move, zoom in, keeping pitch and bearing
@@ -343,7 +470,7 @@ async function showCity(fly) {
   if (!c) return;
   cityData = await fetch(c.file).then(r => r.json()).catch(() => null);
   if (!cityData) return;
-  drawGraph();
+  drawGraph(); drawClosed();
   const pts = cityData.zones.map(z => z.pos), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
   const cam = map.cameraForBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: PAD(), maxZoom: 15, bearing: map.getBearing() });
   if (!cam) return;
@@ -355,6 +482,192 @@ $("city").onchange = e => {
   history.replaceState(null, "", "?city=" + encodeURIComponent(city));
   render(); showCity(true);
 };
+
+// ---------- zones, van starts and closures placed on the map ----------
+const TYPES = { residential: "Residential", transit: "Transit", business: "Business", leisure: "Leisure" };
+const ALIAS = { park: "leisure", hub: "transit", university: "business", mall: "business", nightlife: "leisure" };
+const MAXZ = 40, MAXV = 15;
+let tool = null, selZ = null, zMarks = [], vMarks = [], hintTimer = 0;
+const HINT = { zone: "Click the map to add a zone · drag a pin to move it", van: "Click the map where a van starts",
+  closure: "Click a named street to close it" };
+function showHint(text, warn = false) {
+  clearTimeout(hintTimer);
+  $("hint").textContent = text; $("hint").hidden = !text; $("hint").classList.toggle("warn", warn);
+  if (warn) hintTimer = setTimeout(() => showHint(tool ? HINT[tool] : ""), 2200);
+}
+function setTool(t) {
+  tool = tool === t ? null : t;
+  document.querySelectorAll("#tools button").forEach(b => { b.classList.toggle("on", b.dataset.t === tool); b.setAttribute("aria-pressed", b.dataset.t === tool); });
+  document.body.classList.toggle("tool", !!tool);
+  showHint(tool ? HINT[tool] : "");
+}
+document.querySelectorAll("#tools button").forEach(b => b.onclick = () => setTool(b.dataset.t));
+addEventListener("keydown", e => { if (e.key === "Escape" && tool) setTool(null); });
+
+// nearest named street to a screen point, within maxPx
+function nearestStreet(pt, maxPx) {
+  if (!cityData) return null;
+  let best = null, bestD = maxPx * maxPx;
+  for (const st of cityData.streets) {
+    if (!st.name || st.name === "Unnamed Street") continue;
+    let a = map.project(st.path[0]);
+    for (let i = 1; i < st.path.length; i++) {
+      const b = map.project(st.path[i]), dx = b.x - a.x, dy = b.y - a.y, len = dx * dx + dy * dy;
+      const u = len ? Math.max(0, Math.min(1, ((pt.x - a.x) * dx + (pt.y - a.y) * dy) / len)) : 0;
+      const ex = a.x + u * dx - pt.x, ey = a.y + u * dy - pt.y, d = ex * ex + ey * ey;
+      if (d < bestD) { bestD = d; best = st; }
+      a = b;
+    }
+  }
+  return best;
+}
+const uniqueName = n => { let name = n, k = 2; while (S.points.some(p => p.name === name)) name = `${n} ${k++}`; return name; };
+
+map.on("click", e => {
+  if (!tool || e.originalEvent.target.closest?.(".maplibregl-marker")) return;
+  const { lng, lat } = e.lngLat;
+  if (tool === "zone") {
+    if (S.points.length >= MAXZ) return showHint(`At most ${MAXZ} zones`, true);
+    const st = nearestStreet(e.point, 80);
+    S.zoneMode = "map";
+    S.points.push({ lon: lng, lat, name: uniqueName(st?.name ?? `Zone ${S.points.length + 1}`), type: "residential", current: 5, target: 5 });
+    selZ = S.points.length - 1;
+  } else if (tool === "van") {
+    if (S.startPts.length >= MAXV) return showHint(`At most ${MAXV} vans`, true);
+    S.starts = "map";
+    S.startPts.push([lng, lat]);
+  } else if (tool === "closure") {
+    const st = nearestStreet(e.point, 24);
+    if (!st) return showHint("No named street here — zoom in and click on a street", true);
+    if (S.closures.some(c => c.street === st.name)) return showHint(`${st.name} is already closed`, true);
+    S.closures.push({ street: st.name, at: 0 });
+  }
+  render();
+  if (tool === "zone") selectZone(selZ, true);
+});
+
+// a small − value + control for the zone and closure rows
+function stepper(value, min, max, by, label, onset) {
+  const el = document.createElement("div");
+  el.className = "step sm";
+  el.innerHTML = `<button aria-label="Less ${label}">−</button><input class="stepval" inputmode="numeric" aria-label="${label}" /><button aria-label="More ${label}">+</button>`;
+  const [minus, inp, plus] = el.children, put = v => onset(Math.min(max, Math.max(min, Math.round(v))));
+  inp.value = value; minus.disabled = value <= min; plus.disabled = value >= max;
+  minus.onclick = () => put(value - by); plus.onclick = () => put(value + by);
+  inp.onchange = () => inp.value !== "" && Number.isFinite(+inp.value) ? put(+inp.value) : (inp.value = value);
+  inp.onkeydown = e => { if (e.key === "Enter") inp.blur(); };
+  return el;
+}
+const xbtn = (label, onclick) => { const b = document.createElement("button"); b.className = "xbtn"; b.textContent = "×"; b.setAttribute("aria-label", label); b.onclick = onclick; return b; };
+
+function selectZone(i, scroll) {
+  selZ = i;
+  document.querySelectorAll(".zrow").forEach(r => r.classList.toggle("sel", +r.dataset.i === i));
+  zMarks.forEach((m, k) => m.getElement().firstElementChild.classList.toggle("sel", k === i));
+  if (scroll) document.querySelector(`.zrow[data-i="${i}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+function zoneRow(p, i) {
+  const row = document.createElement("div");
+  row.className = "zrow" + (i === selZ ? " sel" : ""); row.dataset.i = i;
+  const num = document.createElement("b"); num.className = "zn"; num.textContent = i + 1; num.title = "Show on the map";
+  num.onclick = () => { selectZone(i); map.easeTo({ center: [p.lon, p.lat], zoom: Math.max(map.getZoom(), 14), padding: PAD() }); };
+  const name = document.createElement("input"); name.className = "field"; name.value = p.name; name.maxLength = 40; name.setAttribute("aria-label", `Zone ${i + 1} name`);
+  name.oninput = () => { p.name = name.value; refresh(); };
+  name.onfocus = () => selectZone(i);
+  const type = document.createElement("select"); type.className = "field"; type.setAttribute("aria-label", `Zone ${i + 1} type`);
+  type.append(...Object.entries(TYPES).map(([v, t]) => new Option(t, v)));
+  type.value = p.type; type.onchange = () => { p.type = type.value; refresh(); };
+  const line = document.createElement("div"); line.className = "zline";
+  const d = p.target - p.current, delta = document.createElement("span");
+  delta.className = "delta" + (d > 0 ? " up" : d < 0 ? " down" : ""); delta.textContent = d > 0 ? "+" + d : d || "±0";
+  delta.title = d > 0 ? `${d} scooters to bring` : d < 0 ? `${-d} scooters to take away` : "Balanced";
+  line.append(type, stepper(p.current, 0, 200, 1, "scooters now", v => { p.current = v; render(); }),
+    stepper(p.target, 0, 200, 1, "scooters wanted", v => { p.target = v; render(); }));
+  row.append(num, name, delta, xbtn(`Delete zone ${i + 1}`, () => { S.points.splice(i, 1); selZ = null; render(); }), line);
+  return row;
+}
+function renderPlaced() {
+  // zones
+  $("zList").replaceChildren(...S.points.map(zoneRow));
+  $("zHead").hidden = !S.points.length;
+  const now = sum(S.points, "current"), goal = sum(S.points, "target");
+  $("zSum").innerHTML = "";
+  $("zSum").classList.toggle("bad", now !== goal);
+  $("zSum").append(Object.assign(document.createElement("span"), { className: "grow",
+    textContent: S.points.length ? `${S.points.length} zones · ${now} scooters now · goals ${goal}` : "No zones yet" }));
+  $("zBalance").disabled = now === goal || !S.points.length;
+  $("zClear").disabled = !S.points.length;
+  // van starts
+  $("vanChips").hidden = S.starts !== "map" || !S.startPts.length;
+  $("vanChips").replaceChildren(...S.startPts.map((_, i) => {
+    const c = document.createElement("span"); c.className = "chip"; c.textContent = "Van " + (i + 1);
+    c.append(xbtn(`Remove van ${i + 1} start`, () => { S.startPts.splice(i, 1); render(); }));
+    return c;
+  }));
+  // closures
+  const deadline = DEADLINE[S.period];
+  $("cList").replaceChildren(...(S.closures.length ? S.closures.map((c, i) => {
+    const row = document.createElement("div"); row.className = "crow";
+    const nm = document.createElement("span"); nm.className = "nm"; nm.innerHTML = "<i></i>"; nm.append(c.street); nm.title = c.street;
+    c.at = Math.min(c.at, deadline - 5);
+    const when = document.createElement("div"); when.className = "when";
+    when.append("Closed from minute", stepper(c.at, 0, deadline - 5, 5, "minute", v => { c.at = v; render(); }));
+    row.append(nm, xbtn(`Reopen ${c.street}`, () => { S.closures.splice(i, 1); render(); }), when);
+    return row;
+  }) : [Object.assign(document.createElement("div"), { className: "empty", innerHTML: `<div class="qc-sq">${ic("nosign")}</div><div>No closures. Choose “Closure” above the map and click a street.</div>` })]));
+  syncMarkers();
+  drawClosed();
+}
+$("zFromCity").onclick = () => {
+  if (!cityData) return;
+  S.points = cityData.zones.slice(0, MAXZ).map(z => ({ lon: z.pos[0], lat: z.pos[1], name: z.name, type: ALIAS[z.type] ?? (TYPES[z.type] ? z.type : "residential"),
+    current: z.current, target: z.target }));
+  S.zoneMode = "map"; selZ = null;
+  balance(); render();
+};
+// make the goals add up to the scooters parked now: change the biggest goals first
+function balance() {
+  let diff = sum(S.points, "current") - sum(S.points, "target");
+  const order = S.points.map((_, i) => i).sort((a, b) => S.points[b].target - S.points[a].target);
+  for (let k = 0; diff && k < 100000; k++) {
+    const p = S.points[order[k % order.length]];
+    if (diff > 0) { p.target++; diff--; } else if (p.target > 0) { p.target--; diff++; }
+  }
+}
+$("zBalance").onclick = () => { balance(); render(); };
+$("zClear").onclick = () => { S.points = []; selZ = null; render(); };
+
+function syncMarkers() {
+  zMarks.forEach(m => m.remove()); vMarks.forEach(m => m.remove());
+  zMarks = !manual() ? [] : S.points.map((p, i) => {
+    const el = document.createElement("div");
+    el.innerHTML = `<div class="zpin${i === selZ ? " sel" : ""}"><b>P</b><span>${p.current}/${p.target}</span></div>`;
+    el.title = p.name;
+    const m = new maplibregl.Marker({ element: el, draggable: true, anchor: "left", offset: [-13, 0] }).setLngLat([p.lon, p.lat]).addTo(map);
+    m.on("dragend", () => { const ll = m.getLngLat(); p.lon = ll.lng; p.lat = ll.lat; refresh(); });
+    el.addEventListener("click", () => selectZone(i, true));
+    return m;
+  });
+  vMarks = S.starts !== "map" ? [] : S.startPts.map((pt, i) => {
+    const el = document.createElement("div");
+    el.innerHTML = `<div class="vpin"><b>${ic("van")}</b><span>V${i + 1}</span></div>`;
+    el.title = `Van ${i + 1} start`;
+    const m = new maplibregl.Marker({ element: el, draggable: true, anchor: "left", offset: [-13, 0] }).setLngLat(pt).addTo(map);
+    m.on("dragend", () => { const ll = m.getLngLat(); S.startPts[i] = [ll.lng, ll.lat]; refresh(); });
+    return m;
+  });
+}
+// closed streets: red lines over the map
+function drawClosed() {
+  if (!styleReady || !cityData) return;
+  const names = new Set(S.closures.map(c => c.street));
+  const data = { type: "FeatureCollection", features: cityData.streets.filter(st => names.has(st.name))
+    .map(st => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: st.path } })) };
+  if (map.getSource("closed")) return map.getSource("closed").setData(data);
+  map.addSource("closed", { type: "geojson", data });
+  map.addLayer({ id: "closed", type: "line", source: "closed", layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": "#FF3B30", "line-width": 5, "line-opacity": .9 } });
+}
 
 // back to the main map with the same view and camera
 $("back").onclick = e => {
