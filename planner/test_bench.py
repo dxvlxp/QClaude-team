@@ -50,6 +50,23 @@ class BenchTest(unittest.TestCase):
                 routed = bench.B.evaluate(case, bench.strip_edges(sol))["reroute_count"]
                 self.assertEqual(len(bench.reroutes(case, sol)["reroutes"]), routed)
 
+    def test_ruin_recreate_keeps_routes_feasible_and_balanced(self):
+        import random
+        case = bench.B.read_json(CASES / "hard_night_s73.json")
+        pb = bench.Problem(case)
+        routes = pb.from_solution(bench.B.greedy(case))
+        net = lambda rs: sorted((s, sum(q for r in rs for t, q in r if t == s)) for s in {t for r in rs for t, _ in r})
+        rnd = random.Random(3)
+        for mode in ("trip", "pair"):
+            for _ in range(100):
+                ch = bench.ruin_recreate(pb, routes, rnd, mode=mode)
+                if not ch:
+                    continue
+                new = [bench.normalize(ch.get(i, r)) for i, r in enumerate(routes)]
+                with self.subTest(mode=mode):
+                    self.assertTrue(all(bench.feasible(r) for r in new))
+                    self.assertEqual(net(new), net(routes))
+
 
 if __name__ == "__main__":
     unittest.main()

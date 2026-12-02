@@ -6,9 +6,10 @@ Pipeline:
      (+pickup / -drop). Moves: relocate/swap/reverse inside a route, move or
      exchange zero-net segments between vans, shift quantity between visits of
      one station, split a visit, move a pickup->drop pair to another van, and
-     ruin & recreate (medium/hard): drop every trip that visits a few nearby
-     stations, re-pair the removed pickups and drops by distance, and insert
-     each pair at its cheapest feasible place in any van.
+     ruin & recreate (medium/hard): around a few nearby stations drop every trip
+     that visits them, or only the pickup->drop units that touch them, re-pair
+     the removed pickups and drops by distance, and insert each pair at its
+     cheapest feasible place in any van.
      Cost = total km on the final (all closures applied) road graph, which is an
      upper bound on the real km, + tiny makespan weight + deadline penalty.
   3. Emit legs with explicit ``edge_ids``: shortest-km path that only enters a
@@ -45,8 +46,9 @@ W_LATE = 100.0         # km per minute past the deadline
 ITERS = {"easy": 30000, "medium": 150000, "hard": 250000}
 RESTARTS = 4           # independent anneals, best one is kept
 T0, T1 = 2.0, 0.02     # temperature, km: tuned on planner.tune (0.4/0.002 before: hard +3% km)
-RR = {"medium": 0.005, "hard": 0.01}   # share of ruin & recreate moves inside the anneal (none on easy)
+RR = {"medium": 0.02, "hard": 0.02}   # share of ruin & recreate moves inside the anneal (none on easy)
 POLISH = 0             # ruin & recreate descent moves after each anneal
+RR_MODE = "mix"         # ruin unit: "trip", "pair" or "mix" (half and half)
 
 
 class Net:
@@ -286,26 +288,61 @@ def best_pair_insert(pb, routes, p, d, k):
     return best
 
 
-def ruin_recreate(pb, routes, rnd, kmax=4):
-    """Remove every trip that visits one of a few nearby stations, re-pair the removed
-    pickups and drops by distance, and reinsert each pair at its cheapest feasible place."""
+def route_pairs(r):
+    """FIFO decomposition of a feasible route into (pickup index, drop index, units)."""
+    queue, out = [], []
+    for j, (_, q) in enumerate(r):
+        if q > 0:
+            queue.append([j, q])
+            continue
+        need = -q
+        while need:
+            i, left = queue[0]
+            m = min(need, left)
+            out.append((i, j, m))
+            need -= m
+            queue[0][1] -= m
+            if not queue[0][1]:
+                queue.pop(0)
+    return out
+
+
+def ruin_recreate(pb, routes, rnd, kmax=4, mode=None):
+    """Ruin & recreate around a few nearby stations, then re-pair the removed pickups
+    and drops by distance and reinsert each pair at its cheapest feasible place.
+
+    mode "trip": remove every trip (empty van to empty van) that visits those stations.
+    mode "pair": remove only the pickup->drop units that touch them; the rest of the
+    route stays, and its load between a removed pickup and drop only goes down."""
     D, sn = pb.net.D, pb.snode
     used = sorted({s for r in routes for s, _ in r})
     if not used:
         return None
+    mode = mode or RR_MODE
+    if mode == "mix":
+        mode = "pair" if rnd.random() < 0.5 else "trip"
     seed = rnd.choice(used)
     k = rnd.randint(1, kmax)
     near = set(sorted(used, key=lambda s: D[sn[seed]][sn[s]] + D[sn[s]][sn[seed]])[:k])
     new, pool = [], []
     for r in routes:
-        keep = []
-        for i, j in trips(r):
-            seg = r[i:j + 1]
-            if any(s in near for s, _ in seg):
-                pool += [list(x) for x in seg]
-            else:
-                keep += [list(x) for x in seg]
-        new.append(keep)
+        if mode == "trip":
+            keep = []
+            for i, j in trips(r):
+                seg = r[i:j + 1]
+                if any(s in near for s, _ in seg):
+                    pool += [list(x) for x in seg]
+                else:
+                    keep += [list(x) for x in seg]
+            new.append(keep)
+            continue
+        keep = [list(x) for x in r]
+        for i, j, m in route_pairs(r):
+            if r[i][0] in near or r[j][0] in near:
+                keep[i][1] -= m
+                keep[j][1] += m
+                pool += [[r[i][0], m], [r[j][0], -m]]
+        new.append(normalize(keep))
     if not pool:
         return None
     # re-pair: every drop takes units from the nearest removed pickups
@@ -358,7 +395,7 @@ def descend(pb, routes, moves, seed):
     return routes
 
 
-def anneal(pb, routes, iters, seed, t0=None, t1=None, rr=None):
+def anneal(pb, routes, iters, seed, t0=None, t1=None, rr=None, mode=None):
     t0 = T0 if t0 is None else t0
     t1 = T1 if t1 is None else t1
     rr = 0.0 if rr is None else rr
@@ -374,7 +411,7 @@ def anneal(pb, routes, iters, seed, t0=None, t1=None, rr=None):
 
     def move():
         if rr and rnd.random() < rr:
-            return ruin_recreate(pb, routes, rnd)
+            return ruin_recreate(pb, routes, rnd, mode=mode)
         kind = rnd.random()
         a = rnd.randrange(nt)
         ra = routes[a]
@@ -534,7 +571,7 @@ def score(res):
     return (not res["complete"], round(res["distance_km"], 9), res["makespan_minutes"])
 
 
-def solve(case, iters=None, seed=None, restarts=RESTARTS, t0=None, t1=None, chain=False, rr=None, polish=None):
+def solve(case, iters=None, seed=None, restarts=RESTARTS, t0=None, t1=None, chain=False, rr=None, polish=None, mode=None):
     """Return dict with best solution (explicit edge_ids), its metrics, and the greedy baseline.
 
     chain: each restart starts from the best plan so far instead of from greedy."""
@@ -553,7 +590,7 @@ def solve(case, iters=None, seed=None, restarts=RESTARTS, t0=None, t1=None, chai
     start = pb.from_solution(g)
     method, sol, res = "greedy", g_edges, B.evaluate(case, g_edges)
     for k in range(restarts):
-        routes = anneal(pb, start, iters, seed * 101 + k, t0, t1, rr)
+        routes = anneal(pb, start, iters, seed * 101 + k, t0, t1, rr, mode)
         routes = descend(pb, routes, POLISH if polish is None else polish, seed * 101 + k)
         try:
             ours = pb.to_solution(routes, with_edges=True)
