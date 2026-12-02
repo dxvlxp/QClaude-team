@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "mode": "benchmark",
+  "id": "grid_high_demand",
+  "name": "High demand and closures",
+  "period": "night",
+  "seed": 89,
+  "grid": {
+    "width": 6,
+    "height": 4
+  },
+  "zones": {
+    "count": 12
+  },
+  "scooters": {
+    "total": 200,
+    "imbalance": 0.47
+  },
+  "vans": {
+    "count": 5
+  },
+  "closures": [
+    {
+      "at_minute": 2,
+      "random": true
+    },
+    {
+      "at_minute": 5,
+      "random": true
+    }
+  ]
+}

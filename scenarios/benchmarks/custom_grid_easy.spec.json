@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "mode": "benchmark",
+  "id": "grid_easy",
+  "name": "Grid baseline",
+  "period": "morning",
+  "seed": 42,
+  "grid": {
+    "width": 4,
+    "height": 3
+  },
+  "zones": {
+    "count": 8
+  },
+  "scooters": {
+    "total": 160,
+    "imbalance": 0.18
+  },
+  "vans": {
+    "count": 2
+  },
+  "traffic": {
+    "mode": "off"
+  }
+}

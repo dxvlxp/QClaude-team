@@ -16,6 +16,7 @@ extra "bench" block: our metrics, greedy metrics and the Solution JSON.
 
 import argparse
 from functools import lru_cache
+from html import escape
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import math
@@ -23,6 +24,24 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from planner import bench
+from scenarios import generate as scenarios
+
+CUSTOM = scenarios.ROOT / 'scenarios' / 'benchmarks'
+SAVED = scenarios.ROOT / 'scenarios' / 'saved'
+
+
+def scenario_files(folder):
+    return sorted(p for p in folder.glob('*.json') if not p.name.endswith('.spec.json'))
+
+
+def case_path(case_id):
+    scenarios.slug(case_id)
+    for folder in (CUSTOM, SAVED, CASES):
+        path = folder / f'{case_id}.json'
+        if path.is_file():
+            return path
+    raise FileNotFoundError(case_id)
+
 
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "mockup"
@@ -115,6 +134,11 @@ def view(case, out, *, geographic=False):
         pos = {n["id"]: [n["lon"], n["lat"]] for n in case["nodes"]}
         center = [(min(p[i] for p in pos.values()) + max(p[i] for p in pos.values())) / 2 for i in range(2)]
 
+    center = list(KAZAN)
+    if all("lon" in n and "lat" in n for n in case["nodes"]):
+        pos = {n["id"]: [n["lon"], n["lat"]] for n in case["nodes"]}
+        center = [(min(p[i] for p in pos.values()) + max(p[i] for p in pos.values())) / 2 for i in range(2)]
+
     # streets: one line per road pair, jam = slowdown vs the fastest road minute/km in the case
     pace = min(e["travel_minutes"][p] / e["distance_km"] for e in case["edges"] for p in PERIODS)
     streets, seen = [], set()
@@ -134,8 +158,8 @@ def view(case, out, *, geographic=False):
     for r in res["routes"]:
         for v in r["visits"]:
             drops[v["station_id"]] += v["drop"]
-    zones = [{"name": s["name"] if geographic else f"{s['id']} · {s['node_id']}", "type": s.get("kind") or "station",
-              "district": KIND_RU.get(s.get("kind"), s.get("kind")),
+    zones = [{"name": escape(s["name"]) if s.get("name") else f"{s['id']} · {s['node_id']}", "type": s.get("kind") or "station",
+              "district": escape(KIND_RU.get(s.get("kind"), s.get("kind")) or ""),
               "pos": pos[s["node_id"]], "current": s["available"], "target": s["target"],
               "slots": sunflower(pos[s["node_id"]], s["available"] + drops[s["id"]] + 2)}
              for s in case["stations"]]
@@ -183,7 +207,7 @@ def view(case, out, *, geographic=False):
     g = out["greedy_result"]
     return {
         "center": center,
-        "start_clock": START_CLOCK.get(period, 23) * 3600,
+        "start_clock": case.get("start_seconds", START_CLOCK.get(period, 23) * 3600),
         "slots": SLOTS, "plan_slot": SLOTS[PERIODS.index(period)],
         "traffic": BASE.get("traffic", {}),
         "streets": streets,
@@ -220,9 +244,7 @@ def solve_view(case):
 @lru_cache(maxsize=64)
 def solved(case_id):
     """Solve a case from the set once; both pages reuse the result."""
-    path = CASES / f"{case_id}.json"
-    if path.parent != CASES or not path.is_file():
-        raise FileNotFoundError(case_id)
+    path = case_path(case_id)
     case = bench.B.read_json(path)
     return case, bench.solve(case)
 
@@ -294,7 +316,7 @@ def list_cases():
         name = p.stem
         diff = name.split("_")[0] if name.split("_")[0] in ("easy", "medium", "hard") else "edge"
         out.append({"id": name, "difficulty": diff})
-    return out
+    return out + [{"id": p.stem, "difficulty": "custom", "custom": True} for p in scenario_files(CUSTOM)]
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -318,6 +340,19 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         url = urlparse(self.path)
+        if url.path == "/api/scenarios":
+            return self._json(200, [{"id": p.stem, "custom": folder == CUSTOM}
+                                    for folder in (SAVED, CUSTOM) for p in scenario_files(folder)])
+        if url.path == "/api/scenario":
+            try:
+                path = case_path(parse_qs(url.query).get("id", [""])[0])
+                if path.parent not in (SAVED, CUSTOM):
+                    raise FileNotFoundError(path.stem)
+                case, out = solved(path.stem)
+                return self._json(200, {"case": case, "map": view(case, out), "solution": out["solution"],
+                                        "spec": scenarios.read(path.with_suffix(".spec.json"))})
+            except (ValueError, FileNotFoundError):
+                return self._json(404, {"error": "Scenario not found"})
         if url.path == "/api/cases":
             return self._json(200, list_cases())
         if url.path == "/api/summary":
@@ -328,19 +363,34 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(200, solve_known(cid) if url.path == "/api/solve" else bench_known(cid))
             except FileNotFoundError:
                 return self._json(404, {"error": f"нет сценария {cid}"})
-            except (ValueError, KeyError, TypeError) as e:
+            except (ValueError, KeyError, TypeError, ImportError, OSError) as e:
                 return self._json(400, {"error": str(e)})
         return super().do_GET()
 
     def do_POST(self):
         route = urlparse(self.path).path
-        if route not in ("/api/solve", "/api/bench"):
+        if route not in ("/api/solve", "/api/bench", "/api/scenario"):
             return self._json(404, {"error": "not found"})
         n = int(self.headers.get("Content-Length") or 0)
         if n <= 0 or n > MAX_BODY:
             return self._json(413, {"error": "пустой или слишком большой файл"})
         try:
             case = json.loads(self.rfile.read(n).decode("utf-8-sig"))
+            if route == "/api/scenario":
+                generated, report = scenarios.create(case)
+                out = bench.solve(generated)
+                if not out["result"]["complete"]:
+                    return self._json(422, {"error": "The planner could not finish before the deadline"})
+                folder = CUSTOM if generated.get("custom") else SAVED
+                if folder == SAVED and (generated["id"].startswith("custom_") or
+                                        (CASES / f'{generated["id"]}.json').is_file()):
+                    raise ValueError("Choose a scenario ID outside the course and custom namespaces")
+                path = folder / (generated["id"] + ".json")
+                scenarios.write(path.with_suffix(".spec.json"), case)
+                scenarios.write(path, generated)
+                solved.cache_clear()
+                return self._json(200, {"case": generated, "map": view(generated, out),
+                                        "solution": out["solution"], "report": report})
             return self._json(200, solve_view(case) if route == "/api/solve" else bench_upload(case))
         except (ValueError, KeyError, TypeError) as e:
             return self._json(400, {"error": f"сценарий не подходит: {e}"})

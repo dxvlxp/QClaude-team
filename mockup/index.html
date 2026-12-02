@@ -67,6 +67,8 @@
   .side-scroll { padding: 18px 14px 16px; overflow: auto; min-height: 0; scrollbar-width: none; }
   .scenario-footer { padding: 9px 14px 14px; border-top: 1px solid var(--fill); }
   .scenario-footer .citysel { width: 100%; max-width: none; }
+  .scenario-footer .scrow { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .scenario-footer .scrow a { color: var(--blue); font-size: 13px; font-weight: 600; text-decoration: none; }
   /* селект города: своя стрелка с отступом справа, ровные поля слева и справа */
   .citysel { margin-top: 6px; font: 600 13px/1.2 inherit; font-family: inherit; color: var(--label); border: 0; border-radius: 9px;
     padding: 6px 30px 6px 11px; max-width: 230px; cursor: pointer; -webkit-appearance: none; appearance: none;
@@ -375,6 +377,10 @@
     <label for="scenarioSel">City scenario</label>
     <select id="scenarioSel" class="citysel"></select>
   </div>
+  <div class="scenario-footer" id="customFooter">
+    <div class="scrow"><label for="scenario-picker">Свои сценарии</label><a href="scenario.html">Редактор →</a></div>
+    <select id="scenario-picker" class="citysel"><option value="">Не выбран</option></select>
+  </div>
 </div>
 
 <div id="right" class="glass">
@@ -578,6 +584,17 @@ let D, map, overlay, t = 0, speed = 45, playing = true, endT = 0, lastFrame = pe
 const QS = new URLSearchParams(location.search), CASE = QS.get("case"), CITY = QS.get("city") || "kazan";
 const SCENARIO = QS.get("scenario");
 const UPLOAD = "qclaude-upload-view";
+const scenarioPicker = document.getElementById("scenario-picker");
+fetch("/api/scenarios").then(r => r.json()).then(list => {
+  list.forEach(item => scenarioPicker.add(new Option(item.id, item.id)));
+  if (list.some(item => item.id === CASE)) scenarioPicker.value = CASE;
+}).catch(() => {});
+scenarioPicker.onchange = () => {
+  const url = new URL(location.href);
+  if (scenarioPicker.value) url.searchParams.set("case", scenarioPicker.value);
+  else url.searchParams.delete("case");
+  location.href = url.href;
+};
 // города: cities/index.json (собирает build_city.py); нет файла — демо-сценарий data.json
 let CITIES = [], CITY_SCENARIOS = [];
 const cityData = () => fetch("cities/index.json").then(r => r.ok ? r.json() : []).catch(() => [])
