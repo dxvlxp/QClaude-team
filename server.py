@@ -101,7 +101,7 @@ def coords(case):
     return {k: tuple(p[ix[k]]) for k in ids}
 
 
-def view(case, out):
+def view(case, out, *, geographic=False):
     """Turn a case and its evaluated solution into the mockup data.json shape."""
     xy = coords(case)
     xs = [p[0] for p in xy.values()]
@@ -110,6 +110,10 @@ def view(case, out):
     k_lon = 111.32 * math.cos(math.radians(KAZAN[1]))
     pos = {k: [round(KAZAN[0] + (x - cx) / k_lon, 7), round(KAZAN[1] + (y - cy) / 110.54, 7)]
            for k, (x, y) in xy.items()}
+    center = list(KAZAN)
+    if geographic:
+        pos = {n["id"]: [n["lon"], n["lat"]] for n in case["nodes"]}
+        center = [(min(p[i] for p in pos.values()) + max(p[i] for p in pos.values())) / 2 for i in range(2)]
 
     # streets: one line per road pair, jam = slowdown vs the fastest road minute/km in the case
     pace = min(e["travel_minutes"][p] / e["distance_km"] for e in case["edges"] for p in PERIODS)
@@ -120,8 +124,8 @@ def view(case, out):
             continue
         seen.add(key)
         streets.append({"path": [pos[e["from"]], pos[e["to"]]],
-                        "name": f"{key[0]}–{key[1]} · {e['distance_km']:.2f} км",
-                        "cls": "medium",
+                        "name": e.get("name") if geographic else f"{key[0]}–{key[1]} · {e['distance_km']:.2f} км",
+                        "cls": e.get("class", "medium") if geographic else "medium",
                         "jam": [round(e["travel_minutes"][p] / e["distance_km"] / pace, 2) for p in PERIODS]})
 
     res = out["result"]
@@ -130,7 +134,7 @@ def view(case, out):
     for r in res["routes"]:
         for v in r["visits"]:
             drops[v["station_id"]] += v["drop"]
-    zones = [{"name": f"{s['id']} · {s['node_id']}", "type": s.get("kind") or "station",
+    zones = [{"name": s["name"] if geographic else f"{s['id']} · {s['node_id']}", "type": s.get("kind") or "station",
               "district": KIND_RU.get(s.get("kind"), s.get("kind")),
               "pos": pos[s["node_id"]], "current": s["available"], "target": s["target"],
               "slots": sunflower(pos[s["node_id"]], s["available"] + drops[s["id"]] + 2)}
@@ -172,13 +176,13 @@ def view(case, out):
             if key in done:
                 continue
             done.add(key)
-            closures.append({"t": ev["at_minute"] * 60, "street": f"{key[0]}–{key[1]}",
+            closures.append({"t": ev["at_minute"] * 60, "street": e.get("name") if geographic else f"{key[0]}–{key[1]}",
                              "coords": [pos[e["from"]], pos[e["to"]]]})
 
     period = case["period"]
     g = out["greedy_result"]
     return {
-        "center": list(KAZAN),
+        "center": center,
         "start_clock": START_CLOCK.get(period, 23) * 3600,
         "slots": SLOTS, "plan_slot": SLOTS[PERIODS.index(period)],
         "traffic": BASE.get("traffic", {}),

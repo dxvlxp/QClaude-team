@@ -63,7 +63,10 @@
   .card { background: var(--card); border-radius: 20px; box-shadow: inset 0 1px 0 var(--card-rim), inset 0 0 0 .5px var(--g-rim2); }
 
   /* ---------- side panel ---------- */
-  #side { top: 14px; left: 14px; width: 352px; padding: 18px 14px 16px; max-height: calc(100% - 28px); overflow: auto; scrollbar-width: none; }
+  #side { top: 14px; left: 14px; width: 352px; padding: 0; max-height: calc(100% - 28px); display: flex; flex-direction: column; }
+  .side-scroll { padding: 18px 14px 16px; overflow: auto; min-height: 0; scrollbar-width: none; }
+  .scenario-footer { padding: 9px 14px 14px; border-top: 1px solid var(--fill); }
+  .scenario-footer .citysel { width: 100%; max-width: none; }
   /* селект города: своя стрелка с отступом справа, ровные поля слева и справа */
   .citysel { margin-top: 6px; font: 600 13px/1.2 inherit; font-family: inherit; color: var(--label); border: 0; border-radius: 9px;
     padding: 6px 30px 6px 11px; max-width: 230px; cursor: pointer; -webkit-appearance: none; appearance: none;
@@ -256,6 +259,7 @@
 <canvas id="wx"></canvas>
 
 <div id="side" class="glass">
+  <div class="side-scroll">
   <div class="head">
     <div class="appicon lg"><i data-i="scooter"></i></div>
     <div>
@@ -310,7 +314,12 @@
       <span style="--c: var(--ok)">баланс</span>
     </div>
   </div>
-  <div class="foot">Метрики по ТЗ: makespan — когда закончит последний фургон, пробег — сумма расстояний всех фургонов. Фургоны выезжают пустыми. Каждая точка — отдельный самокат на тротуаре. Круг — зона, подпись — сейчас / нужно к утру. Сплошная линия — пройденный путь, пунктир — план. План в макете моковый, в прототипе его строят A* и simulated annealing.</div>
+  <div class="foot">Метрики по ТЗ: makespan — когда закончит последний фургон, пробег — сумма расстояний всех фургонов. Каждая точка — отдельный самокат. Круг — зона, подпись — текущий остаток и цель. Сплошная линия — пройденный путь, пунктир — план.</div>
+  </div>
+  <div class="scenario-footer" id="scenarioFooter" hidden>
+    <label for="scenarioSel">City scenario</label>
+    <select id="scenarioSel" class="citysel"></select>
+  </div>
 </div>
 
 <div id="right" class="glass">
@@ -491,12 +500,21 @@ let D, map, overlay, t = 0, speed = 45, playing = true, endT = 0, lastFrame = pe
 
 // источник данных: ?case=<id> — решаем сценарий бенчмарка на сервере, ?case=upload — загруженный файл, иначе демо-план Казани
 const QS = new URLSearchParams(location.search), CASE = QS.get("case"), CITY = QS.get("city") || "kazan";
+const SCENARIO = QS.get("scenario");
 const UPLOAD = "qclaude-upload-view";
 // города: cities/index.json (собирает build_city.py); нет файла — демо-сценарий data.json
-let CITIES = [];
+let CITIES = [], CITY_SCENARIOS = [];
 const cityData = () => fetch("cities/index.json").then(r => r.ok ? r.json() : []).catch(() => [])
   .then(list => { CITIES = list; const c = list.find(x => x.slug === CITY) || list.find(x => x.slug === "kazan");
-    return fetch(c ? c.file : "data.json").then(r => r.json()); });
+    return fetch("cities/scenarios/index.json").then(r => r.ok ? r.json() : {}).catch(() => ({})).then(index => {
+      CITY_SCENARIOS = index[c?.slug] || [];
+      const scenario = CITY_SCENARIOS.find(item => item.id === SCENARIO);
+      return fetch(scenario?.file || c?.file || "data.json").then(r => {
+        if (!r.ok) throw new Error("Could not load city scenario");
+        return r.json();
+      });
+    });
+  });
 (CASE === "upload" ? Promise.resolve(JSON.parse(sessionStorage.getItem(UPLOAD) || "null"))
   : CASE ? fetch(`/api/solve?case=${encodeURIComponent(CASE)}`).then(r => r.json())
   : cityData())
@@ -505,6 +523,18 @@ const cityData = () => fetch("cities/index.json").then(r => r.ok ? r.json() : []
 
 function init(data) {
   D = data;
+  if (D.scenario) {
+    view.wx = D.scenario.weather;
+    view.slot = String(D.slots.indexOf(D.plan_slot));
+    document.querySelectorAll(".seg[data-k]").forEach(seg => seg.querySelectorAll("button")
+      .forEach(button => button.classList.toggle("on", button.dataset.v === view[seg.dataset.k])));
+    playing = false;
+    playBtn.innerHTML = ic("play");
+    playBtn.setAttribute("aria-label", "Play");
+    document.querySelector(".clockrow .slot").textContent =
+      {morning: "Morning", day: "Daytime", evening: "Evening", night: "Night"}[D.plan_slot];
+    document.getElementById("jamNote").textContent = "Travel times use the scenario's traffic settings";
+  }
   D.vans.forEach((v, i) => v.ci = i % 8);
   D.zones.forEach((z, i) => { z.i = i; z.district = z.district ?? districtOf(z.name); });
   D.closures = D.closures || [];
@@ -516,6 +546,7 @@ function init(data) {
   document.getElementById("sub").textContent = D.bench ? `QClaude · ${D.bench.id} · ${D.metrics.scooters} самокатов · ${D.vans.length} фургонов`
     : `QClaude · ${D.city?.name ?? "Казань"} · ${D.metrics.scooters} самокатов · ${D.zones.length} зон · ${D.vans.length} фургонов`;
   cityInit();
+  scenarioInit();
   benchInit();
   D.events = [];
   D.vans.forEach(v => v.legs.forEach(l => D.events.push({ ...l, van: v.id })));
@@ -529,7 +560,7 @@ function init(data) {
   });
   map.on("style.load", addBuildings);
   mapControls();
-  if ((D.bench || D.city) && !S?.cam) { const pts = D.bench ? D.nodes : D.zones.map(z => z.pos), xs = pts.map(n => n[0]), ys = pts.map(n => n[1]);
+  if ((D.bench || D.city) && !S?.cam) { const pts = D.bench || D.scenario ? D.nodes : D.zones.map(z => z.pos), xs = pts.map(n => n[0]), ys = pts.map(n => n[1]);
     map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: PAD(), duration: 0, maxZoom: 15.5 }); }
   map.on("dragstart", () => setFollow(null));
   document.getElementById("flStop").onclick = () => setFollow(null);
@@ -542,7 +573,21 @@ function init(data) {
 
 // ---------- состояние страницы: переживает перезагрузку (localStorage) ----------
 // время, скорость, пауза, вид карты, камера, что раскрыто справа, выбранные зона/самокат, слежение за фургоном
-const STORE = "qclaude-mockup-state-v1" + (CASE ? ":" + CASE : ":city:" + CITY);
+const STORE = "qclaude-mockup-state-v1" + (CASE ? ":" + CASE : ":city:" + CITY + (SCENARIO ? ":scenario:" + SCENARIO : ""));
+function scenarioInit() {
+  if (CASE || !CITY_SCENARIOS.length) return;
+  const select = document.getElementById("scenarioSel");
+  select.replaceChildren(new Option("Default city demo", ""),
+    ...CITY_SCENARIOS.map(item => new Option(item.name, item.id)));
+  select.value = D.scenario ? SCENARIO : "";
+  select.onchange = () => {
+    const params = new URLSearchParams({ city: CITY });
+    if (select.value) params.set("scenario", select.value);
+    params.set("reset", "");
+    location.search = params.toString();
+  };
+  document.getElementById("scenarioFooter").hidden = false;
+}
 function cityInit() {
   const sel = document.getElementById("citySel");
   if (!CITIES.length && !cityInit.tried) cityInit.tried = true, fetch("cities/index.json").then(r => r.ok ? r.json() : []).then(l => { CITIES = l; cityInit(); }).catch(() => {});
@@ -677,6 +722,7 @@ const wxHour = () => view.wxsync === "on" ? wxBase + t / 3600 : +view.wxh;
 // погода в точке: билинейная интерполяция по сетке + плавный переход между часами
 function wxAt(lon, lat, hf) {
   if (view.wx === "clear") return { kind: 0, p: 0 };
+  if (D?.scenario?.weather === view.wx) return { kind: view.wx === "rain" ? 1 : 2, p: 0.8 };
   if (view.wx !== "fc") {  // демо: полоса осадков идёт с юго-запада на северо-восток, ~4 км/ч
     const k = view.wx === "rain" ? 1 : 2, x = (lon - WX_BOUNDS[0]) * 63, y = (lat - WX_BOUNDS[1]) * 111;  // км
     const d = (x * 0.8 + y * 0.6) - (hf - wxBase) * 4 - 4, band = Math.exp(-(d * d) / 40);
