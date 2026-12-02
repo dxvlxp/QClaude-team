@@ -53,6 +53,13 @@
   .sheet tr { cursor: default; } .sheet tbody tr:hover { background: var(--fill); }
   .path { color: var(--label2); font-size: 11px; max-width: 170px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pick { color: var(--orange); } .drop { color: var(--deficit); }
+  .hit { stroke: transparent; cursor: pointer; pointer-events: stroke; }
+  .hit:hover { stroke: rgba(229,72,77,.28); }
+  .nopt { pointer-events: none; }
+  .live li { margin: 0 0 8px; font-size: 13px; } .live ol { padding-left: 18px; margin: 8px 0 0; }
+  .live .meta { color: var(--label2); font-size: 12px; }
+  .alloc td { vertical-align: top; } .alloc .zones { font-size: 12px; line-height: 1.7; }
+  .alloc .z { display: inline-block; background: var(--fill); border-radius: 6px; padding: 0 6px; margin: 0 2px 2px 0; white-space: nowrap; }
   #loading { position: fixed; inset: 0; background: rgba(242,242,247,.7); display: none; place-items: center; z-index: 10; font-size: 15px; font-weight: 600; }
   #loading.on { display: grid; }
   @media (max-width: 980px) {
@@ -60,8 +67,10 @@
     .col { display: contents; }
     .card { min-width: 0; overflow-x: auto; }
     #mapCard { grid-row: 4; }
-    #sheets { grid-row: 5; }
-    #summaryCard { grid-row: 6; }
+    #liveCard { grid-row: 5; }
+    #allocCard { grid-row: 6; }
+    #sheets { grid-row: 7; }
+    #summaryCard { grid-row: 8; }
     svg { height: clamp(260px, 55svh, 480px); }
     button, a.btn, label.btn, select, .ctl input { min-height: 44px; }
     select { font-size: 16px; }
@@ -112,7 +121,18 @@
       <svg id="svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet"></svg>
       <div class="ctl"><button id="play">▶</button><input type="range" id="time" min="0" max="1000" value="1000" aria-label="Time" /><span class="num" id="tlabel">—</span></div>
       <div class="legend"><span><i style="background:var(--surplus)"></i>surplus</span><span><i style="background:var(--deficit)"></i>deficit</span><span><i style="background:var(--green)"></i>balanced</span>
-        <span><i style="background:var(--red);border-radius:2px"></i>closure</span><span>■ van start</span><span>station label: now/target</span></div>
+        <span><i style="background:var(--red);border-radius:2px"></i>closure</span><span>■ van start</span><span>⟳ rerouted</span><span>station label: now/target</span></div>
+    </div>
+    <div class="card live" id="liveCard" hidden>
+      <h2>Live re-planning · a road closes while the vans drive</h2>
+      <div class="note" style="margin-top:0" id="liveHint">Pause at any minute and <b>click a road</b> on the diagram: it closes from that minute, every van keeps what it has done and its load, and the rest of the plan is re-planned around the closure (POST /api/replan, checked by the official evaluator).</div>
+      <div class="big" id="liveBig" style="margin-top:10px" hidden></div>
+      <ol id="liveLog"></ol>
+      <div class="row" style="margin-top:6px"><button id="liveReset" hidden>Reset to the original plan</button><button id="liveDl" hidden>Case + solution + reroute log ↓</button></div>
+    </div>
+    <div class="card" id="allocCard" hidden>
+      <h2>Allocation plan · which zones each van serves</h2>
+      <table class="alloc" id="alloc"></table>
     </div>
     <div class="sheets" id="sheets"></div>
   </div>
@@ -126,6 +146,7 @@ const fmt = (x, d = 2) => (+x).toFixed(d);
 const PER = { morning: "morning", daytime: "daytime", evening: "evening", night: "night" };
 const QS = new URLSearchParams(location.search);
 let R = null, T = 0, playing = false, hlLeg = null;
+let LIVE = null;   // {base: original R, log: [{minute, roads, before, after, reroutes}]}
 
 // ---------- loading ----------
 function busy(on, txt) { $("loading").classList.toggle("on", on); if (txt) $("loadTxt").textContent = txt; $("go").disabled = on; }
@@ -135,7 +156,7 @@ async function load(url, opts) {
   try {
     const r = await fetch(url, opts), d = await r.json();
     if (!r.ok || d.error) throw new Error(d.error || r.statusText);
-    R = d; T = d.ours.makespan_minutes; render();
+    R = d; LIVE = { base: d, log: [] }; T = d.ours.makespan_minutes; render();
   } catch (e) { $("pickNote").innerHTML = `<span class="err">Failed: ${e.message}</span>`; }
   busy(false);
 }
@@ -179,7 +200,7 @@ function renderSummary(s) {
 }
 
 // ---------- scenario ----------
-function render() {
+function render(keepT = false) {
   const C = R.case, o = R.ours, g = R.greedy;
   $("hsub").textContent = `${C.id || "uploaded file"} · ${C.difficulty || ""} · ${PER[C.period] || C.period}`;
   if (C.custom) $("hsub").append(" / Custom benchmark");
@@ -205,16 +226,16 @@ function render() {
     + row("Total van time, min", fmt(o.vehicle_minutes, 1), fmt(g.vehicle_minutes, 1), null)
     + row("Unmet deficit", o.unmet_target, g.unmet_target, null)
     + row("Evaluator reroutes", o.reroute_count, g.reroute_count, null);
-  $("resNote").textContent = `Paths are explicit (edge_ids) and checked by the benchmarks_v2 evaluator: connectivity, timing, entering open roads only. Solved in ${R.runtime_ms} ms.`;
+  $("resNote").textContent = `Paths are explicit (edge_ids) and checked by the benchmarks_v2 evaluator: connectivity, timing, entering open roads only. Solved in ${R.runtime_ms} ms.${LIVE?.log.length ? ` Ours now includes ${LIVE.log.length} live closure(s); greedy is for the original scenario.` : ""}`;
   $("dl").onclick = () => { const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(R.solution, null, 2)], { type: "application/json" }));
     a.download = `${C.id || "case"}.solution.json`; a.click(); URL.revokeObjectURL(a.href); };
-  prepare(); renderSheets(); draw();
+  prepare(keepT); renderSheets(); renderAlloc(); renderLive(); draw();
 }
 
 // ---------- diagram geometry ----------
 let G = null;
-function prepare() {
+function prepare(keepT) {
   const C = R.case, xy = R.xy;
   const xs = Object.values(xy).map(p => p[0]), ys = Object.values(xy).map(p => p[1]);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
@@ -226,7 +247,7 @@ function prepare() {
   const routes = R.ours.routes.slice().sort((a, b) => a.truck_id.localeCompare(b.truck_id));
   G = { P, E, closeAt, pairs, routes, span, w: x1 - x0 + 2 * pad, h: y1 - y0 + 2 * pad, unit: span / 100 };
   $("svg").setAttribute("viewBox", `0 0 ${G.w} ${G.h}`);
-  $("time").max = 1000; T = R.ours.makespan_minutes; syncSlider();
+  $("time").max = 1000; if (!keepT) T = R.ours.makespan_minutes; T = Math.min(T, R.ours.makespan_minutes); syncSlider();
 }
 function posAt(rt, t) {
   const tr = rt.traversals;
@@ -256,7 +277,7 @@ function draw() {
   C.events.forEach(ev => ev.edge_ids.forEach(id => { const e = G.E[id], k = [e.from, e.to].sort().join("|"); if (seen.has(k)) return; seen.add(k);
     const a = G.P(e.from), b = G.P(e.to), shut = t >= ev.at_minute;
     out.push(line(a, b, `stroke="var(--red)" stroke-width="${u * (shut ? 1.1 : 0.7)}" ${shut ? "" : `stroke-dasharray="${u * 1.2} ${u}"`} stroke-linecap="round" opacity="${shut ? 1 : .6}"`));
-    out.push(`<text x="${(a[0] + b[0]) / 2}" y="${(a[1] + b[1]) / 2 - u * 1.3}" font-size="${u * 2.1}" text-anchor="middle" fill="var(--red)" font-weight="600">${shut ? "closed" : "closes"} from min ${ev.at_minute}</text>`);
+    out.push(`<text x="${(a[0] + b[0]) / 2}" y="${(a[1] + b[1]) / 2 - u * 1.3}" font-size="${u * 1.9}" text-anchor="middle" fill="var(--red)" font-weight="600" paint-order="stroke" stroke="#FAFAFC" stroke-width="${u * 0.6}">${shut ? "closed" : "closes"} min ${+(+ev.at_minute).toFixed(1)}</text>`);
   }));
   // van routes: the full plan thin, the driven part thick; offset so they do not merge
   const n = G.routes.length;
@@ -267,9 +288,16 @@ function draw() {
       const ox = -dy / L * off, oy = dx / L * off, A = [a[0] + ox, a[1] + oy], B = [b[0] + ox, b[1] + oy];
       const inHl = hlLeg && hlLeg.truck === rt.truck_id && j >= hlLeg.from && j < hlLeg.to;
       const done = x.arrive_minute <= t;
-      out.push(line(A, B, `stroke="${col}" stroke-width="${u * (inHl ? 1.6 : done ? 0.9 : 0.45)}" opacity="${inHl ? 1 : done ? .85 : .35}" stroke-linecap="round"`));
+      out.push(line(A, B, `class="nopt" stroke="${col}" stroke-width="${u * (inHl ? 1.6 : done ? 0.9 : 0.45)}" opacity="${inHl ? 1 : done ? .85 : .35}" stroke-linecap="round"`));
     });
   });
+  // click targets: one per road (both directions)
+  for (const k in G.pairs) { const e = G.pairs[k][0];
+    out.push(line(G.P(e.from), G.P(e.to), `class="hit" data-k="${k}" stroke-width="${u * 2.4}" stroke-linecap="round"`)); }
+  // ⟳ where a van got a new path
+  (LIVE?.log || []).forEach(L => L.reroutes.forEach(r => { if (t < r.at_minute) return;
+    const i = G.routes.findIndex(x => x.truck_id === r.truck_id), p = G.P(r.node_id);
+    out.push(`<text class="nopt" x="${p[0] + u * 1.4}" y="${p[1] - u * 1.4}" font-size="${u * 4.2}" fill="${VC[i % VC.length]}" font-weight="800" paint-order="stroke" stroke="#fff" stroke-width="${u * 0.7}"><title>${r.truck_id} re-planned here at min ${fmt(r.at_minute, 1)}</title>⟳</text>`); }));
   // stations
   const st = stockAt(t);
   C.stations.forEach(s => { const p = G.P(s.node_id), d = st[s.id] - s.target;
@@ -281,7 +309,7 @@ function draw() {
   G.routes.forEach((rt, i) => { const col = VC[i % VC.length], tk = C.trucks.find(x => x.id === rt.truck_id), s0 = G.P(tk.start_node_id);
     out.push(`<rect x="${s0[0] - u * 1.3}" y="${s0[1] - u * 1.3}" width="${u * 2.6}" height="${u * 2.6}" fill="none" stroke="${col}" stroke-width="${u * 0.45}"/>`);
     const p = posAt(rt, t), load = rt.visits.filter(v => v.at_minute <= t).pop()?.load_after ?? 0;
-    out.push(`<g><circle cx="${p[0]}" cy="${p[1]}" r="${u * 2.3}" fill="${col}" stroke="#fff" stroke-width="${u * 0.4}"/>
+    out.push(`<g class="nopt"><circle cx="${p[0]}" cy="${p[1]}" r="${u * 2.3}" fill="${col}" stroke="#fff" stroke-width="${u * 0.4}"/>
       <text x="${p[0]}" y="${p[1] + u * 0.75}" font-size="${u * 2}" text-anchor="middle" fill="#fff" font-weight="700">${rt.truck_id.replace(/^v/, "")}</text>
       <text x="${p[0] + u * 2.8}" y="${p[1] - u * 2}" font-size="${u * 1.9}" fill="${col}" font-weight="700">${rt.truck_id} · ${load}/10</text></g>`);
   });
@@ -317,6 +345,65 @@ function renderSheets() {
     tr.onclick = () => { playing = false; $("play").textContent = "▶"; T = +tr.dataset.m; syncSlider(); draw(); };
   });
 }
+
+// ---------- allocation plan: van → zones ----------
+function renderAlloc() {
+  $("allocCard").hidden = false;
+  let tp = 0, td = 0;
+  const rows = G.routes.map((rt, i) => {
+    const col = VC[i % VC.length], up = rt.visits.reduce((s, v) => s + v.pickup, 0), dn = rt.visits.reduce((s, v) => s + v.drop, 0);
+    tp += up; td += dn;
+    const zones = rt.visits.length ? rt.visits.map(v => `<span class="z">${v.station_id} ${v.pickup ? `<span class="pick">+${v.pickup}</span>` : ""}${v.drop ? `<span class="drop">−${v.drop}</span>` : ""}</span>`).join("→ ") : `<span class="note">not used</span>`;
+    return `<tr><td><b style="color:${col}">${rt.truck_id}</b></td><td class="zones">${zones}</td><td class="n pick">${up}</td><td class="n drop">${dn}</td><td class="n">${fmt(rt.distance_km)}</td><td class="n">${fmt(rt.minutes, 1)}</td></tr>`;
+  }).join("");
+  $("alloc").innerHTML = `<tr><th>van</th><th>zones in order (+ picked up, − dropped off)</th><th class="n">picked</th><th class="n">dropped</th><th class="n">km</th><th class="n">done, min</th></tr>${rows}
+    <tr><td><b>all</b></td><td class="note">every station ends at or above its target: unmet deficit ${R.ours.unmet_target}</td><td class="n pick"><b>${tp}</b></td><td class="n drop"><b>${td}</b></td><td class="n"><b>${fmt(R.ours.distance_km)}</b></td><td class="n"><b>${fmt(R.ours.makespan_minutes, 1)}</b></td></tr>`;
+}
+
+// ---------- live re-planning ----------
+function renderLive() {
+  $("liveCard").hidden = false;
+  const L = LIVE.log, b = LIVE.base.ours, o = R.ours;
+  $("liveBig").hidden = $("liveReset").hidden = $("liveDl").hidden = !L.length;
+  if (L.length) {
+    const d = (x, y, k) => { const v = y - x; return `${v > 0 ? "+" : v < 0 ? "−" : "±"}${fmt(Math.abs(v), k)}`; };
+    $("liveBig").innerHTML = `<div><small>Distance, planned → now</small><b>${fmt(b.distance_km)} → ${fmt(o.distance_km)} km</b><small>${d(b.distance_km, o.distance_km, 2)} km</small></div>
+      <div><small>Makespan, planned → now</small><b>${fmt(b.makespan_minutes, 1)} → ${fmt(o.makespan_minutes, 1)}</b><small>${d(b.makespan_minutes, o.makespan_minutes, 1)} min · ${o.complete ? "complete" : "NOT complete"}</small></div>`;
+  }
+  $("liveLog").innerHTML = L.map(x => {
+    const vans = x.reroutes.length ? x.reroutes.map(r => `${r.truck_id} ` + [r.closed_edge_ids.length ? "detours" : "", r.reordered ? "reorders its stops" : ""].filter(Boolean).join(" and ")).join(", ") : "no van was going to use it";
+    return `<li><b>min ${fmt(x.minute, 1)}</b> · closed ${x.roads.join(", ")} → ${vans}<div class="meta">distance ${fmt(x.before.distance_km)} → ${fmt(x.after.distance_km)} km · makespan ${fmt(x.before.makespan_minutes, 1)} → ${fmt(x.after.makespan_minutes, 1)} min · re-planned in ${x.ms} ms</div></li>`;
+  }).join("");
+}
+async function closeRoad(k) {
+  if (!R) return;
+  const ids = G.pairs[k].map(e => e.id), [a, b] = k.split("|");
+  if (T >= R.ours.makespan_minutes - 1e-6) { $("liveHint").innerHTML = `<span class="err">All vans have finished at this minute. Move the slider back (or press ▶ and pause) and click the road again.</span>`; return; }
+  if (ids.every(id => G.closeAt[id] !== undefined && G.closeAt[id] <= T)) return;
+  const wasPlaying = playing, minute = +T.toFixed(2);
+  playing = false; busy(true, `Re-planning from min ${fmt(minute, 1)}…`);
+  try {
+    const t0 = performance.now();
+    const r = await fetch("/api/replan", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ case: R.case, solution: R.solution, minute, edge_ids: ids }) });
+    const d = await r.json();
+    if (!r.ok || d.error) throw new Error(d.error || r.statusText);
+    LIVE.log.push({ minute, roads: [`${a}–${b}`], before: d.before, after: d.after, reroutes: d.reroutes.reroutes, ms: Math.round(performance.now() - t0) });
+    R = { ...R, case: d.case, solution: d.solution, ours: d.ours };
+    $("liveHint").innerHTML = `Closed ${a}–${b} from min ${fmt(minute, 1)}. Click another road to add a closure, or press ▶ to watch the new plan.`;
+    T = minute; render(true);
+    if (wasPlaying) { playing = true; $("play").textContent = "❚❚"; }
+  } catch (e) { $("liveHint").innerHTML = `<span class="err">Not re-planned: ${e.message}</span>`; }
+  busy(false);
+}
+$("svg").addEventListener("click", e => { const k = e.target.dataset?.k; if (k) closeRoad(k); });
+$("liveReset").onclick = () => { R = LIVE.base; LIVE = { base: R, log: [] }; $("liveHint").innerHTML = "Back to the original plan. Click a road to close it at the current minute."; render(true); };
+$("liveDl").onclick = () => { const a = document.createElement("a");
+  const log = { reroutes: LIVE.log.flatMap(x => x.reroutes.map(({ reordered, ...r }) => r)) };
+  const files = { [`${R.case.id || "case"}.live.case.json`]: R.case, [`${R.case.id || "case"}.live.solution.json`]: R.solution, [`${R.case.id || "case"}.live.reroutes.json`]: log };
+  for (const [name, data] of Object.entries(files)) {
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })); a.download = name; a.click(); URL.revokeObjectURL(a.href); }
+};
 
 // ---------- playback ----------
 function syncSlider() { if (R) $("time").value = Math.round(T / (R.ours.makespan_minutes || 1) * 1000); }

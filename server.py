@@ -12,6 +12,10 @@ extra "bench" block: our metrics, greedy metrics and the Solution JSON.
   GET  /api/bench?case=<id>     raw result for bench.html: case, node x/y,
   POST /api/bench               evaluator replay of ours, greedy metrics, Solution JSON
   GET  /api/summary             set-wide tables from results/ours.csv
+  POST /api/replan              a road closes while the vans drive: body =
+                                {case_id | case, solution?, minute, edge_ids};
+                                answer = new plan from that minute, metrics
+                                before/after, reroute log (planner/live.py)
 """
 
 import argparse
@@ -24,7 +28,7 @@ import math
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from planner import bench
+from planner import bench, live
 from scenarios import generate as scenarios
 
 CUSTOM = scenarios.ROOT / 'scenarios' / 'benchmarks'
@@ -343,6 +347,28 @@ def bench_upload(case):
     return bench_payload(case, bench.solve(case))
 
 
+def replan_request(body):
+    """POST /api/replan: re-plan the current solution of a case after a road closes at `minute`."""
+    if body.get("case_id"):
+        case, out = solved(body["case_id"])
+        solution = body.get("solution") or out["solution"]
+    else:
+        case = body["case"]
+        bench.B.validate_case(case)
+        solution = body.get("solution") or bench.solve(case)["solution"]
+    minute = float(body["minute"])
+    if not 0 <= minute < case["deadline_minutes"]:
+        raise ValueError("The minute must be within the service window")
+    edge_ids = body["edge_ids"]
+    if not isinstance(edge_ids, list):
+        raise ValueError("edge_ids must be a list of road ids")
+    out = live.replan(case, solution, minute, edge_ids)
+    res = dict(out.pop("result"))
+    res.pop("final_stock", None)
+    out["ours"] = res
+    return out
+
+
 def set_summary():
     """Averages over complete solutions per table, difficulty and method from results/ours.csv."""
     path = ROOT / "results" / "ours.csv"
@@ -441,13 +467,15 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         route = urlparse(self.path).path
-        if route not in ("/api/solve", "/api/bench", "/api/scenario"):
+        if route not in ("/api/solve", "/api/bench", "/api/scenario", "/api/replan"):
             return self._json(404, {"error": "not found"})
         n = int(self.headers.get("Content-Length") or 0)
         if n <= 0 or n > MAX_BODY:
             return self._json(413, {"error": "empty or too large file"})
         try:
             case = json.loads(self.rfile.read(n).decode("utf-8-sig"))
+            if route == "/api/replan":
+                return self._json(200, replan_request(case))
             if route == "/api/scenario":
                 generated, report = scenarios.create(case)
                 shape = report.pop("shape", {})
@@ -479,6 +507,8 @@ class Handler(SimpleHTTPRequestHandler):
         except scenarios.ScenarioError as e:
             return self._json(400, {"error": str(e), "problem": e.payload()})
         except (ValueError, KeyError, TypeError) as e:
+            if route == "/api/replan":
+                return self._json(400, {"error": str(e) if isinstance(e, ValueError) else f"missing or wrong field: {e}"})
             return self._json(400, {"error": f"invalid scenario: {e}"})
 
     def do_DELETE(self):
