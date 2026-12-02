@@ -120,8 +120,22 @@ def coords(case):
     return {k: tuple(p[ix[k]]) for k in ids}
 
 
-def view(case, out, *, geographic=False):
-    """Turn a case and its evaluated solution into the mockup data.json shape."""
+def along(line, t0, t1, m0, km):
+    """Points of a road shape with the time and distance at each point, spread by length."""
+    seg = [math.hypot((b[0]-a[0]) * math.cos(math.radians(a[1])), b[1]-a[1]) for a, b in zip(line, line[1:])]
+    total, run, out = sum(seg) or 1, 0.0, []
+    for p, d in zip(line[1:], seg):
+        run += d
+        f = run / total
+        out.append([p[0], p[1], round(t0 + (t1 - t0) * f, 2), round(m0 + km * 1000 * f, 1)])
+    return out
+
+
+def view(case, out, *, geographic=False, shape=None):
+    """Turn a case and its evaluated solution into the mockup data.json shape.
+
+    shape: optional road shapes {edge id: [[lon, lat], …]} (editor scenarios), so routes follow the streets."""
+    shape = shape or {}
     xy = coords(case)
     xs = [p[0] for p in xy.values()]
     ys = [p[1] for p in xy.values()]
@@ -147,9 +161,9 @@ def view(case, out, *, geographic=False):
         if key in seen:
             continue
         seen.add(key)
-        streets.append({"path": [pos[e["from"]], pos[e["to"]]],
-                        "name": e.get("name") if geographic else f"{key[0]}–{key[1]} · {e['distance_km']:.2f} km",
-                        "cls": e.get("class", "medium") if geographic else "medium",
+        streets.append({"path": shape.get(e["id"]) or [pos[e["from"]], pos[e["to"]]],
+                        "name": e.get("name") if geographic or shape else f"{key[0]}–{key[1]} · {e['distance_km']:.2f} km",
+                        "cls": e.get("class", "medium") if geographic or shape else "medium",
                         "jam": [round(e["travel_minutes"][p] / e["distance_km"] / pace, 2) for p in PERIODS]})
 
     res = out["result"]
@@ -177,8 +191,11 @@ def view(case, out, *, geographic=False):
             t0, t1 = tr["depart_minute"] * 60, tr["arrive_minute"] * 60
             if trip[-1][2] < t0 - 1e-6:
                 trip.append([a[0], a[1], round(t0, 2), round(m, 1)])
+            if e["id"] in shape:
+                trip.extend(along(shape[e["id"]], t0, t1, m, e["distance_km"]))
+            else:
+                trip.append([b[0], b[1], round(t1, 2), round(m + e["distance_km"] * 1000, 1)])
             m += e["distance_km"] * 1000
-            trip.append([b[0], b[1], round(t1, 2), round(m, 1)])
         legs, prev = [], 0.0
         for v in r["visits"]:
             ta = v["at_minute"] * 60
@@ -200,8 +217,8 @@ def view(case, out, *, geographic=False):
             if key in done:
                 continue
             done.add(key)
-            closures.append({"t": ev["at_minute"] * 60, "street": e.get("name") if geographic else f"{key[0]}–{key[1]}",
-                             "coords": [pos[e["from"]], pos[e["to"]]]})
+            closures.append({"t": ev["at_minute"] * 60, "street": e.get("name") if geographic or shape else f"{key[0]}–{key[1]}",
+                             "coords": shape.get(eid) or [pos[e["from"]], pos[e["to"]]]})
 
     period = case["period"]
     g = out["greedy_result"]
@@ -378,9 +395,18 @@ class Handler(SimpleHTTPRequestHandler):
             case = json.loads(self.rfile.read(n).decode("utf-8-sig"))
             if route == "/api/scenario":
                 generated, report = scenarios.create(case)
-                out = bench.solve(generated)
+                shape = report.pop("shape", {})
+                try:
+                    out = scenarios.solve(generated)
+                except ValueError as e:
+                    if "deadline" not in str(e):
+                        raise
+                    # the evaluator stops a van that runs past the window: say how much work there is
+                    raise scenarios.deadline_error(generated) from e
                 if not out["result"]["complete"]:
-                    return self._json(422, {"error": "The planner could not finish before the deadline"})
+                    problem = scenarios.deadline_error(generated)
+                    return self._json(422, {"error": str(problem), "problem": problem.payload(),
+                                            "map": view(generated, out, shape=shape)})
                 folder = CUSTOM if generated.get("custom") else SAVED
                 if folder == SAVED and (generated["id"].startswith("custom_") or
                                         (CASES / f'{generated["id"]}.json').is_file()):
@@ -389,9 +415,11 @@ class Handler(SimpleHTTPRequestHandler):
                 scenarios.write(path.with_suffix(".spec.json"), case)
                 scenarios.write(path, generated)
                 solved.cache_clear()
-                return self._json(200, {"case": generated, "map": view(generated, out),
+                return self._json(200, {"case": generated, "map": view(generated, out, shape=shape),
                                         "solution": out["solution"], "report": report})
             return self._json(200, solve_view(case) if route == "/api/solve" else bench_upload(case))
+        except scenarios.ScenarioError as e:
+            return self._json(400, {"error": str(e), "problem": e.payload()})
         except (ValueError, KeyError, TypeError) as e:
             return self._json(400, {"error": f"invalid scenario: {e}"})
 

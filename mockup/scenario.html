@@ -128,6 +128,30 @@
   .zpin.sel b { transform: scale(1.2); background: var(--orange); }
   .maplibregl-marker:active .zpin, .maplibregl-marker:active .vpin { cursor: grabbing; }
 
+  /* what stops the scenario from being solved */
+  .problem { padding: 11px 12px; border-radius: 16px; display: flex; flex-direction: column; gap: 6px;
+    background: color-mix(in srgb, var(--red) 11%, transparent); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--red) 35%, transparent); }
+  .problem .ph { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; line-height: 1.3; color: var(--label); }
+  .problem .pi { flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--red); color: #fff; display: grid; place-items: center;
+    font: 800 12px/1 var(--font); margin-top: 1px; }
+  .problem .pd { font-size: 12.5px; line-height: 1.4; color: var(--label2); padding-left: 26px; }
+  .problem .pd.hint { color: var(--label); }
+  .problem .qc-btn { align-self: flex-start; margin-left: 26px; font-size: 12px; padding: 7px 12px; }
+
+  /* result of the last solve */
+  #result { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; transition: opacity .2s; }
+  #result.stale { opacity: .5; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .tiles div { display: flex; flex-direction: column; gap: 3px; }
+  .tiles b { font: 700 17px/1.1 var(--font-num); font-variant-numeric: tabular-nums; color: var(--label); }
+  .tiles b.good { color: var(--green); }
+  .tiles span { font-size: 11px; color: var(--label2); }
+  .rvans { display: flex; flex-wrap: wrap; gap: 4px 10px; max-height: 58px; overflow-y: auto; font: 600 12px/1.5 var(--font-num); color: var(--label2); }
+  .rvans i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+  .rnote { font-size: 11px; color: var(--label2); }
+  .primary.busy { background: linear-gradient(90deg, var(--blue), #5AC8FA, var(--blue)); background-size: 200% 100%; animation: busy 1.2s linear infinite; }
+  @keyframes busy { to { background-position: -200% 0; } }
+
   .foot { padding: 12px 14px 14px; border-top: .5px solid var(--sep); display: flex; flex-direction: column; gap: 8px; }
   .primary { height: 44px; border: 0; border-radius: 99px; font: 600 15px/1 var(--font); color: #fff; background: var(--blue); cursor: pointer;
     box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 4px 14px rgba(0,122,255,.3); transition: transform .2s var(--spring), opacity .2s; }
@@ -246,6 +270,17 @@
     <details class="qc-card json"><summary><i data-i="list"></i>Settings JSON<span class="chev">›</span></summary><pre id="json"></pre></details>
   </div>
   <div class="foot">
+    <div id="problem" class="problem" role="alert" hidden>
+      <div class="ph"><span class="pi">!</span><b id="pTitle"></b></div>
+      <div class="pd" id="pDetail"></div>
+      <div class="pd hint" id="pHint"></div>
+      <button class="qc-btn" id="pShow">Show on the map</button>
+    </div>
+    <div id="result" class="qc-card" hidden>
+      <div class="tiles"><div><b id="rKm"></b><span>km driven</span></div><div><b id="rTime"></b><span id="rTimeL">all vans done</span></div><div><b id="rGreedy"></b><span>vs greedy</span></div></div>
+      <div class="rvans" id="rVans"></div>
+      <div class="rnote" id="rNote"></div>
+    </div>
     <button class="primary" id="generate" disabled>Generate and solve</button>
     <div id="status"></div>
   </div>
@@ -293,7 +328,7 @@ const dark = () => view.base === "sat" || view.theme === "dark";
 
 // ---------- settings: one object, saved as a draft per city ----------
 const PERIOD_START = { morning: "07:00", daytime: "12:00", evening: "18:00", night: "23:00" };
-const DEADLINE = { morning: 120, daytime: 120, evening: 120, night: 420 };   // benchmarks_v2 windows, minutes
+const DEADLINE = { morning: 180, daytime: 420, evening: 300, night: 540 };   // benchmarks_v2 WINDOWS, minutes
 const DEFAULTS = { name: "", period: "evening", start: "18:00", weather: "clear", traffic: true,
   vans: 3, starts: "spread", total: 120, imbalance: 30, zones: 8,
   zoneMode: "auto", points: [], startPts: [], closures: [] };   // points: {lon, lat, name, type, current, target}; startPts: [lon, lat]; closures: {street, at}
@@ -307,10 +342,9 @@ const saveDraft = () => { try { localStorage.setItem(DRAFT(city), JSON.stringify
 const slugify = s => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
 // the generator's settings format (scenarios/generate.py, docs/SCENARIO_GENERATOR.md)
 function spec() {
-  const [h, m] = S.start.split(":").map(Number);
   return {
     version: 1, id: `${city}-${slugify(S.name) || "scenario"}`, name: S.name.trim() || "Untitled scenario",
-    mode: "map", city, period: S.period, start_clock: h * 3600 + m * 60, seed: 42,
+    mode: "map", city, period: S.period, start_clock: S.start, seed: 42,
     zones: manual() ? { source: "manual", count: S.points.length, points: S.points.map(p => ({ lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6),
       name: p.name.trim() || "Zone", type: p.type, current: p.current, target: p.target })) } : { source: "osm", count: S.zones },
     scooters: manual() ? { total: sum(S.points, "current") } : { total: S.total, imbalance: S.imbalance / 100 },
@@ -324,16 +358,21 @@ function spec() {
 const manual = () => S.zoneMode === "map";
 const sum = (list, k) => list.reduce((a, p) => a + p[k], 0);
 // what still stops the scenario from being solved
+// each problem: { title, detail, hint, focus? } — shown in the problem card above the button
 function problems() {
   const out = [];
   if (manual()) {
     const now = sum(S.points, "current"), goal = sum(S.points, "target");
-    if (S.points.length < 2) out.push("Place at least 2 zones on the map");
-    else if (now !== goal) out.push(`Goals add up to ${goal}, but ${now} scooters are parked — they must match`);
-    else if (now < 1) out.push("Park at least one scooter");
-    else if (now > 1000) out.push("At most 1000 scooters");
+    if (S.points.length < 2) out.push({ title: "Place at least 2 zones", detail: `There ${S.points.length === 1 ? "is 1 zone" : "are no zones"} on the map yet.`,
+      hint: "Choose “Zone” above the map and click where scooters are parked, or press “Copy city zones”." });
+    else if (now !== goal) out.push({ title: "Goals don't add up", detail: `${now} scooters are parked in the zones, but the goals ask for ${goal}. Vans only move scooters between zones — they don't bring new ones or take any away.`,
+      hint: `Press “Balance goals”, or ${now > goal ? `raise goals by ${now - goal}` : `lower goals by ${goal - now}`} in the zones.` });
+    else if (now < 1) out.push({ title: "No scooters to move", detail: "Every zone has 0 scooters now.", hint: "Set “Now” above 0 in some zones." });
+    else if (now > 1000) out.push({ title: "Too many scooters", detail: `The zones hold ${now} scooters; the editor allows up to 1000.`, hint: "Lower “Now” and “Goal” in the zones." });
   }
-  if (S.starts === "map" && S.startPts.length < 2) out.push("Place at least 2 van starts on the map");
+  if (S.starts === "map" && S.startPts.length < 2) out.push({ title: "Place at least 2 van starts",
+    detail: `${S.startPts.length ? "Only 1 van start is" : "No van starts are"} on the map, and a plan needs 2–15 vans.`,
+    hint: "Choose “Van start” above the map and click, or switch Fleet to “Spread out”." });
   return out;
 }
 
@@ -348,6 +387,9 @@ function render() {
     .forEach(b => b.classList.toggle("on", b.dataset.v === S[seg.dataset.k])));
   // vans and scooters follow the map when their pins are placed by hand
   const fixed = { vans: S.starts === "map" ? S.startPts.length : null, total: manual() ? sum(S.points, "current") : null };
+  // auto zones come from the city's parking spots: no more zones than spots
+  const zst = document.querySelector('.step[data-k="zones"]');
+  if (cityData) { zst.dataset.max = Math.min(40, cityData.zones.length); S.zones = Math.min(S.zones, +zst.dataset.max); }
   document.querySelectorAll(".step[data-k]").forEach(st => {
     const k = st.dataset.k, v = fixed[k] ?? S[k], [minus, plus] = st.querySelectorAll("button"), inp = st.querySelector(".stepval");
     inp.value = v; inp.disabled = fixed[k] != null;
@@ -363,15 +405,27 @@ function render() {
   renderPlaced();
   const c = CITIES.find(x => x.slug === city);
   $("sub").textContent = `${S.name.trim() || "New scenario"} · ${c?.name ?? city}`;
-  $("deadlineNote").textContent = `Vans must finish within ${DEADLINE[S.period] / 60} h — the ${S.period === "daytime" ? "day" : S.period} window of the benchmark.`;
+  $("deadlineNote").textContent = `Vans must finish within ${fmtMin(DEADLINE[S.period])} — the ${S.period === "daytime" ? "day" : S.period} window of the benchmark.`;
   refresh();
 }
 // the light part of render: settings JSON, status, draft (used while typing a zone name)
 function refresh() {
-  $("json").textContent = JSON.stringify(spec(), null, 2);
+  const now = JSON.stringify(spec(), null, 2);
+  $("json").textContent = now;
   const bad = problems(), z = manual() ? S.points.length : S.zones, v = S.starts === "map" ? S.startPts.length : S.vans;
-  $("status").textContent = bad[0] ?? `Ready: ${z} zones · ${v} vans · ${S.closures.length} closure${S.closures.length === 1 ? "" : "s"}. Solving comes in the next step.`;
-  $("status").classList.toggle("err", bad.length > 0);
+  const stale = !!result && now !== result.spec, failed = !!lastError && now === lastError.spec;
+  const problem = busy ? null : bad[0] ?? (failed ? lastError : null);
+  showProblem(problem);
+  const text = busy ? "Building the road graph and planning routes — a big city takes up to half a minute"
+    : problem ? "Not ready to solve — see the problem above"
+    : stale ? "Settings changed — generate again to update the routes"
+    : result ? `Solved: ${z} zones · ${v} vans · ${S.closures.length} closure${S.closures.length === 1 ? "" : "s"}`
+    : `Ready: ${z} zones · ${v} vans · ${S.closures.length} closure${S.closures.length === 1 ? "" : "s"}`;
+  $("status").textContent = text;
+  $("status").classList.toggle("err", !!problem);
+  $("generate").disabled = busy || bad.length > 0;
+  $("result").classList.toggle("stale", stale);
+  if (map.getLayer("routes")) map.setPaintProperty("routes", "line-opacity", stale ? .3 : .92);
   saveDraft();
 }
 const set = (k, v) => { S[k] = v; render(); };
@@ -460,7 +514,7 @@ function drawGraph() {
     features: (cityData.nodes || []).map(p => ({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: p } })) } });
   map.addLayer({ id: "graph-nodes", type: "circle", source: "graph-nodes", paint: { "circle-radius": 2.3, "circle-color": node } });
 }
-map.on("style.load", () => { styleReady = true; drawGraph(); drawClosed(); });
+map.on("style.load", () => { styleReady = true; drawGraph(); drawClosed(); drawResult(); drawProblem(); refresh(); });
 syncView();
 
 // fly to the city: zoom out, move, zoom in, keeping pitch and bearing
@@ -470,7 +524,7 @@ async function showCity(fly) {
   if (!c) return;
   cityData = await fetch(c.file).then(r => r.json()).catch(() => null);
   if (!cityData) return;
-  drawGraph(); drawClosed();
+  drawGraph(); drawClosed(); render();
   const pts = cityData.zones.map(z => z.pos), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
   const cam = map.cameraForBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: PAD(), maxZoom: 15, bearing: map.getBearing() });
   if (!cam) return;
@@ -479,6 +533,7 @@ async function showCity(fly) {
 }
 $("city").onchange = e => {
   city = e.target.value; S = loadDraft(city);
+  result = null; lastError = null; renderResult(); drawResult();
   history.replaceState(null, "", "?city=" + encodeURIComponent(city));
   render(); showCity(true);
 };
@@ -667,6 +722,136 @@ function drawClosed() {
   map.addSource("closed", { type: "geojson", data });
   map.addLayer({ id: "closed", type: "line", source: "closed", layout: { "line-cap": "round", "line-join": "round" },
     paint: { "line-color": "#FF3B30", "line-width": 5, "line-opacity": .9 } });
+}
+
+// ---------- generate and solve: POST /api/scenario (server.py) ----------
+const VCOL = ["#5856D6", "#30B0C7", "#FF2D55", "#AF52DE", "#A2845E", "#008080", "#C75A96", "#646E82",
+  "#FF9500", "#34C759", "#007AFF", "#E0B000", "#5AC8FA", "#FF3B30", "#8E8E93"];
+let result = null, lastError = null, busy = false;    // result: { spec, map (server view), id }
+const vanColor = v => VCOL[(parseInt(v.id.replace(/\D/g, ""), 10) - 1 || 0) % VCOL.length];   // by van number: v1, v2, …
+const fmtMin = m => m >= 60 ? `${Math.floor(m / 60)} h${Math.round(m % 60) ? " " + Math.round(m % 60) + " min" : ""}` : `${Math.round(m)} min`;
+$("generate").onclick = async () => {
+  if (busy || problems().length) return;
+  const body = JSON.stringify(spec(), null, 2), t0 = performance.now();
+  busy = true; lastError = null;
+  $("generate").classList.add("busy"); $("generate").textContent = "Solving…";
+  refresh();
+  try {
+    const r = await fetch("/api/scenario", { method: "POST", headers: { "Content-Type": "application/json" }, body });
+    const data = await r.json().catch(() => ({ error: `The server answered ${r.status}` }));
+    if (!r.ok) {
+      if (data.map) result = { spec: body, map: data.map, failed: true };
+      const err = new Error(data.error || `The server answered ${r.status}`);
+      err.problem = data.problem;
+      throw err;
+    }
+    result = { spec: body, map: data.map, id: data.case.id, seconds: (performance.now() - t0) / 1000 };
+  } catch (e) {
+    lastError = { spec: body, ...(e.problem ?? (e instanceof TypeError
+      ? { title: "The server is not answering", detail: "Solving runs in server.py, and the page could not reach it.", hint: "Start it with: python3 server.py — then press the button again." }
+      : { title: "The scenario could not be solved", detail: e.message.replace(/^invalid scenario:\s*/, ""), hint: "" })) };
+  }
+  busy = false;
+  $("generate").classList.remove("busy"); $("generate").textContent = "Generate and solve";
+  renderResult(); drawResult(); refresh();
+  if (result && !lastError) fitResult();
+  else if (lastError?.focus) showOnMap(lastError.focus);
+};
+
+// ---------- the problem card and its highlight on the map ----------
+let shown = null, shownKey = "";   // the problem on screen
+function showProblem(pb) {
+  $("problem").hidden = !pb;
+  if (pb) {
+    $("pTitle").textContent = pb.title; $("pDetail").textContent = pb.detail || ""; $("pHint").textContent = pb.hint || "";
+    $("pDetail").hidden = !pb.detail; $("pHint").hidden = !pb.hint;
+    const f = pb.focus;
+    $("pShow").hidden = !(f && ((f.points || []).length || (f.streets || []).length));
+  }
+  const key = pb ? pb.title + pb.detail + JSON.stringify(pb.focus ?? "") : "";
+  if (key !== shownKey) { shownKey = key; shown = pb; drawProblem(); } else shown = pb;
+}
+function focusLines(f) {
+  const names = new Set(f?.streets || []);
+  return names.size && cityData ? cityData.streets.filter(st => names.has(st.name)).map(st => st.path) : [];
+}
+// orange glow under the streets to reopen, a red ring around the stranded places
+function drawProblem() {
+  if (!styleReady) return;
+  for (const id of ["problem-lines", "problem-pts"]) { if (map.getLayer(id)) map.removeLayer(id); if (map.getSource(id)) map.removeSource(id); }
+  const f = shown?.focus;
+  if (!f) return;
+  map.addSource("problem-lines", { type: "geojson", data: { type: "FeatureCollection",
+    features: focusLines(f).map(c => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: c } })) } });
+  map.addLayer({ id: "problem-lines", type: "line", source: "problem-lines", layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": "#FF9500", "line-width": 12, "line-opacity": .55, "line-blur": 2 } }, map.getLayer("closed") ? "closed" : undefined);
+  map.addSource("problem-pts", { type: "geojson", data: { type: "FeatureCollection",
+    features: (f.points || []).map(c => ({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: c } })) } });
+  map.addLayer({ id: "problem-pts", type: "circle", source: "problem-pts",
+    paint: { "circle-radius": 22, "circle-color": "rgba(255,59,48,.12)", "circle-stroke-width": 3, "circle-stroke-color": "#FF3B30" } });
+}
+function showOnMap(f) {
+  const all = [...(f.points || []), ...focusLines(f).flat()];
+  if (!all.length) return;
+  const xs = all.map(p => p[0]), ys = all.map(p => p[1]);
+  map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]],
+    { padding: PAD(), maxZoom: 16, duration: 900, pitch: map.getPitch(), bearing: map.getBearing() });
+  // a stranded zone placed by hand: select its row too
+  const p0 = (f.points || [])[0];
+  if (p0 && manual()) {
+    const i = S.points.findIndex(p => Math.hypot(p.lon - p0[0], p.lat - p0[1]) < 0.004);
+    if (i >= 0) selectZone(i, true);
+  }
+}
+$("pShow").onclick = () => shown?.focus && showOnMap(shown.focus);
+function renderResult() {
+  $("result").hidden = !result;
+  if (!result) return;
+  const m = result.map, ours = m.metrics.distance_km, greedy = m.bench?.greedy?.distance_km;
+  $("rKm").textContent = ours.toFixed(1);
+  $("rTime").textContent = fmtMin(m.metrics.makespan / 60);
+  $("rTimeL").textContent = `of ${fmtMin(m.bench?.deadline_minutes ?? DEADLINE[S.period])}`;
+  const gain = greedy ? Math.round((1 - ours / greedy) * 100) : null;
+  $("rGreedy").textContent = gain == null ? "—" : gain > 0 ? `−${gain}%` : gain < 0 ? `+${-gain}%` : "same";
+  $("rGreedy").classList.toggle("good", gain > 0);
+  $("rGreedy").title = greedy ? `Greedy drives ${greedy.toFixed(1)} km` : "";
+  const num = v => parseInt(v.id.replace(/\D/g, ""), 10) || 0;
+  $("rVans").replaceChildren(...[...m.vans].sort((a, b) => num(a) - num(b)).map(v => {
+    const el = document.createElement("span");
+    el.innerHTML = `<i style="background:${vanColor(v)}"></i>`;
+    el.append(`${v.id.toUpperCase()} ${v.km.toFixed(1)} km · ${v.legs.length} stops`);
+    return el;
+  }));
+  $("rNote").textContent = result.failed ? "Not saved: the plan is not complete" :
+    `Saved as ${result.id} · ${m.metrics.moved} scooters moved · solved in ${result.seconds.toFixed(1)} s`;
+}
+// routes: one colored line per van, the zones and starts the generator picked (when they were not placed by hand)
+function drawResult() {
+  if (!styleReady) return;
+  for (const id of ["result-pts", "routes", "routes-case"]) if (map.getLayer(id)) map.removeLayer(id);
+  for (const id of ["result-pts", "routes"]) if (map.getSource(id)) map.removeSource(id);
+  if (!result) return;
+  const m = result.map;
+  map.addSource("routes", { type: "geojson", data: { type: "FeatureCollection", features: m.vans.map((v, i) => ({ type: "Feature",
+    properties: { color: vanColor(v) }, geometry: { type: "LineString", coordinates: v.trip.map(p => [p[0], p[1]]) } })) } });
+  const before = map.getLayer("closed") ? "closed" : undefined;
+  map.addLayer({ id: "routes-case", type: "line", source: "routes", layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": dark() ? "#000" : "#fff", "line-width": 7, "line-opacity": .5 } }, before);
+  map.addLayer({ id: "routes", type: "line", source: "routes", layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": ["get", "color"], "line-width": 4, "line-opacity": .92 } }, before);
+  const pts = [];
+  if (!manual()) m.zones.forEach(z => pts.push({ pos: z.pos, color: "#007AFF" }));
+  if (S.starts !== "map") m.vans.forEach(v => v.trip.length && pts.push({ pos: v.trip[0].slice(0, 2), color: vanColor(v) }));
+  map.addSource("result-pts", { type: "geojson", data: { type: "FeatureCollection", features: pts.map(p => ({ type: "Feature",
+    properties: { color: p.color }, geometry: { type: "Point", coordinates: p.pos } })) } });
+  map.addLayer({ id: "result-pts", type: "circle", source: "result-pts",
+    paint: { "circle-radius": 7, "circle-color": ["get", "color"], "circle-stroke-width": 2, "circle-stroke-color": "#fff" } });
+}
+function fitResult() {
+  const all = result.map.vans.flatMap(v => v.trip.map(p => [p[0], p[1]]));
+  if (!all.length) return;
+  const xs = all.map(p => p[0]), ys = all.map(p => p[1]);
+  map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: PAD(), maxZoom: 15, duration: 900, pitch: map.getPitch(), bearing: map.getBearing() });
 }
 
 // back to the main map with the same view and camera

@@ -1,6 +1,7 @@
 """Generate deterministic Case v2 scenarios from JSON settings."""
 import argparse
 from collections import defaultdict
+import contextvars
 import json
 import math
 from pathlib import Path
@@ -14,6 +15,29 @@ SOURCE = "qclaude-scenario-generator"
 KINDS = ("residential", "transit", "business", "leisure")
 WEIGHTS = ((6, 4, 1, 1), (1, 2, 6, 5), (2, 6, 4, 6), (6, 1, 1, 1))
 PERIODS = benchmark.PERIODS
+SPEED = {"major": 48, "medium": 34, "minor": 24}      # km/h on a free road, as in mockup/build_scenarios.py
+# The course rules (benchmarks_v2) allow 150–200 scooters and 2–5 vans. Scenarios made for the map ("map" mode)
+# may be bigger; "benchmark" mode keeps the course rules so its files stay valid course cases.
+EDITOR_SCOOTERS, EDITOR_VANS = (1, 1000), (2, 15)
+COURSE_VALIDATE = benchmark.validate_case      # kept before solve() wraps it
+
+
+class ScenarioError(ValueError):
+    """A problem with the settings, told for a person: what is wrong, why, what to do, and where on the map.
+
+    focus: {"points": [[lon, lat], …], "streets": [name, …]} — what the editor highlights."""
+    def __init__(self, title, detail="", hint="", focus=None):
+        super().__init__(" ".join(x for x in (title + ".", detail, hint) if x))
+        self.title, self.detail, self.hint, self.focus = title, detail, hint, focus or {}
+
+    def payload(self):
+        return {"title": self.title, "detail": self.detail, "hint": self.hint, "focus": self.focus}
+
+
+def quoted(names, most=4):
+    names = list(dict.fromkeys(names))
+    text = ", ".join(f"“{n}”" for n in names[:most])
+    return text + (f" and {len(names) - most} more" if len(names) > most else "")
 
 
 def slug(value):
@@ -38,37 +62,70 @@ def grid(settings):
                 a, b = f"n{x}_{y}", f"n{nx}_{ny}"
                 for u, v in ((a, b), (b, a)):
                     edges.append((u, v, step, step / 36 * 60, "major" if y == ny else "minor", f"{u}_{v}", ""))
-    return nodes, edges, [], None
+    return nodes, edges, [], None, {}
 
 
 def city_graph(city):
-    """Use the existing OSM loaders at generation time only."""
-    import sys
-    sys.path.insert(0, str(ROOT / "mockup"))
-    import build_city
-    import build_data
+    """Road graph from the map's own street file (mockup/cities/<city>.json), no OSMnx needed.
 
-    if city not in build_city.CITIES:
+    Street pieces end at intersections, so their end points are the nodes and each piece is a road both ways.
+    Only the biggest connected part is kept, so every zone can be reached. Also returns each road's shape for drawing."""
+    path = ROOT / "mockup" / "cities" / f"{city}.json"
+    if not path.is_file():
         raise ValueError("Unknown city")
-    cfg = build_city.CITIES[city]
-    place = cfg[1]
-    graph = build_data.load_graph(place)
-    lon, lat = graph.nodes[next(iter(graph.nodes))]["pos"]
+    data = read(path)
+    lon, lat = data["center"]
     scale = math.cos(math.radians(lat)) * 111.32
-    nodes = []
-    for node, data in graph.nodes(data=True):
-        x, y = data["pos"]
-        nodes.append({"id": str(node), "x_km": (x-lon)*scale, "y_km": (y-lat)*110.54, "lon": x, "lat": y})
-    edges = [(str(a), str(b), d["length"]/1000, d["tt"]/d["jam"][build_data.PLAN_SLOT]/60,
-              d["cls"], f"{a}_{b}", d["name"]) for a, b, d in graph.edges(data=True) if a != b]
-    cached = ROOT / "mockup" / "cities" / f"{city}.json"
-    points = []
-    if cached.is_file():
-        points = [{"name": z["name"], "lon": z["pos"][0], "lat": z["pos"][1], "type": z["type"]}
-                  for z in read(cached)["zones"]]
-    else:
-        points = [{**p, "type": p["kind"]} for p in build_city.candidates(place)]
-    return nodes, edges, points, [lon, lat]
+    ids, coords, pieces, seen = {}, [], [], set()
+
+    def node(point):
+        key = (round(point[0], 7), round(point[1], 7))
+        if key not in ids:
+            ids[key] = len(coords)
+            coords.append(key)
+        return ids[key]
+
+    for i, street in enumerate(data["streets"]):
+        line = street["path"]
+        if len(line) < 2:
+            continue
+        a, b = node(line[0]), node(line[-1])
+        km = sum(math.hypot((p[0]-q[0])*scale, (p[1]-q[1])*110.54) for p, q in zip(line, line[1:]))
+        key = (min(a, b), max(a, b), round(km, 4))
+        if a == b or km <= 0 or key in seen:
+            continue
+        seen.add(key)
+        pieces.append((i, a, b, km, street))
+    # the biggest connected part
+    links = defaultdict(list)
+    for _, a, b, _, _ in pieces:
+        links[a].append(b)
+        links[b].append(a)
+    best = set()
+    left = set(links)
+    while left:
+        part, todo = set(), [left.pop()]
+        while todo:
+            n = todo.pop()
+            if n not in part:
+                part.add(n)
+                todo.extend(links[n])
+        left -= part
+        best = max(best, part, key=len)
+    nodes = [{"id": f"n{n}", "x_km": round((coords[n][0]-lon)*scale, 6), "y_km": round((coords[n][1]-lat)*110.54, 6),
+              "lon": coords[n][0], "lat": coords[n][1]} for n in sorted(best)]
+    edges, shape = [], {}
+    for i, a, b, km, street in pieces:
+        if a not in best:
+            continue
+        cls = street["cls"] if street["cls"] in SPEED else "minor"
+        name = "" if street["name"] in ("", "Unnamed Street") else street["name"]
+        for u, v, way, line in ((a, b, "f", street["path"]), (b, a, "b", street["path"][::-1])):
+            eid = f"s{i}{way}"
+            edges.append((f"n{u}", f"n{v}", round(km, 6), km * 60 / SPEED[cls], cls, eid, name))
+            shape[eid] = line
+    points = [{"name": z["name"], "lon": z["pos"][0], "lat": z["pos"][1], "type": z["type"]} for z in data["zones"]]
+    return nodes, edges, points, [lon, lat], shape
 
 
 def locate(point, nodes):
@@ -101,8 +158,18 @@ def stations(spec, nodes, city_points, rng, period, total):
         return True
 
     if source in ("manual", "mixed"):
-        if len(manual) > count or not all(add(point) for point in manual):
+        if len(manual) > count:
             raise ValueError("Manual points must map to distinct intersections and fit the zone count")
+        for point in manual:
+            if not add(point):
+                n = locate(point, nodes)
+                other = next((q for m, q in picked if n and m["id"] == n["id"]), None)
+                if not other:
+                    raise ScenarioError(f"Zone “{point.get('name', '?')}” is not near a road")
+                where = [[q["lon"], q["lat"]] for q in (other, point) if "lon" in q]
+                raise ScenarioError(f"Zones “{other.get('name', '?')}” and “{point.get('name', '?')}” share one crossing",
+                                    "Each zone is served at its nearest road crossing, and these two zones have the same one.",
+                                    "Drag one of them further along the street, or delete one.", {"points": where})
     if source != "manual":
         candidates = list(city_points) if source in ("osm", "mixed") and spec.get("city") else [{"node_id": n["id"]} for n in nodes]
         rng.shuffle(candidates)
@@ -113,7 +180,12 @@ def stations(spec, nodes, city_points, rng, period, total):
             n = locate(p, nodes)
             if n and all(math.hypot(n["x_km"]-other["x_km"], n["y_km"]-other["y_km"]) >= spacing for other, _ in picked):
                 add(p)
-    if source not in ("grid", "osm", "manual", "mixed") or len(picked) != count:
+    if source not in ("grid", "osm", "manual", "mixed"):
+        raise ValueError("Unknown zone source")
+    if len(picked) != count:
+        if source == "osm" and spec.get("city"):
+            raise ScenarioError(f"The city has only {len(picked)} parking spots", f"The settings ask for {count} zones.",
+                                f"Lower Parking zones to {len(picked)}, or switch Zones to “On the map” and place more yourself.")
         raise ValueError("Not enough parking zones. Check the source, spacing and city cache")
 
     kinds = [point.get("type", KINDS[i % 4]) for i, (_, point) in enumerate(picked)]
@@ -153,11 +225,12 @@ def allocate(points, key, total, rng, weights):
     return result
 
 
-def fleet(settings, nodes, parked, rng):
+def fleet(settings, nodes, parked, rng, most=5):
     count, capacity = settings.get("count", 3), settings.get("capacity", 10)
     starts = settings.get("starts", "spread")
-    if type(count) is not int or not 2 <= count <= 5 or capacity != 10:
-        raise ValueError("Use 2–5 empty vans with capacity 10")
+    if type(count) is not int or not 2 <= count <= most or capacity != 10:
+        raise ScenarioError(f"Use 2–{most} empty vans with capacity 10", f"The settings ask for {count} vans.",
+                            "Change the number of vans, or remove van starts on the map.")
     if starts == "depot":
         locations = [parked[0]] * count
     elif starts == "spread":
@@ -176,11 +249,97 @@ def fleet(settings, nodes, parked, rng):
 
 
 def reachable(edges, terminals, blocked):
+    return not cut_off(edges, terminals, blocked)
+
+
+def stranded(edges, terminals, blocked):
+    """Terminals the vans cannot reach: measured from the terminal in the biggest group, not just the first one."""
+    links = defaultdict(set)
+    for e in edges:
+        if e["id"] not in blocked:
+            links[e["from"]].add(e["to"])
+            links[e["to"]].add(e["from"])
+    group, seen = {}, set()
+    for t in terminals:
+        if t in seen:
+            continue
+        part, todo = set(), [t]
+        while todo:
+            n = todo.pop()
+            if n not in part:
+                part.add(n)
+                todo.extend(links[n] - part)
+        seen |= part
+        for u in terminals:
+            if u in part:
+                group[u] = t
+    main = max(set(group.values()), key=lambda g: sum(1 for t in terminals if group[t] == g))
+    return cut_off(edges, [main] + [t for t in terminals if t != main], blocked)
+
+
+def closed_at(spec, names):
+    """Road id -> (street name, minute it closes)."""
+    out = {}
+    for event in sorted(spec.get("closures", []), key=lambda e: e.get("at_minute", 0)):
+        for eid in event.get("edge_ids") or names.get(str(event.get("street", "")).casefold(), []):
+            out.setdefault(eid, (event.get("street") or eid, event.get("at_minute", 0)))
+    return out
+
+
+def cut_off_error(edges, cut, blocked, labels, by_id, closures):
+    """Which zones or starts are stranded, and the closed streets around them."""
+    links = defaultdict(set)
+    for e in edges:
+        if e["id"] not in blocked:
+            links[e["from"]].add(e["to"])
+            links[e["to"]].add(e["from"])
+    island = set()
+    for t in cut:
+        todo = [t]
+        while todo:
+            n = todo.pop()
+            if n not in island:
+                island.add(n)
+                todo.extend(links[n] - island)
+    around = sorted({closures[e["id"]] for e in edges if e["id"] in blocked and e["id"] in closures
+                     and (e["from"] in island or e["to"] in island)}, key=lambda c: (c[1], c[0]))
+    names = [labels.get(n, n) for n in cut]
+    zones = [n for n in names if not n.startswith("van ")]
+    vans = [n for n in names if n.startswith("van ")]
+    what = (f"Zone “{zones[0]}” is" if len(zones) == 1 and not vans else
+            f"Van {vans[0][4:]} is" if len(vans) == 1 and not zones else f"{len(names)} places are")
+    late = [c for c in around if c[1] > 0]
+    detail = (f"The closed streets around it — {quoted([c[0] for c in around])} — leave no road in or out"
+              + (f" (from minute {min(c[1] for c in late)})" if late else "") + "." if around else
+              "No road connects it to the rest of the city once the streets are closed.")
+    if len(names) > 1:
+        detail = f"Cut off: {quoted(names)}. " + detail
+    points = [[by_id[n]["lon"], by_id[n]["lat"]] for n in cut if "lon" in by_id[n]]
+    return ScenarioError(f"{what} cut off by closures", detail,
+                         "Reopen one of these streets (× in Street closures), or drag the pin to a street that stays open.",
+                         {"points": points, "streets": [c[0] for c in around]})
+
+
+def deadline_error(case):
+    """The vans cannot finish in time: say how much work there is for how many vans."""
+    need = sum(max(0, s["available"] - s["target"]) for s in case["stations"])
+    vans, window = len(case["trucks"]), case["deadline_minutes"]
+    trips = -(-need // 10)
+    return ScenarioError(f"The vans cannot finish in {window // 60} h {window % 60:02d} min" if window % 60 else f"The vans cannot finish in {window // 60} h",
+                         f"{need} scooters stand in the wrong zones: at least {trips} van loads of 10, "
+                         f"about {-(-trips // vans)} per van for {vans} vans, plus the driving between zones.",
+                         "Add vans, place their starts near the full zones, lower the imbalance or the scooters, "
+                         "or pick a time of day with a longer window (day 7 h, night 9 h).")
+
+
+def cut_off(edges, terminals, blocked):
+    """Terminals that cannot reach the first terminal or cannot be reached from it."""
     outgoing, incoming = defaultdict(list), defaultdict(list)
     for edge in edges:
         if edge["id"] not in blocked:
             outgoing[edge["from"]].append(edge["to"])
             incoming[edge["to"]].append(edge["from"])
+    missing = set()
     for links in (outgoing, incoming):
         seen = {terminals[0]}
         todo = list(seen)
@@ -189,9 +348,8 @@ def reachable(edges, terminals, blocked):
                 if n not in seen:
                     seen.add(n)
                     todo.append(n)
-        if not set(terminals) <= seen:
-            return False
-    return True
+        missing |= set(terminals) - seen
+    return sorted(missing)
 
 
 def create(spec):
@@ -206,13 +364,18 @@ def create(spec):
         raise ValueError("Seed must be an integer")
     rng = random.Random(seed)
     city = spec.get("city")
-    nodes, raw, points, center = city_graph(slug(city)) if city else grid(spec.get("grid", {}))
+    nodes, raw, points, center, shape = city_graph(slug(city)) if city else grid(spec.get("grid", {}))
     total = spec.get("scooters", {}).get("total", 180)
-    if type(total) is not int or not 150 <= total <= 200:
-        raise ValueError("Case v2 requires 150–200 scooters")
+    lo, hi = EDITOR_SCOOTERS if mode == "map" else (150, 200)
+    if type(total) is not int or not lo <= total <= hi:
+        if mode != "map":
+            raise ValueError("Case v2 requires 150–200 scooters")
+        raise ScenarioError(f"Use {lo}–{hi} scooters", f"The zones hold {total} scooters now.",
+                            "Change the scooters in the zones, or the total.")
     parking = stations(spec, nodes, points, rng, period, total)
     by_id = {n["id"]: n for n in nodes}
-    trucks = fleet(spec.get("vans", {}), nodes, [by_id[p["node_id"]] for p in parking], rng)
+    trucks = fleet(spec.get("vans", {}), nodes, [by_id[p["node_id"]] for p in parking], rng,
+                   EDITOR_VANS[1] if mode == "map" else 5)
     deadline = spec.get("deadline_minutes", benchmark.WINDOWS[period])
     traffic = spec.get("traffic", {})
     traffic_mode = traffic.get("mode", "model")
@@ -257,22 +420,42 @@ def create(spec):
             factor = 1 if traffic_mode=="off" else model[cls][i] if traffic_mode=="model" else traffic.get("multipliers", {}).get(cls, {}).get(p, 1)
             benchmark.positive(factor, "Traffic multiplier")
             weights[p] = round(minutes * factor * (1+slowdown), 6)
-        case["edges"].append({"id": eid, "from": a, "to": b, "distance_km": km, "travel_minutes": weights})
-        names[name.casefold()].append(eid)
+        case["edges"].append({"id": eid, "from": a, "to": b, "distance_km": km, "travel_minutes": weights,
+                              **({"name": name, "class": cls} if city and name else {"class": cls} if city else {})})
+        if name:
+            names[name.casefold()].append(eid)
     terminals = [p["node_id"] for p in parking] + [t["start_node_id"] for t in trucks]
-    blocked = set()
+    blocked, removed = set(), set()
+    labels = {**{t["start_node_id"]: f"van {t['id'][1:]} start" for t in trucks}, **{p["node_id"]: p["name"] for p in parking}}
     for event in sorted(spec.get("closures", []), key=lambda e: e["at_minute"]):
+        if type(event.get("at_minute")) not in (int, float) or not 0 <= event["at_minute"] < deadline:
+            raise ScenarioError(f"“{event.get('street', 'A closure')}” closes too late",
+                                f"A closure must start between minute 0 and minute {deadline - 1}: the vans have {deadline} minutes.",
+                                "Set an earlier minute.", {"streets": [event["street"]] if event.get("street") else []})
         ids = event.get("edge_ids") or names.get(event.get("street", "").casefold()) if not event.get("random") else None
         if event.get("random"):
             candidates = sorted(e["id"] for e in case["edges"] if e["id"] not in blocked)
             rng.shuffle(candidates)
             ids = next(([e] for e in candidates if reachable(case["edges"], terminals, blocked | {e})), None)
         if not ids:
-            raise ValueError("Closure does not identify an available road")
+            if not event.get("street"):
+                raise ValueError("Closure does not identify an available road")
+            raise ScenarioError(f"No road named “{event['street']}” on the map",
+                                "The vans only use the city's road graph, and no road there has this name.",
+                                "Remove this closure and click the street on the map again.")
+        ids = [i for i in ids if i not in blocked]       # a street closed twice: the later closure changes nothing
+        if not ids:
+            continue
         blocked.update(ids)
-        case["events"].append({"at_minute": event["at_minute"], "edge_ids": sorted(ids)})
-    if not reachable(case["edges"], terminals, blocked):
-        raise ValueError("Closures disconnect parking zones or van starts")
+        if event["at_minute"] == 0:      # closed from the start: the roads are simply not there
+            removed.update(ids)
+        else:
+            case["events"].append({"at_minute": event["at_minute"], "edge_ids": sorted(ids)})
+    cut = stranded(case["edges"], terminals, blocked)
+    if cut:
+        raise cut_off_error(case["edges"], cut, blocked, labels, by_id, closed_at(spec, names))
+    case["edges"] = [edge for edge in case["edges"] if edge["id"] not in removed]
+    blocked -= removed
     if city:
         graph = benchmark.RoadGraph(case)
         keep = set(blocked)
@@ -290,14 +473,66 @@ def create(spec):
             raise ValueError("Start time must be HH:MM")
         hour, minute = map(int, clock.split(":"))
         case["start_seconds"] = hour * 3600 + minute * 60
-    benchmark.validate_case(case)
+    (validate_editor if mode == "map" else benchmark.validate_case)(case)
     ignored = sorted(k for k in spec if k not in {"version","id","name","mode","period","seed","city","grid",
                       "zones","scooters","vans","traffic","weather","closures","deadline_minutes","difficulty"})
     if mode == "benchmark":
         ignored.extend(f"scooters.{k}" for k in sorted(spec.get("scooters", {})) if k not in ("total","imbalance"))
         if weather_mode == "forecast":
             ignored.append("weather changes after departure")
-    return case, {"ignored": ignored if mode == "benchmark" else [], "center": center}
+    kept = {edge["id"] for edge in case["edges"]}
+    return case, {"ignored": ignored if mode == "benchmark" else [], "center": center,
+                  "shape": {eid: line for eid, line in shape.items() if eid in kept}}
+
+
+def validate_editor(case):
+    """The course checks (benchmarks_v2.benchmark.validate_case) with the editor's limits on scooters and vans."""
+    lo, hi = EDITOR_SCOOTERS
+    stations = case["stations"]
+    stock = sum(s["available"] for s in stations)
+    if not lo <= stock <= hi or stock != sum(s["target"] for s in stations):
+        raise ValueError(f"Expected {lo}–{hi} scooters, and goals that add up to the scooters parked")
+    if not EDITOR_VANS[0] <= len(case["trucks"]) <= EDITOR_VANS[1]:
+        raise ValueError(f"Expected {EDITOR_VANS[0]}–{EDITOR_VANS[1]} vans")
+    # the rest is the course check on a copy that fits its limits: 150 scooters at one zone, 2 vans
+    probe = dict(case, trucks=case["trucks"][:2],
+                 stations=[dict(s, available=150 if i == 0 else 0, target=150 if i == 0 else 0) for i, s in enumerate(stations)])
+    COURSE_VALIDATE(probe)
+    for s in stations:
+        benchmark.integer(s["available"], "available")
+        benchmark.integer(s["target"], "target")
+    nodes = {n["id"] for n in case["nodes"]}
+    for t in case["trucks"]:
+        if t["start_node_id"] not in nodes or t["capacity"] != 10 or t["initial_load"] != 0:
+            raise ValueError(f"{t['id']}: expected a valid start and an empty 10-scooter truck")
+
+
+# The course evaluator and greedy check every case with the course limits. While an editor scenario is solved,
+# they use validate_editor instead; course cases and other threads are not affected (a context variable).
+_EDITOR = contextvars.ContextVar("editor_limits", default=False)
+
+
+def _editor_aware(module):
+    original = module.validate_case
+    if getattr(original, "editor_aware", False):
+        return
+
+    def validate_case(case):
+        return validate_editor(case) if _EDITOR.get() else original(case)
+    validate_case.editor_aware = True
+    module.validate_case = validate_case
+
+
+def solve(case):
+    """planner.bench.solve with the editor's limits for map scenarios; course rules for everything else."""
+    from planner import bench
+    for module in (benchmark, bench.B):
+        _editor_aware(module)
+    token = _EDITOR.set(not case.get("custom"))     # "custom" cases are made in benchmark mode under the course rules
+    try:
+        return bench.solve(case)
+    finally:
+        _EDITOR.reset(token)
 
 
 def read(path):
@@ -318,8 +553,7 @@ def main():
     args = parser.parse_args()
     spec = read(args.settings)
     case, report = create(spec)
-    from planner import bench
-    result = bench.solve(case)
+    result = solve(case)
     if not result["result"]["complete"]:
         parser.error("The planner could not complete this scenario within the deadline")
     output = args.output or ROOT / "scenarios" / ("benchmarks" if case.get("custom") else "saved") / (case["id"] + ".json")
