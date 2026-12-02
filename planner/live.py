@@ -130,7 +130,7 @@ def replan(case, solution, minute, closed_edge_ids):
         raise ValueError("All vans have finished by then: nothing to re-plan")
     new_case = with_closure(case, minute, closed_edge_ids)
     states, _ = states_at(case, solution, minute)
-    net = Net(new_case)
+    net = Net(new_case, sources=[s["node_id"] for s in case["stations"]] + [st["node"] for st in states.values()])
     closed = set(new_case["events"][-1]["edge_ids"])
     best, err = None, None
     for reorder in (True, False):
@@ -154,6 +154,7 @@ def _build(case, solution, states, net, closed, minute, reorder):
     ix = net.ix
     node_of = {s["id"]: ix[s["node_id"]] for s in case["stations"]}
     cap = {t["id"]: t.get("capacity", CAP) for t in case["trucks"]}
+    names = {s["id"]: s.get("name") for s in case["stations"]}
     routes, log = [], []
     for route in solution["routes"]:
         tid = route["truck_id"]
@@ -167,7 +168,7 @@ def _build(case, solution, states, net, closed, minute, reorder):
         for i, (sid, q) in enumerate(left):
             leg = net.leg(p, node_of[sid], m)
             if leg is None:
-                raise bench_error(tid, sid, minute)
+                raise bench_error(tid, names.get(sid) or sid, minute)
             path = (st["leg_done"] if i == 0 else []) + leg[2]   # the part driven before the closure stays
             stop = {"station_id": sid, "edge_ids": path}
             if q > 0:
@@ -194,4 +195,4 @@ def _build(case, solution, states, net, closed, minute, reorder):
 
 def bench_error(tid, sid, minute):
     return ValueError(f"{tid} cannot reach {sid} after the closure at minute {minute:g}: "
-                      "no open road leads there in time")
+                      "no open road leads there in time (the closed road may be the only way in)")

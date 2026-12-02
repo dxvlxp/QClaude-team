@@ -219,6 +219,7 @@
   #toast .tt { font-weight: 600; font-size: 15px; display: flex; justify-content: space-between; }
   #toast .tt small { color: var(--label2); font-weight: 400; font-size: 13px; }
   #toast .tb { font-size: 14px; color: var(--label); }
+  #toast #toastUndo { border: 0; border-radius: 99px; padding: 7px 12px; font: 600 13px/1 inherit; font-family: inherit; color: var(--label); background: var(--fill, rgba(120,120,128,.16)); cursor: pointer; }
 
   /* ---------- player ---------- */
   /* the pill and the scale chip sit side by side in a plain wrapper: a glass element nested in another glass element
@@ -435,7 +436,8 @@
 <div id="follow" class="glass"><span class="vdot" id="flDot"></span><span id="flTxt"></span><button id="flStop" title="Stop following">✕</button></div>
 <div id="toast" class="glass">
   <div class="sq"><i data-i="nosign"></i></div>
-  <div class="grow"><div class="tt">Road closed <small>now</small></div><div class="tb" id="toastBody"></div></div>
+  <div class="grow"><div class="tt"><span id="toastTitle">Road closed</span> <small>now</small></div><div class="tb" id="toastBody"></div></div>
+  <button id="toastUndo" class="lg" hidden>Undo</button>
 </div>
 
 <div id="controls" class="glass">
@@ -667,8 +669,8 @@ function prepData() {
   // the pieces of one street closing at one minute are one closure: one mark, one line in Incidents and the log
   const groups = new Map();
   for (const c of D.closures || []) {
-    const k = `${c.street}@${c.t}`;
-    if (!groups.has(k)) groups.set(k, { t: c.t, street: c.street, paths: [] });
+    const street = c.street || "Unnamed road", k = `${street}@${c.t}`;
+    if (!groups.has(k)) groups.set(k, { t: c.t, street, paths: [] });
     groups.get(k).paths.push(...(c.paths || [c.coords]));
   }
   D.closures = [...groups.values()].map(g => {
@@ -818,7 +820,7 @@ async function switchData(slug, scenario = null, push = true) {
   Object.assign(view, VIEW0);
   document.querySelector(".clockrow .slot").innerHTML = LABEL0.slot;
   document.getElementById("jamNote").textContent = LABEL0.jam;
-  D = data; fleetT = null; listSig = {};
+  D = data; fleetT = null; listSig = {}; LIVE = []; LIVE_BASE = null;
   prepData();                                   // a scenario sets its weather, time of day and pauses
   resetTo(0);
   const S = scenario ? null : restoreState();   // a scenario always starts from the beginning
@@ -1188,7 +1190,8 @@ function getTooltip({ object, layer }) {
   if (layer.id === "van") return { html: `<b>${object.id}</b> · on board ${object.load} of ${object.cap}<br>${sub("click to follow and open the list")}`, style };
   if (layer.id === "streets") {
     const names = ["morning", "day", "evening", "night"];
-    return { html: `<b>${object.name}</b><br>${sub(object.jam.map((j, i) => `×${j.toFixed(2)} ${names[i]}`).join(" · "))}`, style };
+    return { html: `<b>${object.name || "Unnamed road"}</b><br>${sub(object.jam.map((j, i) => `×${j.toFixed(2)} ${names[i]}`).join(" · "))}`
+      + (liveSource() ? `<br>${sub("click to close this block from now: the vans re-plan")}` : ""), style };
   }
   return null;
 }
@@ -1288,8 +1291,9 @@ function focusVan(id) {
   fly(posAt(D.vans.find(v => v.id === id).trip, t + 0.9 * speed * playing), 16);
   map.once("moveend", () => { flying = false; });
 }
-function onMapClick({ object, layer }) {
+function onMapClick({ object, layer, index }) {
   if (!object || !layer) return;
+  if (layer.id === "streets") { closeStreet(index); return; }
   if (layer.id === "zone-pin" && object.cluster) focusDistrict(object.district, object.members);
   else if (layer.id === "zone-pin" || layer.id === "zones") focusZone(object.i);
   else if (layer.id === "van") focusVan(object.id);
@@ -1597,9 +1601,11 @@ function updateUI() {
   const shut = D.closures.filter(c => t >= c.t);
   if (shut.length && !logged.has("cl" + shut.length)) {
     D.closures.forEach((c, i) => { if (t >= c.t && !logged.has("c" + i)) { logged.add("c" + i);
-      addLog(c.t, "alert", `<b>${c.street}</b> closed (scenario event)`, "var(--red)"); } });
+      const L = liveOf(c);
+      addLog(c.t, "alert", L ? `<b>${c.street}</b> closed by you · ${liveVans(L)} · ${fmtKm(L.before.distance_km)} → ${fmtKm(L.after.distance_km)} km`
+        : `<b>${c.street}</b> closed (scenario event)`, "var(--red)"); } });
     logged.add("cl" + shut.length);
-    document.getElementById("rInc").innerHTML = shut.map((c, i) => `<div class="gr" data-cl="${i}"><span></span><span class="vdot" style="--c:var(--red)"></span><span class="c35"><b>${c.street}</b> <small style="color:var(--label2)">closed</small></span><span class="c6 num" style="font-weight:500;color:var(--label2)">${fmtClock(D.start_clock + c.t)}</span></div>`).join("");
+    document.getElementById("rInc").innerHTML = shut.map((c, i) => `<div class="gr" data-cl="${i}"><span></span><span class="vdot" style="--c:var(--red)"></span><span class="c35"><b>${c.street}</b> <small style="color:var(--label2)">${liveOf(c) ? "closed by you" : "closed"}</small></span><span class="c6 num" style="font-weight:500;color:var(--label2)">${fmtClock(D.start_clock + c.t)}</span></div>`).join("");
     document.getElementById("incCnt").textContent = shut.length;
     document.querySelectorAll("#rInc [data-cl]").forEach(el => el.onclick = () => fly(shut[+el.dataset.cl].mid, 15.5));
   }
@@ -1646,6 +1652,66 @@ function benchInit() {
   l.href = CASE && CASE !== "upload" ? `bench.html?case=${encodeURIComponent(CASE)}` : "bench.html";
   l.querySelector(".t2").textContent = `${B.id}: ${B.ours.distance_km.toFixed(2)} km vs ${B.greedy.distance_km.toFixed(2)} for greedy`;
 }
+// ---------- live re-planning: click a street on the map to close it from the current minute ----------
+// The server re-plans the scenario from the original plan with all closures made so far (POST /api/replan-map)
+// and sends back the whole map data; the clock stays where it was.
+let LIVE = [], LIVE_BASE = null, liveBusy = false;
+function liveSource() {
+  if (CASE) return CASE === "upload" ? null : { kind: "case", id: CASE };
+  const id = SCENARIO || DEFAULT_SC, it = CITY_SCENARIOS.find(x => x.id === id);
+  if (!it || SCENARIO === DEMO) return null;
+  return { kind: it.own ? "scenario" : "preset", id };
+}
+const liveOf = c => D.live?.closures.find(L => Math.abs(L.t - c.t) < 0.5 && L.name === c.street);
+const liveVans = L => L.vans.length ? L.vans.map(v => `${v.id} ${v.detour ? "detours" : ""}${v.detour && v.reordered ? " and " : ""}${v.reordered ? "reorders stops" : ""}`).join(", ") : "no van needed it";
+function toast(title, html, undo = false, ms = 6000) {
+  const el = document.getElementById("toast");
+  document.getElementById("toastTitle").textContent = title;
+  document.getElementById("toastBody").innerHTML = html;
+  document.getElementById("toastUndo").hidden = !undo;
+  el.classList.add("show"); clearTimeout(toast.h);
+  if (ms) toast.h = setTimeout(() => el.classList.remove("show"), ms);
+}
+async function closeStreet(i) {
+  const src = liveSource(), st = D.streets[i];
+  if (!st || liveBusy) return;
+  if (!src) { toast("Not re-planned", "Closing streets works on scenarios solved by our planner. Pick one under City scenario."); return; }
+  if (t >= Math.max(...D.vans.map(v => v.end)) - 1) { toast("Not re-planned", "All vans have finished. Restart or move the timeline back, then click the street."); return; }
+  if (D.closures.some(c => c.street === st.name && t >= c.t && c.paths.some(p => p.length === st.path.length && p[0][0] === st.path[0][0] && p[0][1] === st.path[0][1]))) return;
+  LIVE_BASE ??= D;
+  return replanLive([...LIVE, { minute: +(t / 60).toFixed(2), street: i }]);
+}
+async function replanLive(list) {
+  const was = playing, keepT = t, src = liveSource();
+  liveBusy = true; playing = false;
+  toast("Re-planning…", `<b>${D.streets[list.at(-1)?.street]?.name ?? ""}</b> closes at ${fmtClock(D.start_clock + keepT)}`, false, 0);
+  try {
+    let data;
+    if (list.length) {
+      const r = await fetch("/api/replan-map", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ source: src, closures: list }) });
+      data = await r.json();
+      if (!r.ok || data.error) throw new Error(data.error || r.statusText);
+    } else data = LIVE_BASE;
+    LIVE = list;
+    if (!list.length) LIVE_BASE = null;
+    const keep = Object.fromEntries(KEEP.map(k => [k, view[k]])), wx = view.wx, slot = view.slot;
+    D = data; fleetT = null; listSig = {};
+    prepData();
+    Object.assign(view, keep, { wx, slot });
+    syncViewUI();
+    resetTo(keepT); toastShown = true; lastKey = "";
+    playing = was; playBtn.innerHTML = ic(playing ? "pause" : "play"); playBtn.setAttribute("aria-label", playing ? "Pause" : "Play");
+    const L = D.live?.closures.at(-1);
+    if (L) toast(`${L.name} closed`, `${liveVans(L)}. Distance ${fmtKm(D.live.planned.distance_km)} → ${fmtKm(D.live.now.distance_km)} km, makespan ${Math.round(D.live.planned.makespan_minutes)} → ${Math.round(D.live.now.makespan_minutes)} min · re-planned in ${D.live.ms} ms`, true, 9000);
+    else toast("Streets reopened", "Back to the original plan.");
+  } catch (e) {
+    playing = was;
+    toast("Not re-planned", e.message, false, 8000);
+  }
+  liveBusy = false;
+}
+document.getElementById("toastUndo").onclick = () => { if (!liveBusy && LIVE.length) replanLive(LIVE.slice(0, -1)); };
+
 function resetTo(time) {
   t = time; logged = new Set(); nLog = 0; toastShown = time >= (D.block?.t ?? Infinity);
   document.getElementById("events").innerHTML = "";

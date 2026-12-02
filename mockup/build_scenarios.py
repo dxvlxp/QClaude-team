@@ -115,6 +115,11 @@ def build(preset):
                 if path is None:
                     raise ValueError(f"{key}: disconnected stops ({start}, {end})")
                 keep.update(path[0])
+                # a second path that avoids the first one's roads: a street closed on the map always leaves a detour
+                if start < end and not closed:
+                    other = graph.path(start, end, frozenset(path[0]))
+                    if other:
+                        keep.update(other[0])
     case["edges"] = [e for e in edges if e["id"] in keep]
     used = {n for e in case["edges"] for n in (e["from"], e["to"])}
     case["nodes"] = [n for n in nodes if n["id"] in used]
@@ -126,6 +131,9 @@ def build(preset):
     payload.pop("bench")
     payload.update(city=city["city"], scenario={"name": title, "weather": weather})
     print(key, payload["metrics"])
+    # the case and plan behind the map: the server re-plans from them when a street is closed on the map
+    (OUT / f"{key}.case.json").write_text(json.dumps({"case": case, "solution": out["solution"], "slug": slug,
+                                                      "scenario": payload["scenario"]}, ensure_ascii=False), encoding="utf-8")
     return slug, {"id": key, "name": title, "file": f"cities/scenarios/{key}.json"}, payload
 
 

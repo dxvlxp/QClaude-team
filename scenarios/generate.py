@@ -1,6 +1,7 @@
 """Generate deterministic Case v2 scenarios from JSON settings."""
 import argparse
 from collections import defaultdict
+import contextlib
 import contextvars
 from functools import lru_cache
 import json
@@ -534,17 +535,25 @@ def _editor_aware(module):
     module.validate_case = validate_case
 
 
-def solve(case):
-    """planner.bench.solve with the editor's limits for map scenarios; course rules for everything else."""
+@contextlib.contextmanager
+def limits_for(case):
+    """The evaluator and greedy check `case` with the editor's limits if it is an editor scenario, else the course's."""
     from planner import bench
     for module in (benchmark, bench.B):
         _editor_aware(module)
     # editor scenarios are the ones on a real city (course cases have no "city"); "custom" ones keep the course rules
     token = _EDITOR.set(bool(case.get("city")) and not case.get("custom"))
     try:
-        return bench.solve(case)
+        yield
     finally:
         _EDITOR.reset(token)
+
+
+def solve(case):
+    """planner.bench.solve with the editor's limits for map scenarios; course rules for everything else."""
+    from planner import bench
+    with limits_for(case):
+        return bench.solve(case)
 
 
 def read(path):

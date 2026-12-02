@@ -54,7 +54,9 @@ RR_MODE = "mix"         # ruin unit: "trip", "pair" or "mix" (half and half)
 class Net:
     """Road graph with closure minutes per edge."""
 
-    def __init__(self, case):
+    def __init__(self, case, sources=None):
+        """sources: node ids to build shortest-path rows from (all nodes when None). Legs from
+        other nodes are still exact (label-setting search), they just skip the static shortcut."""
         self.period = case["period"]
         self.deadline = case["deadline_minutes"]
         self.ids = [n["id"] for n in case["nodes"]]
@@ -70,10 +72,11 @@ class Net:
                 (ix[e["to"]], e["distance_km"], e["travel_minutes"][self.period], e["id"],
                  close.get(e["id"], math.inf)))
         n = len(self.ids)
-        self.D = [[BIG] * n for _ in range(n)]
-        self.T = [[BIG] * n for _ in range(n)]
+        self.D = [None] * n
+        self.T = [None] * n
         self.prev = [None] * n
-        for s in range(n):
+        for s in (range(n) if sources is None else sorted({ix[k] for k in sources})):
+            self.D[s], self.T[s] = [BIG] * n, [BIG] * n
             self._static(s)
 
     def _static(self, s):
@@ -101,7 +104,7 @@ class Net:
         entered strictly before its closure. Returns (km, minutes, edge_ids) or None."""
         if s == t:
             return 0.0, 0.0, []
-        if m0 > self.last_close + EPS and self.D[s][t] < BIG:
+        if m0 > self.last_close + EPS and self.D[s] is not None and self.D[s][t] < BIG:
             edges, u = [], t
             par = self.prev[s]
             while u != s:
@@ -140,7 +143,8 @@ class Net:
 class Problem:
     def __init__(self, case):
         self.case = case
-        self.net = Net(case)
+        # only legs between van starts and stations are ever priced: rows from those nodes are enough
+        self.net = Net(case, sources=[s["node_id"] for s in case["stations"]] + [t["start_node_id"] for t in case["trucks"]])
         self.sids = [s["id"] for s in case["stations"]]
         self.six = {k: i for i, k in enumerate(self.sids)}
         self.snode = [self.net.ix[s["node_id"]] for s in case["stations"]]

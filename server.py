@@ -16,6 +16,10 @@ extra "bench" block: our metrics, greedy metrics and the Solution JSON.
                                 {case_id | case, solution?, minute, edge_ids};
                                 answer = new plan from that minute, metrics
                                 before/after, reroute log (planner/live.py)
+  POST /api/replan-map          the same on the city map: body = {source: {kind:
+                                preset|scenario|case, id}, closures: [{minute,
+                                street}]} (street = index in the map's streets);
+                                answer = map data of the re-planned scenario + "live" log
 """
 
 import argparse
@@ -369,6 +373,82 @@ def replan_request(body):
     return out
 
 
+@lru_cache(maxsize=8)
+def preset_case(preset_id):
+    """Case and plan behind a city preset (written by mockup/build_scenarios.py)."""
+    scenarios.slug(preset_id)
+    path = WEB / "cities" / "scenarios" / f"{preset_id}.case.json"
+    if not path.is_file():
+        raise ValueError("This city scenario was built before re-planning existed: rebuild it with "
+                         f"python3 -B -m mockup.build_scenarios {preset_id}")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def street_edges(case):
+    """Road ids per street line on the map, in the order view() draws them (one line per road pair)."""
+    out, at = [], {}
+    for e in case["edges"]:
+        key = tuple(sorted((e["from"], e["to"])))
+        if key not in at:
+            at[key] = len(out)
+            out.append([])
+        out[at[key]].append(e["id"])
+    return out
+
+
+def map_replan(body):
+    """POST /api/replan-map: close streets on the city map one after another and re-plan after each."""
+    import time as _t
+    src, closures = body["source"], body.get("closures") or []
+    kind, sid = src["kind"], src["id"]
+    if not isinstance(closures, list) or not closures or len(closures) > 20:
+        raise ValueError("Send 1–20 closures")
+    if kind == "preset":
+        stored = preset_case(sid)
+        case, solution = stored["case"], stored["solution"]
+        city = json.loads((WEB / "cities" / f"{stored['slug']}.json").read_text(encoding="utf-8"))["city"]
+
+        def render(c, o):
+            data = view(c, o, geographic=True)
+            data.pop("bench")
+            data.update(city=city, scenario=stored["scenario"])
+            return data
+    elif kind in ("scenario", "case"):
+        case, base = solved(sid)
+        solution = base["solution"]
+        spec_path = case_path(sid).with_suffix(".spec.json")
+        if kind == "scenario":
+            spec = scenarios.read(spec_path) if spec_path.is_file() else {}
+            render = lambda c, o: map_data(c, o, spec)
+        else:
+            render = view
+    else:
+        raise ValueError("Unknown source")
+    lines = street_edges(case)
+    by_id = {e["id"]: e for e in case["edges"]}
+    log, first, t0 = [], None, _t.perf_counter()
+    with scenarios.limits_for(case):
+        for c in sorted(closures, key=lambda c: float(c["minute"])):
+            street = c["street"]
+            if type(street) is not int or not 0 <= street < len(lines):
+                raise ValueError("Unknown street")
+            ids = lines[street]
+            out = live.replan(case, solution, float(c["minute"]), ids)
+            first = first or out["before"]
+            e = by_id[ids[0]]
+            log.append({"t": round(float(c["minute"]) * 60, 2), "minute": float(c["minute"]), "street": street,
+                        "name": e.get("name") or "Unnamed road", "edge_ids": ids,
+                        "before": out["before"], "after": out["after"],
+                        "vans": [{"id": r["truck_id"], "detour": bool(r["closed_edge_ids"]), "reordered": r["reordered"]}
+                                 for r in out["reroutes"]["reroutes"]]})
+            case, solution, result = out["case"], out["solution"], out["result"]
+    ms = round((_t.perf_counter() - t0) * 1000)
+    data = render(case, {"result": result, "greedy_result": result, "method": "replan", "runtime_ms": ms,
+                         "solution": solution})
+    data["live"] = {"closures": log, "planned": first, "now": log[-1]["after"], "ms": ms}
+    return data
+
+
 def set_summary():
     """Averages over complete solutions per table, difficulty and method from results/ours.csv."""
     path = ROOT / "results" / "ours.csv"
@@ -467,7 +547,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         route = urlparse(self.path).path
-        if route not in ("/api/solve", "/api/bench", "/api/scenario", "/api/replan"):
+        if route not in ("/api/solve", "/api/bench", "/api/scenario", "/api/replan", "/api/replan-map"):
             return self._json(404, {"error": "not found"})
         n = int(self.headers.get("Content-Length") or 0)
         if n <= 0 or n > MAX_BODY:
@@ -476,6 +556,8 @@ class Handler(SimpleHTTPRequestHandler):
             case = json.loads(self.rfile.read(n).decode("utf-8-sig"))
             if route == "/api/replan":
                 return self._json(200, replan_request(case))
+            if route == "/api/replan-map":
+                return self._json(200, map_replan(case))
             if route == "/api/scenario":
                 generated, report = scenarios.create(case)
                 shape = report.pop("shape", {})
@@ -507,7 +589,7 @@ class Handler(SimpleHTTPRequestHandler):
         except scenarios.ScenarioError as e:
             return self._json(400, {"error": str(e), "problem": e.payload()})
         except (ValueError, KeyError, TypeError) as e:
-            if route == "/api/replan":
+            if route in ("/api/replan", "/api/replan-map"):
                 return self._json(400, {"error": str(e) if isinstance(e, ValueError) else f"missing or wrong field: {e}"})
             return self._json(400, {"error": f"invalid scenario: {e}"})
 
