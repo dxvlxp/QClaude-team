@@ -35,6 +35,21 @@ class BenchTest(unittest.TestCase):
                 if leg:
                     self.assertFalse(closed & set(leg[2]))
 
+    def test_reroute_log_matches_guide_example(self):
+        case = bench.B.read_json(CASES / "edge_closure_detour.json")
+        log = bench.reroutes(case, bench.solve(case)["solution"])["reroutes"]
+        self.assertEqual(log, [{"at_minute": 2.0, "truck_id": "v0", "node_id": "X", "station_id": "d",
+                                "closed_edge_ids": ["X_D", "D_X"], "old_edge_ids": ["X_D"],
+                                "new_edge_ids": ["X_C", "C_D"]}])
+
+    def test_reroute_log_counts_like_evaluator_router(self):
+        for path in sorted(CASES.glob("edge_*.json")):
+            case = bench.B.read_json(path)
+            sol = bench.solve(case)["solution"]
+            with self.subTest(case=case["id"]):
+                routed = bench.B.evaluate(case, bench.strip_edges(sol))["reroute_count"]
+                self.assertEqual(len(bench.reroutes(case, sol)["reroutes"]), routed)
+
 
 if __name__ == "__main__":
     unittest.main()

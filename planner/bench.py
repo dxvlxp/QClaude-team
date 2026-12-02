@@ -5,7 +5,10 @@ Pipeline:
   2. Simulated annealing over per-van stop sequences with signed quantities
      (+pickup / -drop). Moves: relocate/swap/reverse inside a route, move or
      exchange zero-net segments between vans, shift quantity between visits of
-     one station, split a visit, move a pickup->drop pair to another van.
+     one station, split a visit, move a pickup->drop pair to another van, and
+     ruin & recreate (medium/hard): drop every trip that visits a few nearby
+     stations, re-pair the removed pickups and drops by distance, and insert
+     each pair at its cheapest feasible place in any van.
      Cost = total km on the final (all closures applied) road graph, which is an
      upper bound on the real km, + tiny makespan weight + deadline penalty.
   3. Emit legs with explicit ``edge_ids``: shortest-km path that only enters a
@@ -14,7 +17,7 @@ Pipeline:
      the better of ours and greedy, so the result is never worse than greedy.
 
 CLI:
-  python -m planner.bench solve CASE.json [-o solution.json]
+  python -m planner.bench solve CASE.json [-o solution.json]   (+ solution.reroutes.json)
   python -m planner.bench run [--cases DIR] [--workers 8] [--out results.csv]
   python -m planner.bench summary [results.csv]
 """
@@ -39,8 +42,11 @@ BIG = 1e6
 CAP = 10
 W_MAKESPAN = 1e-4      # km per minute: makespan only breaks ties
 W_LATE = 100.0         # km per minute past the deadline
-ITERS = {"easy": 30000, "medium": 150000, "hard": 400000}
+ITERS = {"easy": 30000, "medium": 150000, "hard": 250000}
 RESTARTS = 4           # independent anneals, best one is kept
+T0, T1 = 2.0, 0.02     # temperature, km: tuned on planner.tune (0.4/0.002 before: hard +3% km)
+RR = {"medium": 0.005, "hard": 0.01}   # share of ruin & recreate moves inside the anneal (none on easy)
+POLISH = 0             # ruin & recreate descent moves after each anneal
 
 
 class Net:
@@ -221,19 +227,154 @@ def zero_ends(r, i):
     return ends
 
 
-def anneal(pb, routes, iters, seed):
+def trips(r):
+    """Split a route into trips: index ranges [i, j] that start and end with an empty van."""
+    out, load, i = [], 0, 0
+    for j, (_, q) in enumerate(r):
+        load += q
+        if load == 0:
+            out.append((i, j))
+            i = j + 1
+    return out
+
+
+def best_pair_insert(pb, routes, p, d, k):
+    """Cheapest feasible place for 'pick k at station p ... drop k at station d' in any route.
+    Returns (delta_km, route, i, j): insert pickup before index i and drop before index j
+    of the original route (i <= j). None when no route can take it."""
+    D, sn = pb.net.D, pb.snode
+    pn, dn = sn[p], sn[d]
+    pd = D[pn][dn]
+    best = None
+    for ti, r in enumerate(routes):
+        nodes = [pb.start[ti]] + [sn[s] for s, _ in r]   # nodes[x] is the node before index x
+        n = len(r)
+        loads, load = [], 0                               # load before index x
+        for _, q in r:
+            loads.append(load)
+            load += q
+        loads.append(0)
+        for i in range(n + 1):
+            if loads[i] + k > CAP:
+                continue
+            prev = nodes[i]
+            if i < n:
+                nxt = sn[r[i][0]]
+                cut = D[prev][nxt]
+                ins_p = D[prev][pn] + D[pn][nxt] - cut
+                both = D[prev][pn] + pd + D[dn][nxt] - cut
+            else:
+                ins_p = D[prev][pn]
+                both = D[prev][pn] + pd
+            if best is None or both < best[0]:
+                best = (both, ti, i, i)
+            if ins_p >= best[0]:                              # drop detour >= 0 (triangle inequality)
+                continue
+            lim = CAP - k
+            for j in range(i + 1, n + 1):
+                if loads[j] > lim:                            # load after stop j-1 would exceed CAP
+                    break
+                prv = nodes[j]
+                if j < n:
+                    nx = sn[r[j][0]]
+                    ins_d = D[prv][dn] + D[dn][nx] - D[prv][nx]
+                else:
+                    ins_d = D[prv][dn]
+                c = ins_p + ins_d
+                if c < best[0]:
+                    best = (c, ti, i, j)
+    return best
+
+
+def ruin_recreate(pb, routes, rnd, kmax=4):
+    """Remove every trip that visits one of a few nearby stations, re-pair the removed
+    pickups and drops by distance, and reinsert each pair at its cheapest feasible place."""
+    D, sn = pb.net.D, pb.snode
+    used = sorted({s for r in routes for s, _ in r})
+    if not used:
+        return None
+    seed = rnd.choice(used)
+    k = rnd.randint(1, kmax)
+    near = set(sorted(used, key=lambda s: D[sn[seed]][sn[s]] + D[sn[s]][sn[seed]])[:k])
+    new, pool = [], []
+    for r in routes:
+        keep = []
+        for i, j in trips(r):
+            seg = r[i:j + 1]
+            if any(s in near for s, _ in seg):
+                pool += [list(x) for x in seg]
+            else:
+                keep += [list(x) for x in seg]
+        new.append(keep)
+    if not pool:
+        return None
+    # re-pair: every drop takes units from the nearest removed pickups
+    picks = [[s, q] for s, q in pool if q > 0]
+    drops = [[s, -q] for s, q in pool if q < 0]
+    rnd.shuffle(drops)
+    pairs = []
+    for d, need in drops:
+        while need:
+            p = min((x for x in picks if x[1] > 0), key=lambda x: D[sn[x[0]]][sn[d]])
+            m = min(need, p[1])
+            p[1] -= m
+            need -= m
+            pairs.append((p[0], d, m))
+    rnd.shuffle(pairs)
+    pairs.sort(key=lambda x: -x[2] if rnd.random() < 0.5 else 0)
+    for p, d, m in pairs:
+        ins = best_pair_insert(pb, new, p, d, m)
+        if ins is None:
+            return None
+        _, ti, i, j = ins
+        r = new[ti]
+        new[ti] = r[:i] + [[p, m]] + r[i:j] + [[d, -m]] + r[j:]
+    return {ti: new[ti] for ti in range(len(routes)) if new[ti] != routes[ti]} or None
+
+
+def descend(pb, routes, moves, seed):
+    """Polish: ruin & recreate moves, keep only improvements of the total cost."""
+    if moves <= 0:
+        return routes
+    rnd = random.Random(seed + 7)
+    routes = [[list(s) for s in r] for r in routes]
+    costs = [pb.rcost(i, r) for i, r in enumerate(routes)]
+    cur = pb.total(costs)
+    for _ in range(moves):
+        ch = ruin_recreate(pb, routes, rnd)
+        if not ch:
+            continue
+        ch = {b: normalize(r) for b, r in ch.items()}
+        if not all(feasible(r) for r in ch.values()):
+            continue
+        nc = list(costs)
+        for b, r in ch.items():
+            nc[b] = pb.rcost(b, r)
+        new = pb.total(nc)
+        if new < cur - 1e-9:
+            for b, r in ch.items():
+                routes[b] = r
+            costs, cur = nc, new
+    return routes
+
+
+def anneal(pb, routes, iters, seed, t0=None, t1=None, rr=None):
+    t0 = T0 if t0 is None else t0
+    t1 = T1 if t1 is None else t1
+    rr = 0.0 if rr is None else rr
     rnd = random.Random(seed)
     nt = len(routes)
     routes = [[list(s) for s in r] for r in routes]
     costs = [pb.rcost(i, r) for i, r in enumerate(routes)]
     cur = pb.total(costs)
     best, best_routes = cur, [[list(s) for s in r] for r in routes]
-    t0, t1 = 0.4, 0.002
 
     def cp(r):
         return [list(s) for s in r]
 
     def move():
+        if rr and rnd.random() < rr:
+            return ruin_recreate(pb, routes, rnd)
         kind = rnd.random()
         a = rnd.randrange(nt)
         ra = routes[a]
@@ -393,19 +534,27 @@ def score(res):
     return (not res["complete"], round(res["distance_km"], 9), res["makespan_minutes"])
 
 
-def solve(case, iters=None, seed=None):
-    """Return dict with best solution (explicit edge_ids), its metrics, and the greedy baseline."""
+def solve(case, iters=None, seed=None, restarts=RESTARTS, t0=None, t1=None, chain=False, rr=None, polish=None):
+    """Return dict with best solution (explicit edge_ids), its metrics, and the greedy baseline.
+
+    chain: each restart starts from the best plan so far instead of from greedy."""
     t_start = time.perf_counter()
     pb = Problem(case)
     g = B.greedy(case)
     g_res = B.evaluate(case, g)
     g_edges = with_edges_from_eval(g, g_res)
+    if isinstance(iters, dict):
+        iters = iters.get(case.get("difficulty"))
+    rr = RR if rr is None else rr
+    if isinstance(rr, dict):
+        rr = rr.get(case.get("difficulty"), 0.0)
     iters = iters or ITERS.get(case.get("difficulty"), 20000)
     seed = case.get("seed", 0) if seed is None else seed
     start = pb.from_solution(g)
     method, sol, res = "greedy", g_edges, B.evaluate(case, g_edges)
-    for k in range(RESTARTS):
-        routes = anneal(pb, start, iters, seed * 101 + k)
+    for k in range(restarts):
+        routes = anneal(pb, start, iters, seed * 101 + k, t0, t1, rr)
+        routes = descend(pb, routes, POLISH if polish is None else polish, seed * 101 + k)
         try:
             ours = pb.to_solution(routes, with_edges=True)
             o_res = B.evaluate(case, ours)
@@ -413,6 +562,8 @@ def solve(case, iters=None, seed=None):
             continue
         if score(o_res) < score(res):
             method, sol, res = "anneal", ours, o_res
+            if chain:
+                start = routes
     return {"method": method, "solution": sol, "result": res, "greedy": g, "greedy_result": g_res,
             "runtime_ms": (time.perf_counter() - t_start) * 1000}
 
@@ -420,6 +571,86 @@ def solve(case, iters=None, seed=None):
 # ---- CLI -------------------------------------------------------------------
 FIELDS = ["case_id", "difficulty", "period", "table", "method", "complete", "unmet_target",
           "distance_km", "makespan_minutes", "reroute_count", "runtime_ms", "error"]
+
+
+# ---- reroute log for vizualizator.html -------------------------------------
+def reroutes(case, sol):
+    """Reroute log ({"reroutes": [...]}) for a solution with explicit edge_ids.
+
+    For every leg we take the path a van would pick at departure knowing only the
+    roads already closed (shortest km). If a road on that path closes before the
+    van would enter it and our path avoids it, that is a reroute: the marker sits
+    at the node where our path leaves the naive one, at the minute the van is there.
+    """
+    net = Net(case)
+    period = case["period"]
+    edge = {e["id"]: e for e in case["edges"]}
+    close, group = {}, {}
+    for ev in case["events"]:
+        for e in ev["edge_ids"]:
+            if ev["at_minute"] < close.get(e, math.inf):
+                close[e] = ev["at_minute"]
+                group[e] = ev["edge_ids"]
+    snode = {s["id"]: s["node_id"] for s in case["stations"]}
+    start = {t["id"]: t["start_node_id"] for t in case["trucks"]}
+
+    def naive(s, t, m0):
+        """Shortest-km path s->t on roads open at minute m0 (future closures unknown)."""
+        best, par, q = {s: 0.0}, {}, [(0.0, s)]
+        while q:
+            k, u = heappop(q)
+            if u == t:
+                break
+            if k > best[u] + EPS:
+                continue
+            for v, ek, _, eid, cl in net.out[net.ix[u]]:
+                v = net.ids[v]
+                if cl <= m0 + EPS or k + ek >= best.get(v, math.inf) - EPS:
+                    continue
+                best[v], par[v] = k + ek, (u, eid)
+                heappush(q, (k + ek, v))
+        if t not in best:
+            return None
+        path, u = [], t
+        while u != s:
+            u, eid = par[u]
+            path.append(eid)
+        return path[::-1]
+
+    log = []
+    for r in sol["routes"]:
+        p, m = start[r["truck_id"]], 0.0
+        for st in r["stops"]:
+            ours = st.get("edge_ids") or []
+            old = naive(p, snode[st["station_id"]], m) or []
+            # minute the naive path enters each road; does it hit a closure?
+            t, hit = m, []
+            for eid in old:
+                if close.get(eid, math.inf) <= t + EPS:
+                    hit.append(eid)
+                t += edge[eid]["travel_minutes"][period]
+            if hit and old != ours:
+                i = 0
+                while i < min(len(old), len(ours)) and old[i] == ours[i]:
+                    i += 1
+                at = m + sum(edge[e]["travel_minutes"][period] for e in ours[:i])
+                closed = []
+                for e in hit:
+                    closed += [x for x in group[e] if x not in closed]
+                log.append({"at_minute": round(at, 3), "truck_id": r["truck_id"],
+                            "node_id": edge[ours[i - 1]]["to"] if i else p,
+                            "station_id": st["station_id"], "closed_edge_ids": closed,
+                            "old_edge_ids": old[i:], "new_edge_ids": ours[i:]})
+            m += sum(edge[e]["travel_minutes"][period] for e in ours)
+            p = snode[st["station_id"]]
+    log.sort(key=lambda x: (x["at_minute"], x["truck_id"]))
+    return {"reroutes": log}
+
+
+def reroute_path(solution_path):
+    """vizualizator.html convention: <solution>.reroutes.json next to the solution."""
+    p = Path(solution_path)
+    return p.with_name(p.stem + ".reroutes.json")
 
 
 def _row(case, table, method, res, ms=0.0, err=""):
@@ -443,9 +674,9 @@ def run_one(path):
         rows.append(_row(case, "evaluator_router", "greedy", out["greedy_result"]))
         rows.append(_row(case, "evaluator_router", "ours",
                          B.evaluate(case, strip_edges(out["solution"]))))
-        return rows, out["solution"]
+        return rows, out["solution"], reroutes(case, out["solution"])
     except Exception as e:  # noqa: BLE001 - report every failure in the table
-        return [_row(case, "edge_ids", "ours", None, err=f"{type(e).__name__}: {e}")], None
+        return [_row(case, "edge_ids", "ours", None, err=f"{type(e).__name__}: {e}")], None, None
 
 
 def summary(path):
@@ -508,7 +739,10 @@ def main():
               f"  (greedy {g['distance_km']:.2f} km / {g['makespan_minutes']:.1f} min)  complete={res['complete']}"
               f"  {out['runtime_ms']:.0f} ms")
         if a.output:
+            log = reroutes(case, out["solution"])
             B.write_json(a.output, out["solution"])
+            B.write_json(reroute_path(a.output), log)
+            print(f"{len(log['reroutes'])} reroutes -> {reroute_path(a.output)}")
         return 0
     paths = sorted(p for p in a.cases.glob("*.json") if not p.name.endswith(".spec.json"))[: a.limit]
     a.out.parent.mkdir(parents=True, exist_ok=True)
@@ -516,11 +750,13 @@ def main():
     with Pool(a.workers) as pool, a.out.open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=FIELDS)
         w.writeheader()
-        for n, (rows, sol) in enumerate(pool.imap_unordered(run_one, paths, chunksize=2), 1):
+        for n, (rows, sol, log) in enumerate(pool.imap_unordered(run_one, paths, chunksize=2), 1):
             w.writerows(rows)
             errors += any(r["error"] for r in rows)
             if sol and a.solutions:
-                B.write_json(a.solutions / f"{rows[0]['case_id']}.json", sol)
+                path = a.solutions / f"{rows[0]['case_id']}.json"
+                B.write_json(path, sol)
+                B.write_json(reroute_path(path), log)
             if n % 50 == 0:
                 print(f"{n}/{len(paths)}", flush=True)
     print(f"{len(paths)} cases, {errors} errors -> {a.out}")
