@@ -16,7 +16,8 @@ import sys
 from pathlib import Path
 
 import osmnx as ox
-from shapely.geometry import Point
+from shapely.geometry import MultiPolygon, Point, Polygon
+from shapely.ops import unary_union
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_data as bd  # noqa: E402
@@ -152,6 +153,61 @@ def districts(place, pts, center):
     return out, "стороны света"
 
 
+def _rings(geom, tol=0.0002):
+    """Внешние контуры полигона в [[lon, lat], ...]; упрощение ~15 м, дырки не нужны для обводки."""
+    geom = geom.simplify(tol)
+    parts = geom.geoms if isinstance(geom, MultiPolygon) else [geom] if isinstance(geom, Polygon) else []
+    return [[[round(x, 5), round(y, 5)] for x, y in g.exterior.coords] for g in parts if g.area > 1e-7]
+
+
+def district_shapes(place, zones, center, src):
+    """Границы районов для обводки на карте: {название: [контур, ...]}.
+    OSM — административные границы с теми же названиями, что у зон; стороны света — сектора, обрезанные по границе города."""
+    names = sorted({z["district"] for z in zones} - {"Другие"})
+    out = {}
+    if src == "OSM":
+        b = ox.features_from_polygon(area(place)[1], {"boundary": "administrative"})
+        b = b[b.geometry.geom_type.isin(["Polygon", "MultiPolygon"]) & b["name"].notna()]
+        norm = b["name"].str.replace(" район", "", regex=False).str.strip()
+        for d in names:
+            for level in ("9", "8", "10"):
+                sub = b[(norm == d) & (b.get("admin_level") == level)]
+                if len(sub):
+                    out[d] = _rings(unary_union(list(sub.geometry)))
+                    break
+        return out
+    city = area(place)[0]
+    pts = [tuple(z["pos"]) for z in zones]
+    far = max(metres(p, center) for p in pts) or 1
+    to_deg = lambda x, y: (center[0] + x / bd.M_LON, center[1] + y / bd.M_LAT)  # noqa: E731 — метры от центра → lon, lat
+    r0, big = far * .3, far * 6
+    core = Polygon([to_deg(r0 * math.cos(a), r0 * math.sin(a)) for a in (i * math.pi / 48 for i in range(96))])
+    n8 = len(pts) > 12
+    for d in names:
+        if d == "Центр":
+            geom = core
+        else:
+            step = 45 if n8 else 90
+            mid = (SECTORS.index(d) * 45) % 360
+            a0, a1 = math.radians(mid - step / 2), math.radians(mid + step / 2)
+            wedge = Polygon([center] + [to_deg(big * math.cos(a0 + (a1 - a0) * k / 16), big * math.sin(a0 + (a1 - a0) * k / 16)) for k in range(17)])
+            geom = wedge.difference(core)
+        out[d] = _rings(geom.intersection(city))
+    return out
+
+
+def add_shapes(slug):
+    """Дописать границы районов в уже собранный cities/<slug>.json (без пересборки города)."""
+    path = OUT / f"{slug}.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    place = CITIES[slug][1]
+    lat0, lon0 = ox.geocode(place)
+    shapes = district_shapes(place, data["zones"], (lon0, lat0), data.get("city", {}).get("districts"))
+    data["district_shapes"] = shapes
+    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    print(f"   границы районов: {len(shapes)} из {len({z['district'] for z in data['zones']})}, точек {sum(len(r) for v in shapes.values() for r in v)}")
+
+
 def allocate(total, weights):
     """Целые доли total по весам (метод наибольших остатков)."""
     s = sum(weights)
@@ -208,6 +264,7 @@ def build(slug):
     print(f"   зон {len(zones)}, самокатов {sum(z[4] for z in zones)}, нужно перевезти {moved}, фургонов {len(vans)}, районы: {dist_src}")
     city = {"slug": slug, "name": name, "population": pop, "districts": dist_src}
     bd.build(D, zones, vans, OUT / f"{slug}.json", (center[1], center[0]), city=city, zone_nodes=nodes)
+    add_shapes(slug)
     write_index()
 
 
@@ -227,10 +284,13 @@ def write_index():
 
 if __name__ == "__main__":
     args = sys.argv[1:] or ["kazan"]
+    # build_city.py shapes <slug|all> — только дописать границы районов в собранные города
+    job = add_shapes if args[0] == "shapes" else build
+    args = args[1:] if args[0] == "shapes" else args
     failed = []
     for slug in (list(CITIES) if args == ["all"] else args):
         try:
-            build(slug)
+            job(slug)
         except Exception as e:  # noqa: BLE001 — один город (сеть, Overpass) не должен останавливать остальные
             failed.append(slug)
             print(f"!! {slug}: {type(e).__name__}: {str(e)[:200]}")

@@ -84,6 +84,12 @@ OSMnx подтянет NetworkX, GeoPandas, Shapely, pyproj, pandas, NumPy и re
 .venv/bin/python mockup/build_city.py all
 ```
 
+Дописать границы районов в уже собранные города (без пересборки, ~2 мин на все из кэша OSM):
+
+```bash
+.venv/bin/python mockup/build_city.py shapes all
+```
+
 Погода для города (или `all`):
 
 ```bash

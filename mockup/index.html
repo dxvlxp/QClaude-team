@@ -898,7 +898,7 @@ const DISTRICTS = {
 };
 const districtOf = name => Object.keys(DISTRICTS).find(d => DISTRICTS[d].includes(name)) || "Другие";
 const plural = (n, one, few, many) => n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? few : many;
-let selZone = null;
+let selZone = null, selDist = null;   // выбранная зона и район: у района на карте — обводка по его границе
 
 // соседние зоны одного района, чьи подписи на экране налезают друг на друга, склеиваем в один значок
 function clusterZones(zones) {
@@ -945,16 +945,18 @@ function openDistrict(d) {
   const el = document.querySelector(`.dist[data-d="${d}"]`); el && el.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 function focusZone(i) {
-  setFollow(null); selZone = i; lastKey = "";
+  setFollow(null); selZone = i; selDist = D.zones[i].district; lastKey = "";
   openDistrict(D.zones[i].district);
   document.querySelectorAll(".zd").forEach(el => { const on = +el.dataset.z === i; if (on) el.open = true; el.firstElementChild.classList.toggle("hl", on); });
   fly(D.zones[i].pos, 17.2);
 }
 function focusDistrict(d, members) {
-  setFollow(null); selZone = null; lastKey = "";
+  setFollow(null); selZone = null; selDist = d; lastKey = "";
   openDistrict(d);
   document.querySelectorAll(".zd > summary").forEach(el => el.classList.remove("hl"));
-  const xs = members.map(z => z.pos[0]), ys = members.map(z => z.pos[1]);
+  // есть граница района — показываем район целиком, иначе рамка по его зонам
+  const ring = D.district_shapes?.[d]?.flat();
+  const xs = (ring ?? members.map(z => z.pos)).map(p => p[0]), ys = (ring ?? members.map(z => z.pos)).map(p => p[1]);
   map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: PAD(), maxZoom: 16.5, duration: 900 });
 }
 // слежение за фургоном: камера каждый кадр держит его в центре свободной части карты
@@ -971,7 +973,7 @@ function followStep() {
   if (Math.abs(c.lng - p[0]) + Math.abs(c.lat - p[1]) > 1e-7) map.jumpTo({ center: p, padding: PAD() });
 }
 function focusVan(id) {
-  setFollow(id); flying = true;
+  setFollow(id); flying = true; selDist = null; lastKey = "";
   document.getElementById("accVans").open = true;
   document.querySelectorAll("#rVans .vd").forEach(el => el.classList.toggle("hl", el.dataset.v === id));
   document.querySelectorAll("#rVans .vd").forEach(el => { if (el.dataset.v === id) el.open = true; });
@@ -1172,6 +1174,18 @@ function layers() {
     textureParameters: { minFilter: "linear", magFilter: "linear" } }),
     new deck.LineLayer({ id: "wx-edge", data: wxLines, getSourcePosition: d => d.s, getTargetPosition: d => d.t,
       getColor: d => [...WX_COL[d.k], dk ? 230 : 210], getWidth: 1.5, widthUnits: "pixels", updateTriggers: { getColor: dk } }));
+  // граница выбранного района: мягкий ореол + чёткая линия + лёгкая заливка (только у района, к которому перелетели)
+  const dShape = selDist && D.district_shapes?.[selDist];
+  if (dShape) {
+    const ln = dk ? [255, 255, 255] : [28, 28, 34], data = dShape.map(r => ({ r }));
+    L.push(
+      new deck.PolygonLayer({ id: "dist-fill", data, getPolygon: d => d.r, stroked: false, getFillColor: [...ln, dk ? 14 : 12],
+        updateTriggers: { getFillColor: dk } }),
+      new deck.PathLayer({ id: "dist-halo", data, getPath: d => d.r, getWidth: 7, widthUnits: "pixels", getColor: [...(dk ? [0, 0, 0] : [255, 255, 255]), 110],
+        jointRounded: true, updateTriggers: { getColor: dk } }),
+      new deck.PathLayer({ id: "dist-edge", data, getPath: d => d.r, getWidth: 2.2, widthUnits: "pixels", getColor: [...ln, 230],
+        jointRounded: true, updateTriggers: { getColor: dk } }));
+  }
   if (graphOn) L.push(new deck.ScatterplotLayer({ id: "nodes", data: D.nodes, getPosition: d => d, getRadius: 2.3,
     radiusUnits: "pixels", getFillColor: I.node, updateTriggers: { getFillColor: dk } }));
   L.push(
