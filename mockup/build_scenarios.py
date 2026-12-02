@@ -18,7 +18,7 @@ TRAFFIC = {
 
 # Each stop specifies a city zone (index or explicit point), initial stock and target.
 PRESETS = [
-    ("kazan", "munir-concert", "Концерт Мунира", "evening", 5, "clear", [
+    ("kazan", "munir-concert", "Munir Concert", "evening", 5, "clear", [
         (("Kazan Arena", 49.1610, 55.8205), 0, 160),
         (("Yamasheva Avenue", 49.1200, 55.8270), 60, 0),
         (("Kozya Sloboda Metro", 49.0980, 55.8170), 50, 0),
@@ -78,7 +78,7 @@ def graph_from_map(city, weather, slow_street):
 def build(preset):
     slug, key, title, period, fleet, weather, stops = preset
     city = json.loads((CITIES / f"{slug}.json").read_text(encoding="utf-8"))
-    slow_street = "Комсомольская улица" if key == "rainy-morning" else None
+    slow_street = "Komsomolskaya Street" if key == "rainy-morning" else None
     nodes, edges = graph_from_map(city, weather, slow_street)
     stations = []
     for i, (place, stock, target) in enumerate(stops):

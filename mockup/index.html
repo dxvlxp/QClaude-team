@@ -68,7 +68,12 @@
   .scenario-footer { padding: 9px 14px 14px; border-top: 1px solid var(--fill); }
   .scenario-footer .citysel { width: 100%; max-width: none; }
   .scenario-footer .scrow { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-  .scenario-footer .scrow a { color: var(--blue); font-size: 13px; font-weight: 600; text-decoration: none; }
+  .scenario-footer .scrow { align-items: center; margin-bottom: 2px; }
+  /* Editor: a small liquid-glass pill (same glass as the panels and map buttons) */
+  .edbtn { position: relative; display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 13px; border-radius: 99px;
+    color: var(--label); font-size: 13px; font-weight: 600; text-decoration: none; transition: transform .2s cubic-bezier(.3,.7,.3,1.25); }
+  .edbtn:hover { filter: brightness(1.04); }
+  .edbtn:active { transform: scale(.95); }
   /* switching cities: map layers and data lists fade out while the data is swapped, then fade back in */
   #map canvas:not(.maplibregl-canvas), .tiles, #vans, #districts, #rVans, #rInc, #events { transition: opacity .25s ease; }
   body.switching :is(#map canvas:not(.maplibregl-canvas)) { opacity: 0; }
@@ -311,12 +316,24 @@
     #toast, #follow { top: calc(var(--edge-top) + 60px); max-width: calc(100% - var(--edge-left) - var(--edge-right)); }
     #follow button { width: 44px; height: 44px; flex: none; }
   }
-  /* narrow phones: the panel tabs and the player do not fit in one row, so the player becomes a column on the right */
+  #spdBtn, #compactPanels .short { display: none; }
+  .spd button { display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
+  /* narrow phones: one row in the top-right corner (play, speed, restart); speeds open as a menu from the speed button */
   @media (max-width: 600px) {
-    #controls { flex-direction: column; border-radius: 26px; }
-    #controls .spd { flex-direction: column; border-radius: 22px; }
+    #compactPanels .full { display: none; }
+    #compactPanels .short { display: inline; }
+    #compactPanels button { padding: 0 12px; }
+    #controls { gap: 2px; }
+    #spdBtn { display: inline-flex; align-items: center; justify-content: center; width: auto; min-width: 54px; padding: 0 8px;
+      font: 600 15px/1 inherit; font-family: inherit; font-variant-numeric: tabular-nums; color: var(--label); background: var(--fill); border-radius: 22px; }
+    #controls.spd-open #spdBtn { background: var(--fill2); }
+    #controls .spd {
+      display: none; position: absolute; top: calc(100% + 6px); right: 50px; flex-direction: column; gap: 2px; padding: 4px;
+      border-radius: 22px; background: var(--g-tint); box-shadow: var(--g-shadow, 0 12px 40px rgba(0,0,0,.18)), inset 0 0 0 .5px var(--sep);
+    }
+    #controls.spd-open .spd { display: flex; }
+    #controls .spd button { min-width: 64px; height: 44px; font-size: 15px; }
     #side, #right { z-index: 8; }
-    #toast, #follow { max-width: calc(100% - var(--edge-left) - var(--edge-right) - 64px); left: calc(50% - 30px); }
   }
 </style>
 </head>
@@ -325,7 +342,7 @@
 <canvas id="wx"></canvas>
 
 <nav id="compactPanels" class="glass" aria-label="Map panels">
-  <button type="button" aria-controls="side" aria-expanded="false">Scenario &amp; metrics</button>
+  <button type="button" aria-controls="side" aria-expanded="false"><span class="full">Scenario &amp; metrics</span><span class="short">Scenario</span></button>
   <button type="button" aria-controls="right" aria-expanded="false">Details</button>
 </nav>
 <div id="side" class="glass">
@@ -387,12 +404,8 @@
   <div class="foot">Metrics per the brief: makespan is when the last van finishes, distance is the sum over all vans. Each dot is one scooter. A circle is a zone; its label shows the current count and the target. Solid line: driven path, dashed: plan.</div>
   </div>
   <div class="scenario-footer" id="scenarioFooter" hidden>
-    <label for="scenarioSel">City scenario</label>
+    <div class="scrow"><label for="scenarioSel">City scenario</label><a class="lg edbtn" href="scenario.html">Editor</a></div>
     <select id="scenarioSel" class="citysel"></select>
-  </div>
-  <div class="scenario-footer" id="customFooter">
-    <div class="scrow"><label for="scenario-picker">Custom scenarios</label><a href="scenario.html">Editor →</a></div>
-    <select id="scenario-picker" class="citysel"><option value="">None</option></select>
   </div>
 </div>
 
@@ -424,6 +437,7 @@
 <div id="controls" class="glass">
   <button id="play" class="round lg" aria-label="Pause"><i data-i="pause"></i></button>
   <input id="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Simulation time" />
+  <button id="spdBtn" class="round" aria-haspopup="true" aria-expanded="false" aria-label="Playback speed">×45</button>
   <div class="seg spd">
     <button data-s="20">×20</button><button data-s="45" class="on">×45</button><button data-s="90">×90</button>
   </div>
@@ -597,17 +611,6 @@ let D, map, overlay, t = 0, speed = 45, playing = true, endT = 0, lastFrame = pe
 const QS = new URLSearchParams(location.search), CASE = QS.get("case");
 let CITY = QS.get("city") || "kazan", SCENARIO = QS.get("scenario");
 const UPLOAD = "qclaude-upload-view";
-const scenarioPicker = document.getElementById("scenario-picker");
-fetch("/api/scenarios").then(r => r.json()).then(list => {
-  list.forEach(item => scenarioPicker.add(new Option(item.id, item.id)));
-  if (list.some(item => item.id === CASE)) scenarioPicker.value = CASE;
-}).catch(() => {});
-scenarioPicker.onchange = () => {
-  const url = new URL(location.href);
-  if (scenarioPicker.value) url.searchParams.set("case", scenarioPicker.value);
-  else url.searchParams.delete("case");
-  location.href = url.href;
-};
 // cities: cities/index.json (built by build_city.py); without it, the data.json demo
 let CITIES = [], CITY_SCENARIOS = [];
 const cityData = () => fetch("cities/index.json").then(r => r.ok ? r.json() : []).catch(() => [])
@@ -707,9 +710,11 @@ function scenarioInit() {
     ...CITY_SCENARIOS.map(item => new Option(item.name, item.id)));
   select.value = D.scenario ? SCENARIO : "";
   select.onchange = () => {
+    if (map) { switchData(CITY, select.value || null); return; }
     const params = new URLSearchParams({ city: CITY });
     if (select.value) params.set("scenario", select.value);
     params.set("reset", "");
+    carryView();
     location.search = params.toString();
   };
   document.getElementById("scenarioFooter").hidden = false;
@@ -725,19 +730,25 @@ function cityInit() {
   sel.value = CASE ? "" : (CITIES.some(c => c.slug === CITY) ? CITY : "kazan");
   sel.onchange = () => {
     if (!sel.value) return;
-    // on a city page the map stays: swap the data and fly (switchCity)
-    if (!CASE && map) { switchCity(sel.value); return; }
+    // on a city page the map stays: swap the data and fly (switchData)
+    if (!CASE && map) { switchData(sel.value); return; }
     // from a benchmark page: reload, carrying 2D/3D, theme, basemap and camera; the city starts here and flies to itself
-    if (map) { const c = map.getCenter();
-      try { sessionStorage.setItem(HOP, JSON.stringify({ view: { dim: view.dim, base: view.base, theme: view.theme },
-        cam: { center: [c.lng, c.lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() } })); } catch (e) {} }
+    carryView();
     location.search = "?city=" + encodeURIComponent(sel.value);
   };
 }
 const HOP = "qclaude-city-hop";
+// before a reload (scenario change, benchmark page -> city): carry 2D/3D, theme, basemap and the camera;
+// the new page starts from that camera and flies so the whole scenario / city is in view
+function carryView() {
+  if (!map) return;
+  const c = map.getCenter();
+  try { sessionStorage.setItem(HOP, JSON.stringify({ view: { dim: view.dim, base: view.base, theme: view.theme },
+    cam: { center: [c.lng, c.lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() } })); } catch (e) {}
+}
 function takeHop() {
   let h = null; try { h = JSON.parse(sessionStorage.getItem(HOP)); sessionStorage.removeItem(HOP); } catch (e) {}
-  if (!h || CASE) return null;
+  if (!h) return null;
   for (const k of ["dim", "base", "theme"]) if (typeof h.view?.[k] === "string") view[k] = h.view[k];
   syncToggles();
   document.querySelectorAll(".seg[data-k]").forEach(seg => seg.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === view[seg.dataset.k])));
@@ -748,24 +759,32 @@ function takeHop() {
 // layers and lists fade out, the data is swapped, the camera flies to the new city, layers fade back in during the landing.
 // The whole map view (2D/3D, theme, basemap, traffic, weather mode, pitch, bearing) stays as it is.
 let switching = 0;
-async function switchCity(slug, push = true) {
-  if (slug === CITY && !SCENARIO) return;
+const VIEW0 = { ...view }, KEEP = ["dim", "base", "theme", "graph", "traffic"];
+const LABEL0 = { slot: document.querySelector(".clockrow .slot").innerHTML, jam: document.getElementById("jamNote").textContent };
+// switch city and / or city scenario in place: the map stays, the data is swapped, the camera flies to show it all.
+// Kept: 2D/3D, theme, basemap, traffic layer, street graph. Weather and time of day come from the scenario,
+// or from the city's saved state, or the defaults.
+async function switchData(slug, scenario = null, push = true) {
+  if (slug === CITY && scenario === (SCENARIO || null)) return;
   const my = ++switching;
   saveState();
   document.body.classList.add("switching");
-  CITY = slug; SCENARIO = null; STORE = storeKey();
-  if (push) history.pushState(null, "", "?city=" + encodeURIComponent(slug));
+  CITY = slug; SCENARIO = scenario; STORE = storeKey();
+  if (push) { const q = new URLSearchParams({ city: slug }); if (scenario) q.set("scenario", scenario); history.pushState(null, "", "?" + q); }
   const [data] = await Promise.all([cityData().catch(() => null), new Promise(r => setTimeout(r, 260))]);
   if (my !== switching) return;
   if (!data) { location.reload(); return; }
-  const keep = { ...view }, wasPlaying = playing, pitch = map.getPitch(), bearing = map.getBearing();
+  const keep = Object.fromEntries(KEEP.map(k => [k, view[k]])), wasPlaying = playing, pitch = map.getPitch(), bearing = map.getBearing();
   setFollow(null);
   selZone = selDist = selSc = openSc = null;
+  Object.assign(view, VIEW0);
+  document.querySelector(".clockrow .slot").innerHTML = LABEL0.slot;
+  document.getElementById("jamNote").textContent = LABEL0.jam;
   D = data; fleetT = null; listSig = {};
-  prepData();
+  prepData();                                   // a scenario sets its weather, time of day and pauses
   resetTo(0);
-  const S = restoreState();
-  if (!S) playing = wasPlaying;
+  const S = scenario ? null : restoreState();   // a scenario always starts from the beginning
+  if (!S && !scenario) playing = wasPlaying;
   Object.assign(view, keep);
   syncViewUI();
   playBtn.innerHTML = ic(playing ? "pause" : "play"); playBtn.setAttribute("aria-label", playing ? "Pause" : "Play");
@@ -775,8 +794,10 @@ async function switchCity(slug, push = true) {
   setTimeout(() => { if (my === switching) document.body.classList.remove("switching"); }, ms * 0.6);
 }
 addEventListener("popstate", () => {
-  const c = new URLSearchParams(location.search).get("city") || "kazan";
-  if (!CASE && map && c !== CITY) { document.getElementById("citySel").value = c; switchCity(c, false); }
+  const q = new URLSearchParams(location.search), c = q.get("city") || "kazan", sc = q.get("scenario");
+  if (CASE || !map || (c === CITY && sc === (SCENARIO || null))) return;
+  document.getElementById("citySel").value = c;
+  switchData(c, sc, false);
 });
 // segment buttons, bottom-bar toggles, switches, dark class and weather from the current view
 function syncViewUI() {
@@ -808,7 +829,8 @@ function restoreState() {
   document.getElementById("wxSync").checked = view.wxsync === "on";
   document.body.classList.toggle("dark", onDarkMap());
   applyWeather();
-  if (S.speed) { speed = S.speed; document.querySelectorAll(".spd button").forEach(x => x.classList.toggle("on", +x.dataset.s === speed)); }
+  if (S.speed) { speed = S.speed; document.querySelectorAll(".spd button").forEach(x => x.classList.toggle("on", +x.dataset.s === speed));
+    document.getElementById("spdBtn").textContent = "×" + speed; }
   if (S.playing === false) { playing = false; playBtn.innerHTML = ic("play"); playBtn.setAttribute("aria-label", "Play"); }
   if (S.t > 0) resetTo(Math.min(S.t, endT));
   openSc = S.openSc ?? null; selSc = S.selSc ?? null; selZone = S.selZone ?? null;
@@ -1135,11 +1157,11 @@ function getTooltip({ object, layer }) {
 // ---------- districts, zone clusters and the right panel ----------
 // district by zone name (approximate, from the Kazan district map)
 const DISTRICTS = {
-  "Вахитовский": ["ул. Баумана", "Набережная Кабана", "Чёрное озеро", "Кремлёвская наб.", "м. Площадь Тукая", "Ж/д вокзал", "КФУ", "Сувар Плаза", "Старо-Татарская слобода", "Суконная слобода"],
-  "Ново-Савиновский": ["Казань Арена", "пр. Ямашева"],
-  "Московский": ["м. Козья слобода", "м. Яшьлек", "м. Северный вокзал"],
-  "Приволжский": ["Деревня Универсиады", "м. Горки"],
-  "Советский": ["м. Проспект Победы", "Азино", "Мега / Кольцо"],
+  "Vakhitovsky": ["Baumana Street", "Kabana Embankment", "Black Lake", "Kremlyovskaya Embankment", "Tukaya Square Metro", "Railway Station", "Kazan Federal University", "Suvar Plaza", "Staro-Tatarskaya Sloboda", "Sukonnaya Sloboda"],
+  "Novo-Savinovsky": ["Kazan Arena", "Yamasheva Avenue"],
+  "Moskovsky": ["Kozya Sloboda Metro", "Yashlek Metro", "Severny Station Metro"],
+  "Privolzhsky": ["Universiade Village", "Gorki Metro"],
+  "Sovetsky": ["Pobedy Avenue Metro", "Azino", "Mega / Koltso"],
 };
 const districtOf = name => Object.keys(DISTRICTS).find(d => DISTRICTS[d].includes(name)) || "Other";
 const plural = (n, one, few, many) => n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? few : many;
@@ -1595,8 +1617,16 @@ const playBtn = document.getElementById("play");
 playBtn.onclick = () => { playing = !playing; playBtn.innerHTML = ic(playing ? "pause" : "play"); playBtn.setAttribute("aria-label", playing ? "Pause" : "Play"); };
 document.getElementById("reset").onclick = () => resetTo(0);
 document.getElementById("scrub").oninput = e => resetTo((e.target.value / 1000) * endT);
+// phones: the speed button shows the current speed and opens the speed menu
+const ctlBox = document.getElementById("controls"), spdBtn = document.getElementById("spdBtn");
+const spdMenu = open => { ctlBox.classList.toggle("spd-open", open); spdBtn.setAttribute("aria-expanded", open); };
+const syncSpeed = () => { spdBtn.textContent = "×" + speed; };
+spdBtn.onclick = e => { e.stopPropagation(); spdMenu(!ctlBox.classList.contains("spd-open")); };
+document.addEventListener("click", e => { if (!e.target.closest("#controls .spd")) spdMenu(false); });
+syncSpeed();
 document.querySelectorAll(".spd button").forEach(b => b.onclick = () => {
-  speed = +b.dataset.s; document.querySelectorAll(".spd button").forEach(x => x.classList.toggle("on", x === b));
+  spdMenu(false);
+  speed = +b.dataset.s; syncSpeed(); document.querySelectorAll(".spd button").forEach(x => x.classList.toggle("on", x === b));
 });
 </script>
 </body>

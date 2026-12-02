@@ -1,7 +1,7 @@
 [
  {
   "slug": "kazan",
-  "name": "Казань",
+  "name": "Kazan",
   "file": "cities/kazan.json",
   "scooters": 500,
   "zones": 59,
@@ -9,7 +9,7 @@
  },
  {
   "slug": "yoshkar-ola",
-  "name": "Йошкар-Ола",
+  "name": "Yoshkar-Ola",
   "file": "cities/yoshkar-ola.json",
   "scooters": 170,
   "zones": 22,
@@ -17,7 +17,7 @@
  },
  {
   "slug": "nizhnekamsk",
-  "name": "Нижнекамск",
+  "name": "Nizhnekamsk",
   "file": "cities/nizhnekamsk.json",
   "scooters": 150,
   "zones": 20,
@@ -25,7 +25,7 @@
  },
  {
   "slug": "almetyevsk",
-  "name": "Альметьевск",
+  "name": "Almetyevsk",
   "file": "cities/almetyevsk.json",
   "scooters": 110,
   "zones": 15,
@@ -33,7 +33,7 @@
  },
  {
   "slug": "elabuga",
-  "name": "Елабуга",
+  "name": "Yelabuga",
   "file": "cities/elabuga.json",
   "scooters": 70,
   "zones": 10,
@@ -41,7 +41,7 @@
  },
  {
   "slug": "baltasi",
-  "name": "Балтаси",
+  "name": "Baltasi",
   "file": "cities/baltasi.json",
   "scooters": 30,
   "zones": 5,

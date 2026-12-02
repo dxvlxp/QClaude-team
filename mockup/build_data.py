@@ -1,8 +1,8 @@
-"""Макет: выгружает центр Казани из OSM, строит моковый план ребалансировки
-и пишет mockup/data.json для страницы на deck.gl.
+"""Mockup: loads central Kazan from OSM, builds a mock rebalancing plan
+and writes mockup/data.json for the deck.gl page.
 
-Здесь всё упрощено (networkx Dijkstra + жадный план) — только чтобы показать,
-как будет выглядеть прототип. Настоящие A* и SA пишем в core/.
+Everything here is simplified (networkx Dijkstra + a greedy plan), only to show
+what the prototype will look like. The real A* and SA live in planner/.
 """
 import json
 import math
@@ -11,41 +11,47 @@ from pathlib import Path
 import networkx as nx
 import osmnx as ox
 
+try:  # run as a script from mockup/ or imported as mockup.build_data (planner/demo.py)
+    from translit import en_tree
+except ImportError:
+    from mockup.translit import en_tree
+
 OUT = Path(__file__).parent
 ox.settings.cache_folder = str(OUT / ".cache")
 ox.settings.use_cache = True
 
-PLACE = "Казань, Россия"
+PLACE = "Казань, Россия"   # OSM geocoder query and cache key (kept in Russian)
 CENTER = (55.7960, 49.1400)
 CAP = 10
-SERVICE = 90  # секунд на погрузку/выгрузку в зоне
+UNNAMED = "Unnamed Street"
+SERVICE = 90  # seconds per pickup / drop-off at a zone
 
-# name, type, lat, lon, current, target  (координаты примерные, узел берём ближайший)
+# name, type, lat, lon, current, target  (approximate coordinates, the nearest node is used)
 ZONES = [
-    # центр
-    ("ул. Баумана", "nightlife", 55.7900, 49.1150, 22, 7),
-    ("Набережная Кабана", "park", 55.7795, 49.1235, 14, 6),
-    ("Чёрное озеро", "park", 55.7944, 49.1176, 10, 5),
-    ("Кремлёвская наб.", "park", 55.8005, 49.1030, 12, 5),
-    ("м. Площадь Тукая", "hub", 55.7876, 49.1224, 9, 7),
-    ("Ж/д вокзал", "hub", 55.7880, 49.0996, 8, 10),
-    ("КФУ", "university", 55.7905, 49.1215, 6, 9),
-    ("Сувар Плаза", "business", 55.7838, 49.1370, 10, 4),
-    ("Старо-Татарская слобода", "residential", 55.7810, 49.1120, 3, 9),
-    ("Суконная слобода", "residential", 55.7770, 49.1430, 2, 8),
-    # Ново-Савиновский и Московский
-    ("Казань Арена", "nightlife", 55.8205, 49.1610, 12, 4),
-    ("пр. Ямашева", "residential", 55.8270, 49.1200, 3, 11),
-    ("м. Козья слобода", "hub", 55.8170, 49.0980, 5, 8),
-    ("м. Яшьлек", "residential", 55.8270, 49.0830, 2, 8),
-    ("м. Северный вокзал", "hub", 55.8410, 49.0820, 4, 6),
-    # Приволжский и Советский
-    ("Деревня Универсиады", "university", 55.7420, 49.1830, 11, 6),
-    ("м. Горки", "residential", 55.7610, 49.1900, 3, 9),
-    ("м. Проспект Победы", "hub", 55.7500, 49.2100, 5, 7),
-    ("Азино", "residential", 55.7560, 49.2150, 2, 9),
-    ("Мега / Кольцо", "mall", 55.7660, 49.2180, 12, 4),
-]  # всего ~150 самокатов (ТЗ: 150–200); фургоны стартуют пустыми
+    # center
+    ("Baumana Street", "nightlife", 55.7900, 49.1150, 22, 7),
+    ("Kabana Embankment", "park", 55.7795, 49.1235, 14, 6),
+    ("Black Lake", "park", 55.7944, 49.1176, 10, 5),
+    ("Kremlyovskaya Embankment", "park", 55.8005, 49.1030, 12, 5),
+    ("Tukaya Square Metro", "hub", 55.7876, 49.1224, 9, 7),
+    ("Railway Station", "hub", 55.7880, 49.0996, 8, 10),
+    ("Kazan Federal University", "university", 55.7905, 49.1215, 6, 9),
+    ("Suvar Plaza", "business", 55.7838, 49.1370, 10, 4),
+    ("Staro-Tatarskaya Sloboda", "residential", 55.7810, 49.1120, 3, 9),
+    ("Sukonnaya Sloboda", "residential", 55.7770, 49.1430, 2, 8),
+    # Novo-Savinovsky and Moskovsky
+    ("Kazan Arena", "nightlife", 55.8205, 49.1610, 12, 4),
+    ("Yamasheva Avenue", "residential", 55.8270, 49.1200, 3, 11),
+    ("Kozya Sloboda Metro", "hub", 55.8170, 49.0980, 5, 8),
+    ("Yashlek Metro", "residential", 55.8270, 49.0830, 2, 8),
+    ("Severny Station Metro", "hub", 55.8410, 49.0820, 4, 6),
+    # Privolzhsky and Sovetsky
+    ("Universiade Village", "university", 55.7420, 49.1830, 11, 6),
+    ("Gorki Metro", "residential", 55.7610, 49.1900, 3, 9),
+    ("Pobedy Avenue Metro", "hub", 55.7500, 49.2100, 5, 7),
+    ("Azino", "residential", 55.7560, 49.2150, 2, 9),
+    ("Mega / Koltso", "mall", 55.7660, 49.2180, 12, 4),
+]  # ~150 scooters in total (brief: 150–200); vans start empty
 
 VANS = [
     ("V1", [88, 86, 214], 55.7985, 49.1110),
@@ -56,9 +62,9 @@ VANS = [
 ]
 
 
-# Пробки: время = базовое (OSM maxspeed / скорость по классу дороги) × коэффициент(слот, класс) × разброс участка.
+# Traffic: time = base (OSM maxspeed / speed by road class) × factor(slot, class) × per-segment spread.
 SLOTS = ["morning", "day", "evening", "night"]
-TRAFFIC = {  # класс дороги -> коэффициенты по слотам
+TRAFFIC = {  # road class -> factors per slot
     "major":  {"morning": 1.9, "day": 1.4, "evening": 2.1, "night": 1.05},
     "medium": {"morning": 1.5, "day": 1.25, "evening": 1.6, "night": 1.0},
     "minor":  {"morning": 1.15, "day": 1.1, "evening": 1.2, "night": 1.0},
@@ -74,14 +80,14 @@ def road_class(hw):
 
 
 def jam_of(u, v, cls):
-    """Коэффициенты пробок участка по слотам: базовый по классу × детерминированный разброс ±25%."""
+    """Traffic factors of a segment per slot: base by class × deterministic ±25% spread."""
     h = ((min(u, v) * 2654435761) ^ (max(u, v) * 40503)) % 1000 / 1000.0
     k = 0.75 + 0.5 * h
     return [round(1 + (TRAFFIC[cls][sl] - 1) * k * (1.6 if sl != "night" and h > 0.85 else 1), 2) for sl in SLOTS]
 
 
 PLAN_SLOT = SLOTS.index("night")
-MAX_DETOUR = 600  # с: ДТП для демо выбираем с заметным, но правдоподобным объездом
+MAX_DETOUR = 600  # s: the demo accident is chosen with a noticeable but plausible detour
 
 
 def load_graph(place=None):
@@ -106,7 +112,7 @@ def load_graph(place=None):
         name = d.get("name")
         if isinstance(name, list):
             name = name[0]
-        D.add_edge(u, v, tt=tt, length=float(d["length"]), coords=pts, name=name or "безымянная улица",
+        D.add_edge(u, v, tt=tt, length=float(d["length"]), coords=pts, name=name or UNNAMED,
                    cls=cls, jam=jam)
     for n in D.nodes:
         D.nodes[n]["pos"] = (G.nodes[n]["x"], G.nodes[n]["y"])
@@ -129,7 +135,7 @@ def seg_len(a, b):
 class Router:
     def __init__(self, D):
         self.D = D
-        self.blocked = None  # (u, v) — перекрываем в обе стороны
+        self.blocked = None  # (u, v), closed in both directions
         self.cache = {}
 
     def graph(self):
@@ -139,7 +145,7 @@ class Router:
         return nx.restricted_view(self.D, [], [(u, v), (v, u)])
 
     def sssp(self, src):
-        """(расстояния, предшественники) от src; храним предшественников, а не все пути — меньше памяти."""
+        """(distances, predecessors) from src; storing predecessors instead of whole paths saves memory."""
         key = (src, self.blocked)
         if key not in self.cache:
             pred, dist = nx.dijkstra_predecessor_and_distance(self.graph(), src, weight="tt")
@@ -155,7 +161,7 @@ class Router:
 
 
 def path_times(D, path, t0):
-    """Времена прибытия в каждый узел пути."""
+    """Arrival times at every node of a path."""
     ts = [t0]
     for a, b in zip(path, path[1:]):
         ts.append(ts[-1] + D[a][b]["tt"])
@@ -163,14 +169,14 @@ def path_times(D, path, t0):
 
 
 def path_len(D, path):
-    """Длина пути в метрах — для метрики «общий пробег»."""
+    """Path length in meters, for the "total distance" metric."""
     return sum(D[a][b]["length"] for a, b in zip(path, path[1:]))
 
 
 def plan(D, zone_nodes, block=None, zones=None, vans_cfg=None):
-    """Жадный план. block = {"t": ..., "edge": (u, v)} — перекрытие во время езды.
+    """Greedy plan. block = {"t": ..., "edge": (u, v)} is a closure while driving.
     zones — [(name, type, lat, lon, current, target, ...)], vans_cfg — [(id, color, lat, lon)];
-    по умолчанию — демо-сценарий ZONES / VANS."""
+    the default is the ZONES / VANS demo."""
     zones = zones or ZONES
     router = Router(D)
     surplus = {i: z[4] - z[5] for i, z in enumerate(zones) if z[4] > z[5]}
@@ -188,7 +194,7 @@ def plan(D, zone_nodes, block=None, zones=None, vans_cfg=None):
         _, p = router.path(van["node"], dst)
         ts = path_times(D, p, van["t"])
         if block and not blocked_now and replan is None and ts[-1] > block["t"]:
-            # рейс идёт в момент перекрытия: если впереди перекрытое ребро — перестраиваемся
+            # the trip is under way at the closure: if the closed edge is ahead, reroute
             u, v = block["edge"]
             edges = list(zip(p, p[1:]))
             hit = next((k for k, e in enumerate(edges) if e in ((u, v), (v, u))), None)
@@ -196,7 +202,7 @@ def plan(D, zone_nodes, block=None, zones=None, vans_cfg=None):
                 cut = max(k for k in range(hit + 1) if ts[k] <= block["t"])
                 router.blocked = block["edge"]
                 while dst not in router.sssp(p[cut])[0] and cut > 0:
-                    cut -= 1  # из этой точки объезда нет — разворачиваемся раньше
+                    cut -= 1  # no detour from this point, turn back earlier
                 if dst not in router.sssp(p[cut])[0]:
                     router.blocked = None
                     return p, ts
@@ -247,7 +253,7 @@ def plan(D, zone_nodes, block=None, zones=None, vans_cfg=None):
 
 
 def deficit_reachable_cheaper(router, van, surplus, deficit, zone_nodes):
-    """Если груз есть и до дефицита ближе, чем до избытка — везём."""
+    """If there is load and a deficit is closer than a surplus, deliver."""
     dist, _ = router.sssp(van["node"])
     ds = [dist[zone_nodes[i]] for i, s in surplus.items() if s > 0]
     dd = [dist[zone_nodes[i]] for i, d in deficit.items() if d > 0]
@@ -275,8 +281,8 @@ def coords_of(D, path):
 
 
 def trip_of(D, van):
-    """[[lon, lat, t, m], ...]: время распределено равномерно по длине ребра,
-    m — пробег фургона в метрах к этой точке."""
+    """[[lon, lat, t, m], ...]: time is spread evenly along the edge length,
+    m is the van distance in meters up to this point."""
     trip, m = [], 0.0
     for leg in van["legs"]:
         for (a, b), ta in zip(zip(leg["path"], leg["path"][1:]), leg["ts"]):
@@ -308,8 +314,8 @@ def scooter_slots(streets, center, n, radius=150.0, step=7.0, spacing=9.0, offse
 
 
 def _slots(streets, center, n, radius, step, spacing, offset):
-    """Места для n самокатов: точки вдоль тротуаров (смещение от оси улицы) вокруг зоны,
-    не ближе spacing метров друг к другу — каждый самокат отдельно, без кучки."""
+    """Spots for n scooters: points along sidewalks (offset from the street axis) around the zone,
+    no closer than spacing meters to each other, so each scooter stands apart."""
     cx, cy = center
     to_m = lambda p: ((p[0] - cx) * M_LON, (p[1] - cy) * M_LAT)
     cands = []
@@ -321,7 +327,7 @@ def _slots(streets, center, n, radius, step, spacing, offset):
             L = math.hypot(x2 - x1, y2 - y1)
             if L < 1e-6:
                 continue
-            nx_, ny_ = -(y2 - y1) / L, (x2 - x1) / L  # нормаль к улице
+            nx_, ny_ = -(y2 - y1) / L, (x2 - x1) / L  # street normal
             for i in range(int(L // step) + 1):
                 k = i * step / L
                 bx, by = x1 + (x2 - x1) * k, y1 + (y2 - y1) * k
@@ -341,7 +347,7 @@ def _slots(streets, center, n, radius, step, spacing, offset):
 
 
 def zone_peaks(vans, zones=None):
-    """Максимальное число самокатов в каждой зоне за всю ночь."""
+    """Peak number of scooters at each zone over the whole night."""
     zones = zones or ZONES
     ev = sorted((l for v in vans for l in v["legs"]), key=lambda l: l["t_arr"])
     cnt = [z[4] for z in zones]
@@ -357,18 +363,18 @@ def main():
 
 
 def build(D, zones, vans_cfg, out_path, center, city=None, zone_nodes=None):
-    """План с ДТП во время рейса -> файл данных страницы. city — {"slug", "name", ...} для выбора города."""
+    """Plan with an accident during a trip -> the page data file. city is {"slug", "name", ...} for the city select."""
     zone_nodes = zone_nodes or [nearest(D, z[2], z[3]) for z in zones]
 
     base, _ = plan(D, zone_nodes, zones=zones, vans_cfg=vans_cfg)
-    # Для макета перекрываем ребро на самом длинном перегоне фургона с самым длинным планом,
-    # там, где объезд заметнее всего
+    # For the mockup, close an edge on the longest leg of the van with the longest plan,
+    # where the detour is most visible
     v1 = max(base, key=lambda v: max((len(l["path"]) for l in v["legs"]), default=0))
     leg = max(v1["legs"], key=lambda l: len(l["path"]))
     p, ts = leg["path"], leg["ts"]
     best = None
     for k in range(1, len(p) - 1):
-        if D[p[k]][p[k + 1]]["name"] == "безымянная улица":
+        if D[p[k]][p[k + 1]]["name"] == UNNAMED:
             continue
         H = nx.restricted_view(D, [], [(p[k], p[k + 1]), (p[k + 1], p[k])])
         try:
@@ -376,11 +382,11 @@ def build(D, zones, vans_cfg, out_path, center, city=None, zone_nodes=None):
         except nx.NetworkXNoPath:
             continue
         detour = alt - (ts[-1] - ts[k - 1])
-        if detour > MAX_DETOUR:  # объезд в полгорода — нереалистично для демо
+        if detour > MAX_DETOUR:  # a detour across half the city is unrealistic for a demo
             continue
         if best is None or detour > best[0]:
             best = (detour, k)
-    if best is None:  # перекрыть нечего (короткие перегоны) — план без ДТП
+    if best is None:  # nothing to close (short legs): plan without an accident
         vans, replan = base, None
     else:
         k = best[1]
@@ -403,7 +409,7 @@ def build(D, zones, vans_cfg, out_path, center, city=None, zone_nodes=None):
             "id": vid,
             "color": color,
             "cap": CAP,
-            # фургон без заданий стоит на старте: маршрут из одной точки, иначе странице нечего рисовать
+            # a van without tasks stays at its start: a one-point route, otherwise the page has nothing to draw
             "trip": trip_of(D, v) or [[round(D.nodes[v["node"]]["pos"][0], 7), round(D.nodes[v["node"]]["pos"][1], 7), 0.0, 0.0]],
             "legs": [
                 {"zone": l["zone"], "action": l["action"], "qty": l["qty"],
@@ -452,7 +458,7 @@ def build(D, zones, vans_cfg, out_path, center, city=None, zone_nodes=None):
     if city:
         data["city"] = city
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(data, ensure_ascii=False))
+    out_path.write_text(json.dumps(en_tree(data), ensure_ascii=False))   # OSM names -> English
     print(f"nodes={D.number_of_nodes()} edges={D.number_of_edges()} streets={len(streets)}")
     print("metrics", data["metrics"])
     print("slots", [(z["name"], len(z["slots"])) for z in data["zones"]])

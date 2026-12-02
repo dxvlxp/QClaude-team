@@ -25,7 +25,7 @@ def kazan():
     positions = {n: info["pos"] for n, info in graph.nodes(data=True)}
     edges = [(a, b, data["length"], data["tt"]) for a, b, data in graph.edges(data=True)]
     # Explicit scenario change: allocate the 13 excess scooters to morning hubs.
-    extra = {"Ж/д вокзал": 4, "КФУ": 3, "м. Козья слобода": 3, "м. Северный вокзал": 3}
+    extra = {"Railway Station": 4, "Kazan Federal University": 3, "Kozya Sloboda Metro": 3, "Severny Station Metro": 3}
     zones = {}
     for name, _, lat, lon, current, target in mock.ZONES:
         node = mock.nearest(graph, lat, lon)

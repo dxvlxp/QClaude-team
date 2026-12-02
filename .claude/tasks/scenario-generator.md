@@ -24,7 +24,8 @@
 - 02.12 — генератор делает и свои бенчмарки (просьба пользователя): только влияющие условия, обязательная пометка «кастомный», отдельно от набора курса и его таблиц.
 
 ## Текущее состояние
-Код не начат. Есть всё, на что опираться: `benchmarks_v2/generate.py`, `mockup/build_city.py`, `mockup/build_data.py`, `mockup/weather.py`, `planner/bench.py`, `server.py`.
+Генератор и API сделаны участником (ветка feature/scenario-generator, слита в claude-plan 435743d): `scenarios/generate.py`, `/api/scenario(s)`, простой `scenario.html`, кастомные бенчмарки в `scenarios/benchmarks/`. Продолжение (редактор на карте) — **`.claude/tasks/scenario-editor.md`**.
+Исходно было: код не начат. Есть всё, на что опираться: `benchmarks_v2/generate.py`, `mockup/build_city.py`, `mockup/build_data.py`, `mockup/weather.py`, `planner/bench.py`, `server.py`.
 
 ## Следующий шаг
 Фаза 1: решить открытые вопросы из конца плана, создать `scenarios/spec.py` и `scenarios/generate.py`, пример `scenarios/examples/grid_easy.json`.

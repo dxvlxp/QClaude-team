@@ -2,7 +2,7 @@
   "kazan": [
     {
       "id": "munir-concert",
-      "name": "Концерт Мунира",
+      "name": "Munir Concert",
       "file": "cities/scenarios/munir-concert.json"
     }
   ],
